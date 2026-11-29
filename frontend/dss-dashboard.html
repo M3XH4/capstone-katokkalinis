@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CLENRO QR-Based Waste Collection DSS - KatokKalinis</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .dss-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+        .dss-tab {
+            padding: 9px 16px; border-radius: 8px; border: 1px solid #d1d5db;
+            background: #fff; color: #374151; font-weight: 600; font-size: 13px; cursor: pointer;
+        }
+        .dss-tab.active { background: #15803d; color: #fff; border-color: #15803d; }
+        .dss-panel { display: none; }
+        .dss-panel.active { display: block; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+        .kpi-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; }
+        .kpi-label { font-size: 12px; color: #6b7280; font-weight: 600; }
+        .kpi-value { font-size: 24px; font-weight: 800; color: #111827; margin-top: 4px; }
+        .badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; color: #fff; }
+        .badge-green { background: #16a34a; }
+        .badge-blue { background: #2563eb; }
+        .badge-amber { background: #d97706; }
+        .badge-red { background: #dc2626; }
+        .badge-gray { background: #6b7280; }
+        .card-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+        .card-box h3 { margin: 0 0 12px 0; font-size: 16px; color: #111827; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px;
+        }
+        .qr-pill { font-family: Consolas, monospace; font-size: 11.5px; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 5px; }
+        .rec-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 14px; margin-top: 12px; }
+    </style>
+</head>
+<body>
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <div class="sidebar-header">KatokKalinis</div>
+        <div class="sidebar-role" id="sidebar-role"></div>
+        <nav class="sidebar-nav" id="sidebar-nav"></nav>
+        <div class="sidebar-footer"></div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <h1 style="margin:0;font-size:20px;">CLENRO QR-Based Waste Collection DSS</h1>
+                <p style="margin:2px 0 0;font-size:12.5px;color:#6b7280;">Smart Dispatch, QR Verification, Capacity Monitoring (50% / 70% / 100%), Three-Way Audit &amp; Hotspots</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+                <button class="btn btn-secondary" onclick="runDelayDetection()">Run Delay Check</button>
+                <button class="btn btn-primary" onclick="loadDssDashboard(true)">Refresh DSS</button>
+                <span id="topbar-user" style="font-size:13px;font-weight:600;"></span>
+            </div>
+        </header>
+
+        <div class="content-area" style="padding:20px;">
+            <div class="dss-tabs">
+                <button class="dss-tab active" onclick="switchDssTab('overview', this)">1. Command Overview</button>
+                <button class="dss-tab" onclick="switchDssTab('dispatch', this)">2. Smart Dispatch &amp; Trips</button>
+                <button class="dss-tab" onclick="switchDssTab('reassignments', this)">3. Capacity &amp; Reassignments</button>
+                <button class="dss-tab" onclick="switchDssTab('disposal', this)">4. Disposal &amp; Three-Way Audit</button>
+                <button class="dss-tab" onclick="switchDssTab('hotspots', this)">5. Hotspots &amp; Recommendations</button>
+                <button class="dss-tab" onclick="switchDssTab('infra', this)">6. Checkpoints &amp; Road Closures</button>
+            </div>
+
+            <!-- TAB 1: OVERVIEW -->
+            <div id="tab-overview" class="dss-panel active">
+                <h3 style="margin-bottom:8px;">A. Collection Overview</h3>
+                <div class="kpi-grid" id="kpi-collection"></div>
+
+                <h3 style="margin-bottom:8px;">B. Fleet Overview &amp; Maintenance Status</h3>
+                <div class="kpi-grid" id="kpi-fleet"></div>
+
+                <h3 style="margin-bottom:8px;">C. Capacity Monitoring (50% / 70% / 100% Only)</h3>
+                <div class="kpi-grid" id="kpi-capacity"></div>
+
+                <div class="card-box">
+                    <h3>E. Active Alerts &amp; Exceptions</h3>
+                    <div id="alerts-container">Loading alerts...</div>
+                </div>
+            </div>
+
+            <!-- TAB 2: SMART DISPATCH & TRIPS -->
+            <div id="tab-dispatch" class="dss-panel">
+                <div class="card-box">
+                    <h3>Smart Truck Recommendation &amp; Trip Dispatch</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Barangay</label>
+                            <select id="dispatch-barangay"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Collection Date</label>
+                            <input type="date" id="dispatch-date">
+                        </div>
+                        <div class="form-group">
+                            <label>Expected Start Time</label>
+                            <input type="time" id="dispatch-start" value="06:30">
+                        </div>
+                        <div class="form-group">
+                            <label>Disposal Destination</label>
+                            <select id="dispatch-destination">
+                                <option value="Sanitary Landfill">Sanitary Landfill</option>
+                                <option value="CLENRO Central MRF">CLENRO Central MRF</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px;display:flex;gap:10px;">
+                        <button class="btn btn-secondary" onclick="fetchTruckRecommendation()">Get DSS Truck Recommendation</button>
+                    </div>
+                    <div id="truck-recommendation-box"></div>
+
+                    <div class="form-grid" style="margin-top:14px;">
+                        <div class="form-group">
+                            <label>Assigned Truck (CLENRO Approval Required)</label>
+                            <select id="dispatch-truck"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Assigned Driver</label>
+                            <select id="dispatch-driver"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Collection Crew Names</label>
+                            <input type="text" id="dispatch-crew" placeholder="e.g. Crew A, Crew B">
+                        </div>
+                    </div>
+                    <div style="margin-top:12px;">
+                        <button class="btn btn-primary" onclick="dispatchTrip()">Approve &amp; Dispatch Collection Trip</button>
+                    </div>
+                </div>
+
+                <div class="card-box">
+                    <h3>Active &amp; Scheduled Trips</h3>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Trip Code / QR</th>
+                                    <th>Barangay</th>
+                                    <th>Truck (QR)</th>
+                                    <th>Driver</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                    <th>Capacity</th>
+                                </tr>
+                            </thead>
+                            <tbody id="trips-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: CAPACITY & REASSIGNMENTS -->
+            <div id="tab-reassignments" class="dss-panel">
+                <div class="card-box">
+                    <h3>Pending Backup Truck Reassignment Approvals</h3>
+                    <p style="font-size:12.5px;color:#6b7280;margin-top:0;">System never auto-dispatches backup trucks. CLENRO Super Admin approval is required.</p>
+                    <div id="reassignments-list">Loading...</div>
+                </div>
+            </div>
+
+            <!-- TAB 4: DISPOSAL & THREE-WAY VERIFICATION -->
+            <div id="tab-disposal" class="dss-panel">
+                <div class="card-box">
+                    <h3>MRF / Sanitary Landfill Weighbridge &amp; Disposal Verification</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Trip QR Code</label>
+                            <input type="text" id="disposal-qr" placeholder="Scan or paste Trip QR (e.g. QR-TRIP-...)">
+                        </div>
+                        <div class="form-group">
+                            <label>Destination</label>
+                            <input type="text" id="disposal-dest" value="Sanitary Landfill">
+                        </div>
+                        <div class="form-group">
+                            <label>Gross Weight (kg)</label>
+                            <input type="number" step="0.01" id="disposal-gross" placeholder="e.g. 8500">
+                        </div>
+                        <div class="form-group">
+                            <label>Tare Weight (kg)</label>
+                            <input type="number" step="0.01" id="disposal-tare" placeholder="e.g. 3200">
+                        </div>
+                        <div class="form-group">
+                            <label>Status</label>
+                            <select id="disposal-status">
+                                <option value="verified">Verified Disposal (Complete Trip)</option>
+                                <option value="exception">Exception (Requires Review)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px;">
+                        <button class="btn btn-primary" onclick="submitDisposalRecord()">Submit Weighbridge &amp; Verify Disposal</button>
+                    </div>
+                </div>
+
+                <div class="card-box">
+                    <h3>Three-Way Collection &amp; Billing Verification Audit</h3>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Trip</th>
+                                    <th>Barangay / Truck</th>
+                                    <th>Dispatch</th>
+                                    <th>Checkpoints</th>
+                                    <th>Disposal</th>
+                                    <th>Status</th>
+                                    <th>Discrepancies / Remarks</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="verifications-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: HOTSPOTS & RECOMMENDATIONS -->
+            <div id="tab-hotspots" class="dss-panel">
+                <div class="card-box">
+                    <h3>Operational DSS Recommendations</h3>
+                    <button class="btn btn-secondary" style="margin-bottom:12px;" onclick="loadRecommendations(true)">Generate Fresh Recommendations</button>
+                    <div id="recommendations-list">Loading...</div>
+                </div>
+
+                <div class="card-box">
+                    <h3>Barangay Hotspot Rankings (Configurable Formula)</h3>
+                    <div class="form-grid" style="margin-bottom:12px;background:#f9fafb;padding:12px;border-radius:8px;">
+                        <div class="form-group"><label>Complaint Weight</label><input type="number" step="0.5" id="hw-complaints"></div>
+                        <div class="form-group"><label>Missed Weight</label><input type="number" step="0.5" id="hw-missed"></div>
+                        <div class="form-group"><label>Delayed Weight</label><input type="number" step="0.5" id="hw-delayed"></div>
+                        <div class="form-group"><label>Pile-up Weight</label><input type="number" step="0.5" id="hw-pileup"></div>
+                        <div class="form-group"><label>Incident Weight</label><input type="number" step="0.5" id="hw-incidents"></div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;">
+                            <button class="btn btn-primary" onclick="saveHotspotWeights()">Save Formula</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Rank / Barangay</th>
+                                    <th>Complaints</th>
+                                    <th>Pile-ups</th>
+                                    <th>Missed</th>
+                                    <th>Delayed</th>
+                                    <th>Incidents</th>
+                                    <th>Score</th>
+                                    <th>Risk</th>
+                                    <th>Recommended Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="hotspots-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 6: CHECKPOINTS & ROAD CLOSURES -->
+            <div id="tab-infra" class="dss-panel">
+                <div class="card-box">
+                    <h3>Add Collection Checkpoint (Fixed QR)</h3>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Barangay</label><select id="cp-barangay"></select></div>
+                        <div class="form-group"><label>Checkpoint Name</label><input type="text" id="cp-name" placeholder="e.g. Purok 4 Corner"></div>
+                        <div class="form-group"><label>Purok</label><input type="text" id="cp-purok" placeholder="e.g. Purok 4"></div>
+                        <div class="form-group"><label>Expected Arrival</label><input type="time" id="cp-time" value="07:30"></div>
+                    </div>
+                    <button class="btn btn-primary" style="margin-top:10px;" onclick="createCheckpoint()">Create Checkpoint &amp; QR</button>
+                    <div style="overflow-x:auto;margin-top:14px;">
+                        <table class="data-table">
+                            <thead><tr><th>Barangay</th><th>Seq</th><th>Name</th><th>Expected</th><th>QR Code</th></tr></thead>
+                            <tbody id="checkpoints-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card-box">
+                    <h3>Proactive Road Closures &amp; Accessibility Alerts</h3>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Barangay</label><select id="rc-barangay"></select></div>
+                        <div class="form-group"><label>Title</label><input type="text" id="rc-title" placeholder="e.g. Main St Pipe Repair"></div>
+                        <div class="form-group"><label>Type</label>
+                            <select id="rc-type">
+                                <option value="road_construction">Road Construction</option>
+                                <option value="temporary_closure">Temporary Closure</option>
+                                <option value="flood_prone">Flood-Prone Street</option>
+                                <option value="inaccessible_point">Inaccessible Collection Point</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Start Date</label><input type="date" id="rc-date"></div>
+                        <div class="form-group"><label>Perimeter Drop-off Point</label><input type="text" id="rc-dropoff" placeholder="Optional accessible drop-off"></div>
+                    </div>
+                    <button class="btn btn-primary" style="margin-top:10px;" onclick="createRoadClosure()">Register Road Closure</button>
+                    <div style="overflow-x:auto;margin-top:14px;">
+                        <table class="data-table">
+                            <thead><tr><th>Barangay</th><th>Title</th><th>Type</th><th>Drop-off Point</th><th>Status</th><th>Action</th></tr></thead>
+                            <tbody id="closures-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="js/app.js"></script>
+<script src="js/dss-dashboard.js"></script>
+</body>
+</html>
