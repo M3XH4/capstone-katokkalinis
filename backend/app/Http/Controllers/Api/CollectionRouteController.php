@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Attendance;
 use App\Models\Barangay;
 use App\Models\CollectionLog;
 use App\Models\CollectionLogAudit;
@@ -30,39 +31,74 @@ class CollectionRouteController extends Controller
     */
     public function options()
     {
-        $trucks = Truck::with('driver:id,name,email')
+        $todayStr = Carbon::now('Asia/Manila')->toDateString();
+        $absentIds = Attendance::whereDate('date', $todayStr)
+            ->whereIn('status', ['absent', 'on_leave'])
+            ->where('is_archived', false)
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $trucks = Truck::with('driver:id,name,email,personnel_status,is_archived,employee_code')
             ->orderBy('id')
             ->get()
-            ->map(function (Truck $t) {
+            ->map(function (Truck $t) use ($absentIds) {
+                $drv = $t->driver;
+                $drvStatus = strtolower((string) ($drv?->personnel_status ?? 'active'));
+                $drvAbsent = $drv ? in_array((int) $drv->id, $absentIds, true) : false;
+                $drvAvail = $drv
+                    && !$drv->is_archived
+                    && !in_array($drvStatus, ['on_leave', 'inactive', 'maintenance'], true)
+                    && !$drvAbsent;
+                $truckAvail = !in_array($t->status ?? 'available', ['maintenance', 'inactive'], true);
+                $capTons = $t->capacity_tons !== null && (float) $t->capacity_tons > 0
+                    ? (float) $t->capacity_tons
+                    : Truck::parseCapacityTons($t->capacity, $t->truck_type);
+
                 return [
                     'id' => $t->id,
                     'truck_number' => $t->truck_number,
                     'plate_number' => $t->plate_number,
                     'truck_type' => $t->truck_type ?? 'Compactor Truck',
-                    'capacity' => $t->capacity,
+                    'capacity' => $t->capacity ?: "12 m³ (Approx. {$capTons} MT)",
+                    'capacity_tons' => round($capTons, 2),
+                    'crew_size' => (int) ($t->crew_size ?: 3),
                     'operating_zone' => $t->operating_zone,
                     'status' => $t->status ?? 'available',
                     'driver_id' => $t->driver_id,
-                    'driver_name' => $t->driver?->name ?? 'Assigned Driver',
+                    'driver_name' => $drv?->name ?? 'Unassigned',
+                    'driver_status' => $drvAbsent ? 'absent_today' : ($drv ? $drvStatus : 'unassigned'),
+                    'is_driver_available' => $drvAvail,
+                    'is_ready_for_dispatch' => $truckAvail && $drvAvail,
                     'label' => "{$t->truck_number} ({$t->plate_number})",
                 ];
             });
 
+        $truckByDriver = Truck::whereNotNull('driver_id')->pluck('id', 'driver_id');
+
         $personnel = User::where('is_archived', false)
             ->whereHas('roles', function ($q) {
-                $q->whereIn('name', ['driver', 'employee', 'inspector', 'contractor', 'admin', 'barangay_admin', 'super_admin']);
+                $q->whereIn('name', ['driver']);
             })
             ->orderBy('name')
-            ->get(['id', 'name', 'email'])
-            ->map(function (User $u) {
+            ->get(['id', 'name', 'email', 'employee_code', 'personnel_status', 'assigned_zone'])
+            ->map(function (User $u) use ($absentIds, $truckByDriver) {
+                $st = strtolower((string) ($u->personnel_status ?: 'active'));
+                $isAbsent = in_array((int) $u->id, $absentIds, true);
+                $isAvail = !in_array($st, ['on_leave', 'inactive', 'maintenance'], true) && !$isAbsent;
                 return [
                     'id' => $u->id,
                     'name' => $u->name,
                     'email' => $u->email,
+                    'employee_code' => $u->employee_code,
+                    'personnel_status' => $isAbsent ? 'absent_today' : $st,
+                    'assigned_truck_id' => $truckByDriver[$u->id] ?? null,
+                    'is_available' => $isAvail,
                 ];
             });
 
-        $barangays = Barangay::orderBy('id')
+        $barangays = Barangay::where('is_active', true)
+            ->orderBy('id')
             ->get(['id', 'name', 'code', 'description'])
             ->unique('name')
             ->values();
@@ -295,22 +331,46 @@ class CollectionRouteController extends Controller
             $explicitDuration
         );
 
-        // Resolve assigned personnel from truck driver or authenticated driver if not explicitly provided
-        $assignedPersonnelId = $payload['assigned_personnel_id'] ?? null;
+        // Resolve assigned personnel from truck's 1:1 paired driver (enforce 1 Truck + 1 Driver)
+        $truck = Truck::with('driver:id,name,personnel_status,is_archived')->find($payload['truck_id']);
+        $assignedPersonnelId = !empty($payload['assigned_personnel_id']) ? (int) $payload['assigned_personnel_id'] : null;
+        $isSubstitute = $request->boolean('is_substitute', false) || $request->filled('substitute_reason');
+        $substituteReason = trim((string) $request->input('substitute_reason', '')) ?: null;
+        $originalDriverId = null;
+
         if (!$assignedPersonnelId) {
-            $truck = Truck::find($payload['truck_id']);
             if ($truck && $truck->driver_id) {
-                $assignedPersonnelId = $truck->driver_id;
-            } elseif ($request->user()) {
-                $assignedPersonnelId = $request->user()->id;
+                $assignedPersonnelId = (int) $truck->driver_id;
+            } elseif ($request->user() && $request->user()->roles()->where('name', 'driver')->exists()) {
+                $assignedPersonnelId = (int) $request->user()->id;
             }
+        } elseif ($truck && $truck->driver_id && (int) $truck->driver_id !== $assignedPersonnelId && $isSubstitute) {
+            $originalDriverId = (int) $truck->driver_id;
         }
 
-        $route = DB::transaction(function () use ($payload, $calc, $distanceKm, $stopDurationMins, $assignedPersonnelId) {
+        $targetDateStr = Carbon::parse($payload['collection_date'], 'Asia/Manila')->toDateString();
+        $targetShift = trim((string) $request->input('shift', '')) ?: self::deriveShiftFromTime($calc['start_time_24']);
+
+        if ($constraintErr = $this->validateDispatchConstraints(
+            $truck,
+            $assignedPersonnelId,
+            $targetDateStr,
+            $calc['start_time_24'],
+            $calc['estimated_arrival_24'],
+            null,
+            $isSubstitute,
+            $payload['status'] ?? 'scheduled'
+        )) {
+            return $constraintErr;
+        }
+
+        $route = DB::transaction(function () use ($payload, $calc, $distanceKm, $stopDurationMins, $assignedPersonnelId, $originalDriverId, $substituteReason, $targetDateStr, $targetShift, $request) {
             $created = CollectionRoute::create([
                 'route_name' => $payload['route_name'] ?? null,
                 'truck_id' => $payload['truck_id'],
                 'assigned_personnel_id' => $assignedPersonnelId,
+                'original_driver_id' => $originalDriverId,
+                'substitute_reason' => $substituteReason,
                 'barangay_id' => $payload['barangay_id'],
                 'start_location' => trim($payload['start_location']),
                 'end_location' => trim($payload['end_location']),
@@ -319,11 +379,14 @@ class CollectionRouteController extends Controller
                 'stop_duration_minutes' => $stopDurationMins,
                 'estimated_duration_minutes' => $calc['estimated_duration_minutes'],
                 'estimated_duration' => $calc['estimated_duration'],
-                'collection_date' => Carbon::parse($payload['collection_date'], 'Asia/Manila')->toDateString(),
+                'collection_date' => $targetDateStr,
                 'start_time' => $calc['start_time_24'] . ':00',
+                'shift' => $targetShift,
                 'end_time' => $calc['estimated_arrival_24'] . ':00',
                 'estimated_arrival_time' => $calc['estimated_arrival_24'] . ':00',
                 'status' => $payload['status'] ?? 'scheduled',
+                'is_manual_override' => $request->boolean('is_manual_override', false),
+                'override_reason' => trim((string) $request->input('override_reason', '')) ?: null,
                 'notes' => $payload['notes'] ?? null,
             ]);
 
@@ -512,7 +575,34 @@ class CollectionRouteController extends Controller
             $explicitDuration
         );
 
-        DB::transaction(function () use ($route, $payload, $calc, $startLocation, $endLocation, $distanceKm, $stopDurationMins) {
+        $targetTruckId = array_key_exists('truck_id', $payload) ? (int) $payload['truck_id'] : (int) $route->truck_id;
+        $targetTruck = Truck::with('driver:id,name,personnel_status,is_archived')->find($targetTruckId);
+        $targetDriverId = array_key_exists('assigned_personnel_id', $payload)
+            ? (!empty($payload['assigned_personnel_id']) ? (int) $payload['assigned_personnel_id'] : ($targetTruck?->driver_id ? (int) $targetTruck->driver_id : null))
+            : ($route->assigned_personnel_id ?: ($targetTruck?->driver_id ? (int) $targetTruck->driver_id : null));
+        $targetDateStr = !empty($payload['collection_date'])
+            ? Carbon::parse($payload['collection_date'], 'Asia/Manila')->toDateString()
+            : ($route->collection_date ? Carbon::parse($route->collection_date)->toDateString() : Carbon::now('Asia/Manila')->toDateString());
+        $targetStatus = $payload['status'] ?? $route->status ?? 'scheduled';
+        $isSubstitute = $request->boolean('is_substitute', false) || $request->filled('substitute_reason');
+
+        if ($constraintErr = $this->validateDispatchConstraints(
+            $targetTruck,
+            $targetDriverId,
+            $targetDateStr,
+            $calc['start_time_24'],
+            $calc['estimated_arrival_24'],
+            (int) $route->id,
+            $isSubstitute,
+            $targetStatus
+        )) {
+            return $constraintErr;
+        }
+
+        $oldDateStr = $route->collection_date ? Carbon::parse($route->collection_date)->toDateString() : null;
+        $oldBarangayIds = self::extractRouteBarangayIds($route);
+
+        DB::transaction(function () use ($route, $payload, $calc, $startLocation, $endLocation, $distanceKm, $stopDurationMins, $targetDriverId, $targetDateStr, $oldDateStr, $oldBarangayIds, $request) {
             $updateData = [
                 'start_location' => trim($startLocation),
                 'end_location' => trim($endLocation),
@@ -522,22 +612,34 @@ class CollectionRouteController extends Controller
                 'estimated_duration_minutes' => $calc['estimated_duration_minutes'],
                 'estimated_duration' => $calc['estimated_duration'],
                 'start_time' => $calc['start_time_24'] . ':00',
+                'shift' => trim((string) $request->input('shift', '')) ?: self::deriveShiftFromTime($calc['start_time_24']),
                 'end_time' => $calc['estimated_arrival_24'] . ':00',
                 'estimated_arrival_time' => $calc['estimated_arrival_24'] . ':00',
+                'assigned_personnel_id' => $targetDriverId,
             ];
 
-            foreach (['route_name', 'truck_id', 'assigned_personnel_id', 'barangay_id', 'status', 'notes'] as $field) {
+            foreach (['route_name', 'truck_id', 'barangay_id', 'status', 'notes'] as $field) {
                 if (array_key_exists($field, $payload)) {
                     $updateData[$field] = $payload[$field];
                 }
             }
 
+            if ($request->filled('substitute_reason')) {
+                $updateData['substitute_reason'] = trim((string) $request->input('substitute_reason'));
+                if (!$route->original_driver_id && $route->assigned_personnel_id && (int) $route->assigned_personnel_id !== (int) $targetDriverId) {
+                    $updateData['original_driver_id'] = $route->assigned_personnel_id;
+                }
+            }
+
             if (!empty($payload['collection_date'])) {
-                $updateData['collection_date'] = Carbon::parse($payload['collection_date'], 'Asia/Manila')->toDateString();
+                $updateData['collection_date'] = $targetDateStr;
             }
 
             $route->update($updateData);
             self::syncRelationalStops($route, $calc['stops']);
+            if ($oldDateStr && $oldDateStr !== $targetDateStr) {
+                self::cleanupStaleSchedulesForDate($oldBarangayIds, $oldDateStr, (int) $route->id);
+            }
             self::syncSchedulesAndNotifications($route, 'updated');
         });
 
@@ -588,6 +690,22 @@ class CollectionRouteController extends Controller
         $notes = $route->notes ?? '';
         $eventLabel = 'updated';
 
+        // Verify driver route ownership when caller is strictly a field driver
+        $authUser = $request->user();
+        if ($authUser && in_array($action, ['start_route', 'complete_stop', 'record_waste', 'complete_route'], true)) {
+            $roleNames = $authUser->roles()->pluck('name')->map(fn ($r) => strtolower((string) $r))->all();
+            $isAdmin = !empty(array_intersect($roleNames, ['super_admin', 'admin', 'barangay_admin']));
+            if (!$isAdmin) {
+                $assignedDriverId = $route->assigned_personnel_id ?: $route->truck?->driver_id;
+                if ($assignedDriverId && (int) $assignedDriverId !== (int) $authUser->id) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'You are not the assigned driver for this collection route.',
+                    ], 403);
+                }
+            }
+        }
+
         if ($action === 'start_route') {
             $newStatus = 'ongoing';
             $eventLabel = 'started';
@@ -600,6 +718,31 @@ class CollectionRouteController extends Controller
             $tonnage = $request->input('waste_tonnage', $request->input('amount_collected'));
             $category = trim((string) $request->input('waste_category', $request->input('waste_type', 'Residual')));
             $stopCompleted = $request->boolean('completed', $action === 'complete_stop');
+
+            // Enforce sequential stop order when completing a stop
+            if ($stopCompleted && count($stops) > 1) {
+                $targetIdx = null;
+                foreach ($stops as $idx => $s) {
+                    $isMatch = ($stopOrder !== null && (int) ($s['stop_order'] ?? ($idx + 1)) === (int) $stopOrder)
+                        || ($stopName !== '' && strcasecmp((string) ($s['name'] ?? ''), $stopName) === 0);
+                    if ($isMatch) {
+                        $targetIdx = $idx;
+                        break;
+                    }
+                }
+                if ($targetIdx !== null && $targetIdx > 0) {
+                    for ($prev = 0; $prev < $targetIdx; $prev++) {
+                        if (strtolower((string) ($stops[$prev]['status'] ?? 'pending')) !== 'completed') {
+                            $prevOrder = (int) ($stops[$prev]['stop_order'] ?? ($prev + 1));
+                            $prevName = $stops[$prev]['name'] ?? "Stop #{$prevOrder}";
+                            return response()->json([
+                                'success' => false,
+                                'message' => "Please complete Stop #{$prevOrder} ({$prevName}) before completing Stop #" . ($targetIdx + 1) . ".",
+                            ], 422);
+                        }
+                    }
+                }
+            }
 
             $matchedStopName = $stopName;
             foreach ($stops as $idx => $s) {
@@ -1504,7 +1647,454 @@ class CollectionRouteController extends Controller
         ];
         $data['assigned_truck'] = $data['assigned_vehicle'];
         $data['current_truck_location'] = $currentTruckLocation;
+        $data['shift'] = $route->shift ?: self::deriveShiftFromTime($calc['start_time_24']);
+        $data['original_driver_id'] = $route->original_driver_id;
+        $data['substitute_reason'] = $route->substitute_reason;
+        $data['rescheduled_from_date'] = $route->rescheduled_from_date?->toDateString();
+        $data['rescheduled_from_time'] = $route->rescheduled_from_time;
+        $data['reschedule_reason'] = $route->reschedule_reason;
+        $data['reschedule_count'] = (int) ($route->reschedule_count ?? 0);
+        $data['is_manual_override'] = (bool) ($route->is_manual_override ?? false);
+        $data['override_reason'] = $route->override_reason;
 
         return $data;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DEDICATED RESCHEDULE WORKFLOW (Phase 4.2)
+    |--------------------------------------------------------------------------
+    */
+    public function reschedule(Request $request, $id)
+    {
+        $route = CollectionRoute::with(['truck', 'assignedPersonnel', 'stops'])->find($id);
+        if (!$route) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Collection route not found.',
+            ], 404);
+        }
+
+        $input = $request->all();
+        if ($request->filled('start_time')) {
+            $normalizedTime = self::parseTo24HourTime($request->input('start_time'));
+            $input['start_time'] = $normalizedTime ?? 'INVALID_TIME';
+        }
+
+        $validator = Validator::make($input, [
+            'collection_date' => 'required|date',
+            'start_time' => ['required', 'regex:/^([01]\d|2[0-3]):([0-5]\d)$/'],
+            'reschedule_reason' => 'required|string|max:255',
+            'truck_id' => 'nullable|integer|exists:trucks,id',
+            'assigned_personnel_id' => 'nullable|integer|exists:users,id',
+            'substitute_reason' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Please check the reschedule details.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $newDateStr = Carbon::parse($input['collection_date'], 'Asia/Manila')->toDateString();
+        $newStartTime = $input['start_time'];
+        $truckChanged = !empty($input['truck_id']) && (int) $input['truck_id'] !== (int) $route->truck_id;
+        $targetTruckId = !empty($input['truck_id']) ? (int) $input['truck_id'] : (int) $route->truck_id;
+        $targetTruck = Truck::with('driver:id,name,personnel_status,is_archived')->find($targetTruckId);
+        $targetDriverId = !empty($input['assigned_personnel_id'])
+            ? (int) $input['assigned_personnel_id']
+            : ($truckChanged
+                ? ($targetTruck?->driver_id ? (int) $targetTruck->driver_id : $route->assigned_personnel_id)
+                : ($route->assigned_personnel_id ?: ($targetTruck?->driver_id ? (int) $targetTruck->driver_id : null)));
+
+        $stops = is_array($route->collection_stops) && count($route->collection_stops) > 0
+            ? self::normalizeStopsInput($route->collection_stops, (int) ($route->stop_duration_minutes ?: 20))
+            : self::normalizeStopsInput(['Barangay 1'], 20);
+
+        $calc = self::calculateRouteSchedule(
+            $route->start_location ?: 'Dispatch Point',
+            $route->end_location ?: 'Waste Disposal Facility',
+            $newStartTime,
+            $stops,
+            (float) ($route->distance_km ?: 30.0),
+            (int) ($route->stop_duration_minutes ?: 20),
+            $route->estimated_duration_minutes ? (int) $route->estimated_duration_minutes : null
+        );
+
+        $isSubstitute = ($targetDriverId && $targetTruck && $targetTruck->driver_id && (int) $targetDriverId !== (int) $targetTruck->driver_id)
+            || !empty($route->original_driver_id);
+
+        if ($constraintErr = $this->validateDispatchConstraints(
+            $targetTruck,
+            $targetDriverId,
+            $newDateStr,
+            $calc['start_time_24'],
+            $calc['estimated_arrival_24'],
+            (int) $route->id,
+            $isSubstitute || $request->filled('substitute_reason'),
+            'rescheduled'
+        )) {
+            return $constraintErr;
+        }
+
+        $oldDateStr = $route->collection_date ? Carbon::parse($route->collection_date)->toDateString() : null;
+        $oldStartTime = $route->getRawOriginal('start_time');
+        $oldBarangayIds = self::extractRouteBarangayIds($route);
+
+        DB::transaction(function () use ($route, $input, $calc, $targetTruckId, $targetDriverId, $newDateStr, $oldDateStr, $oldStartTime, $oldBarangayIds, $isSubstitute) {
+            $updateData = [
+                'truck_id' => $targetTruckId,
+                'assigned_personnel_id' => $targetDriverId,
+                'collection_date' => $newDateStr,
+                'start_time' => $calc['start_time_24'] . ':00',
+                'shift' => self::deriveShiftFromTime($calc['start_time_24']),
+                'end_time' => $calc['estimated_arrival_24'] . ':00',
+                'estimated_arrival_time' => $calc['estimated_arrival_24'] . ':00',
+                'collection_stops' => $calc['stops'],
+                'status' => 'rescheduled',
+                'rescheduled_from_date' => $oldDateStr,
+                'rescheduled_from_time' => $oldStartTime,
+                'reschedule_reason' => trim((string) $input['reschedule_reason']),
+                'rescheduled_at' => now(),
+                'reschedule_count' => (int) ($route->reschedule_count ?? 0) + 1,
+            ];
+
+            if ($isSubstitute) {
+                if (!$route->original_driver_id && $route->assigned_personnel_id) {
+                    $updateData['original_driver_id'] = $route->assigned_personnel_id;
+                }
+                $updateData['substitute_reason'] = trim((string) ($input['substitute_reason'] ?? $input['reschedule_reason']));
+            }
+
+            if (!empty($input['notes'])) {
+                $updateData['notes'] = trim((string) $input['notes']);
+            }
+
+            $route->update($updateData);
+            self::syncRelationalStops($route, $calc['stops']);
+            if ($oldDateStr && $oldDateStr !== $newDateStr) {
+                self::cleanupStaleSchedulesForDate($oldBarangayIds, $oldDateStr, (int) $route->id);
+            }
+            self::syncSchedulesAndNotifications($route, 'rescheduled');
+        });
+
+        $route->refresh()->load([
+            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck.driver:id,name',
+            'assignedPersonnel:id,name,email',
+            'barangay:id,name',
+            'stops',
+        ]);
+
+        try {
+            ActivityLog::record(
+                'collection_route.rescheduled',
+                "Rescheduled route #{$route->id} from {$oldDateStr} to {$newDateStr} ({$route->reschedule_reason}).",
+                $route
+            );
+        } catch (\Throwable) {
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Collection route rescheduled to {$newDateStr} and schedules synced.",
+            'route' => self::enrichRouteItem($route),
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RELIEF / SUBSTITUTE DRIVER REASSIGNMENT (Phase 4.1)
+    |--------------------------------------------------------------------------
+    */
+    public function reassignDriver(Request $request, $id)
+    {
+        $route = CollectionRoute::with(['truck', 'assignedPersonnel', 'stops'])->find($id);
+        if (!$route) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Collection route not found.',
+            ], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'assigned_personnel_id' => 'nullable|integer|exists:users,id',
+            'truck_id' => 'nullable|integer|exists:trucks,id',
+            'substitute_reason' => 'required|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Please provide a relief driver or replacement truck and reason.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $targetTruckId = $request->filled('truck_id') ? (int) $request->input('truck_id') : (int) $route->truck_id;
+        $targetTruck = Truck::with('driver:id,name,personnel_status,is_archived')->find($targetTruckId);
+        $targetDriverId = $request->filled('assigned_personnel_id')
+            ? (int) $request->input('assigned_personnel_id')
+            : ($targetTruck?->driver_id ? (int) $targetTruck->driver_id : null);
+
+        if (!$targetDriverId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'A valid available relief driver or truck with an assigned driver is required.',
+                'errors' => ['assigned_personnel_id' => ['A valid available relief driver is required.']],
+            ], 422);
+        }
+
+        $dateStr = $route->collection_date ? Carbon::parse($route->collection_date)->toDateString() : Carbon::now('Asia/Manila')->toDateString();
+        $start24 = substr((string) ($route->getRawOriginal('start_time') ?: '08:00:00'), 0, 5);
+        $end24 = substr((string) ($route->getRawOriginal('estimated_arrival_time') ?: $route->getRawOriginal('end_time') ?: '10:00:00'), 0, 5);
+
+        if ($constraintErr = $this->validateDispatchConstraints(
+            $targetTruck,
+            $targetDriverId,
+            $dateStr,
+            $start24,
+            $end24,
+            (int) $route->id,
+            true,
+            $route->status ?: 'scheduled'
+        )) {
+            return $constraintErr;
+        }
+
+        $originalId = $route->original_driver_id ?: $route->assigned_personnel_id;
+        $route->update([
+            'truck_id' => $targetTruckId,
+            'assigned_personnel_id' => $targetDriverId,
+            'original_driver_id' => $originalId !== $targetDriverId ? $originalId : $route->original_driver_id,
+            'substitute_reason' => trim((string) $request->input('substitute_reason')),
+            'is_manual_override' => true,
+            'override_reason' => 'Relief reassignment: ' . trim((string) $request->input('substitute_reason')),
+        ]);
+
+        $route->refresh()->load([
+            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck.driver:id,name',
+            'assignedPersonnel:id,name,email',
+            'barangay:id,name',
+            'stops',
+        ]);
+
+        try {
+            ActivityLog::record(
+                'collection_route.driver_reassigned',
+                "Reassigned route #{$route->id} to {$route->assignedPersonnel?->name} ({$route->substitute_reason}).",
+                $route
+            );
+        } catch (\Throwable) {
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Relief driver / replacement unit assigned successfully.',
+            'route' => self::enrichRouteItem($route),
+        ]);
+    }
+
+    /**
+     * Validate truck readiness, 1-Truck = 1-Driver pairing, driver availability (profile + attendance),
+     * and non-overlapping same-date schedule windows (allows Same Vehicle, Different Place on non-overlapping trips).
+     */
+    private function validateDispatchConstraints(
+        ?Truck $truck,
+        ?int $driverId,
+        string $collectionDate,
+        string $startTime24,
+        string $endTime24,
+        ?int $ignoreRouteId = null,
+        bool $allowSubstitute = false,
+        string $targetStatus = 'scheduled'
+    ) {
+        if (in_array(strtolower($targetStatus), ['cancelled', 'completed'], true)) {
+            return null;
+        }
+
+        if (!$truck) {
+            return response()->json([
+                'success' => false,
+                'message' => 'A valid registered truck is required for dispatch.',
+                'errors' => ['truck_id' => ['A valid registered truck is required for dispatch.']],
+            ], 422);
+        }
+
+        // 1. Block dispatching trucks in maintenance or inactive
+        if (in_array(strtolower((string) $truck->status), ['maintenance', 'inactive'], true)) {
+            $msg = "Truck {$truck->truck_number} ({$truck->plate_number}) is currently marked {$truck->status} and cannot be dispatched.";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['truck_id' => [$msg]],
+            ], 422);
+        }
+
+        // 2. Enforce 1 Truck + 1 Driver pairing
+        if (!$driverId) {
+            $msg = "Truck {$truck->truck_number} ({$truck->plate_number}) has no assigned driver. Assign a driver first or designate a relief driver.";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['assigned_personnel_id' => [$msg]],
+            ], 422);
+        }
+
+        $driverUser = User::with('roles:id,name')->find($driverId);
+        if (!$driverUser || $driverUser->is_archived) {
+            $msg = 'Assigned driver account is missing or archived and cannot be dispatched.';
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['assigned_personnel_id' => [$msg]],
+            ], 422);
+        }
+
+        // Block mismatching Truck A + Driver B unless explicitly flagged as a substitute/relief dispatch
+        if ($truck->driver_id && (int) $truck->driver_id !== (int) $driverId && !$allowSubstitute) {
+            $pairedName = $truck->driver?->name ?: "Driver #{$truck->driver_id}";
+            $msg = "Truck {$truck->truck_number} ({$truck->plate_number}) is paired 1:1 with {$pairedName}. To assign {$driverUser->name} as a relief driver, provide a substitute reason.";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['assigned_personnel_id' => [$msg]],
+            ], 422);
+        }
+
+        // 3. Block unavailable drivers (personnel_status or Attendance absent/on_leave on target date)
+        $personnelStatus = strtolower((string) ($driverUser->personnel_status ?: 'active'));
+        if (in_array($personnelStatus, ['on_leave', 'inactive', 'maintenance'], true)) {
+            $msg = "Driver {$driverUser->name} is currently {$personnelStatus} and unavailable for dispatch. Reassign a relief driver or reschedule.";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['assigned_personnel_id' => [$msg]],
+            ], 422);
+        }
+
+        $absentAttendance = Attendance::where('user_id', $driverId)
+            ->whereDate('date', $collectionDate)
+            ->where('is_archived', false)
+            ->whereIn('status', ['absent', 'on_leave'])
+            ->first();
+
+        if ($absentAttendance) {
+            $msg = "Driver {$driverUser->name} is marked {$absentAttendance->status} in Attendance on {$collectionDate}. Reassign a relief driver or reschedule.";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['assigned_personnel_id' => [$msg]],
+            ], 422);
+        }
+
+        // 4. Block overlapping time-window double-booking on the same date (truck OR driver)
+        // Non-overlapping windows on the same date are ALLOWED ("same vehicle, different place")
+        $newStartMin = self::timeStringToMinutes($startTime24);
+        $newEndMin = self::timeStringToMinutes($endTime24);
+        if ($newEndMin <= $newStartMin) {
+            $newEndMin = $newStartMin + 60;
+        }
+
+        $sameDateRoutes = CollectionRoute::whereDate('collection_date', $collectionDate)
+            ->whereNotIn('status', ['cancelled', 'completed'])
+            ->when($ignoreRouteId, fn ($q) => $q->where('id', '!=', $ignoreRouteId))
+            ->where(function ($q) use ($truck, $driverId) {
+                $q->where('truck_id', $truck->id)
+                    ->orWhere('assigned_personnel_id', $driverId);
+            })
+            ->get(['id', 'route_name', 'truck_id', 'assigned_personnel_id', 'start_time', 'end_time', 'estimated_arrival_time', 'estimated_duration_minutes']);
+
+        foreach ($sameDateRoutes as $other) {
+            $oStartRaw = substr((string) ($other->getRawOriginal('start_time') ?: '08:00:00'), 0, 5);
+            $oEndRaw = substr((string) ($other->getRawOriginal('estimated_arrival_time') ?: $other->getRawOriginal('end_time') ?: ''), 0, 5);
+            $oStartMin = self::timeStringToMinutes($oStartRaw);
+            $oEndMin = $oEndRaw !== ''
+                ? self::timeStringToMinutes($oEndRaw)
+                : ($oStartMin + max(30, (int) ($other->estimated_duration_minutes ?: 90)));
+            if ($oEndMin <= $oStartMin) {
+                $oEndMin = $oStartMin + max(30, (int) ($other->estimated_duration_minutes ?: 90));
+            }
+
+            if ($newStartMin < $oEndMin && $oStartMin < $newEndMin) {
+                $otherName = $other->route_name ?: "Route #{$other->id}";
+                $windowLabel = self::formatMinutesTo12Hour($oStartMin) . '–' . self::formatMinutesTo12Hour($oEndMin);
+                if ((int) $other->truck_id === (int) $truck->id) {
+                    $msg = "Double-booking conflict: Truck {$truck->truck_number} ({$truck->plate_number}) is already booked on {$collectionDate} ({$windowLabel}, {$otherName}). Choose a non-overlapping time window or another truck.";
+                    return response()->json([
+                        'success' => false,
+                        'message' => $msg,
+                        'errors' => ['truck_id' => [$msg]],
+                    ], 422);
+                }
+
+                $msg = "Double-booking conflict: Driver {$driverUser->name} is already booked on {$collectionDate} ({$windowLabel}, {$otherName}). Choose a non-overlapping time window or another driver.";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['assigned_personnel_id' => [$msg]],
+                ], 422);
+            }
+        }
+
+        return null;
+    }
+
+    private static function timeStringToMinutes(string $hhmm): int
+    {
+        $parts = explode(':', substr(trim($hhmm), 0, 5));
+        $h = isset($parts[0]) ? (int) $parts[0] : 8;
+        $m = isset($parts[1]) ? (int) $parts[1] : 0;
+        return ($h * 60) + $m;
+    }
+
+    private static function deriveShiftFromTime(string $hhmm): string
+    {
+        $h = (int) substr(trim($hhmm), 0, 2);
+        if ($h < 12) {
+            return 'morning';
+        }
+        if ($h < 18) {
+            return 'afternoon';
+        }
+        return 'night';
+    }
+
+    private static function extractRouteBarangayIds(CollectionRoute $route): array
+    {
+        $ids = [];
+        if ($route->barangay_id) {
+            $ids[] = (int) $route->barangay_id;
+        }
+        foreach ((is_array($route->collection_stops) ? $route->collection_stops : []) as $stop) {
+            $brgy = self::resolveBarangayFromStopName((string) ($stop['name'] ?? ''));
+            if ($brgy && !in_array((int) $brgy->id, $ids, true)) {
+                $ids[] = (int) $brgy->id;
+            }
+        }
+        return $ids;
+    }
+
+    private static function cleanupStaleSchedulesForDate(array $barangayIds, string $oldDateStr, int $movedRouteId): void
+    {
+        if (empty($barangayIds)) {
+            return;
+        }
+        foreach ($barangayIds as $brgyId) {
+            $stillCovered = CollectionRoute::where('id', '!=', $movedRouteId)
+                ->whereDate('collection_date', $oldDateStr)
+                ->whereNotIn('status', ['cancelled'])
+                ->where('barangay_id', $brgyId)
+                ->exists();
+            if (!$stillCovered) {
+                CollectionSchedule::where('barangay_id', $brgyId)
+                    ->whereDate('date', $oldDateStr)
+                    ->delete();
+            }
+        }
     }
 }

@@ -2588,7 +2588,12 @@
                             createdUser = res.user;
                         }
                     } catch (apiErr) {
-                        console.warn('API /users creation error, using local fallback:', apiErr);
+                        const msg = (apiErr && apiErr.message) ? apiErr.message : 'Failed to create user account.';
+                        if (!/failed to fetch|network/i.test(msg)) {
+                            showToast(msg, 'error');
+                            return;
+                        }
+                        console.warn('Network unavailable while creating user, using local fallback:', apiErr);
                     }
 
                     if (!createdUser) {

@@ -411,15 +411,13 @@ window.getStoredThemeMode = getStoredThemeMode;
 function syncGlobalThemeControls(forcedTheme) {
     const theme = forcedTheme || getStoredThemeMode();
     const isDark = theme === 'dark';
-    const labelEl = document.getElementById('gear-theme-label');
-    const pillEl = document.getElementById('gear-theme-pill');
-    const iconEl = document.getElementById('gear-theme-icon');
-    if (labelEl) labelEl.textContent = isDark ? 'Light Mode' : 'Dark Mode';
-    if (pillEl) pillEl.textContent = isDark ? 'Dark' : 'Light';
-    if (iconEl) {
-        iconEl.innerHTML = isDark
-            ? '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>'
-            : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+    const toggleBtn = document.getElementById('account-theme-toggle');
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-checked', isDark ? 'true' : 'false');
+    }
+    const statusEl = document.getElementById('account-theme-status');
+    if (statusEl) {
+        statusEl.textContent = isDark ? 'On' : 'Off';
     }
 }
 window.syncGlobalThemeControls = syncGlobalThemeControls;
@@ -427,6 +425,7 @@ window.syncGlobalThemeControls = syncGlobalThemeControls;
 function applyStoredTheme() {
     const theme = getStoredThemeMode();
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
     syncGlobalThemeControls(theme);
 }
 
@@ -435,6 +434,7 @@ function setTheme(theme) {
     const sideKey = getSideStorageKey('theme');
     localStorage.setItem(sideKey, normalized);
     document.documentElement.setAttribute('data-theme', normalized);
+    document.documentElement.style.colorScheme = normalized;
     syncGlobalThemeControls(normalized);
     window.dispatchEvent(new CustomEvent('kk-theme-change', { detail: { theme: normalized } }));
 }
@@ -779,11 +779,17 @@ async function apiRequest(endpoint, method = 'GET', data = null, requestOptions 
     if (isReadMethod && !requestOptions.fresh && cacheKey) {
         const cached = __apiGetCache.get(cacheKey);
         if (cached && (Date.now() - cached.ts) < ttlMs) {
+            if (typeof window.releaseInitialKpiSkeletons === 'function') {
+                setTimeout(() => window.releaseInitialKpiSkeletons(), 90);
+            }
             return cached.data;
         }
         const sessionCached = readSessionApiCache(cacheKey, ttlMs);
         if (sessionCached !== null) {
             __apiGetCache.set(cacheKey, { ts: Date.now(), data: sessionCached });
+            if (typeof window.releaseInitialKpiSkeletons === 'function') {
+                setTimeout(() => window.releaseInitialKpiSkeletons(), 90);
+            }
             return sessionCached;
         }
         // Deduplicate concurrent identical in-flight GET calls
@@ -997,24 +1003,8 @@ function loadSidebar() {
         `);
 
         links += navGroup('Compliance &amp; Reports', `
-            <div class="nav-collapsible" id="nav-group-vendors">
-                <a href="vendors.html" class="nav-link nav-dropdown-trigger" id="nav-vendors-toggle" aria-expanded="false">
-                    <span class="nav-dropdown-trigger-left">
-                        ${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}
-                        <span>Market Vendors</span>
-                    </span>
-                </a>
-                <div class="nav-submenu" id="nav-vendors-submenu">
-                    <a href="vendors.html" class="nav-sublink" id="nav-vendors">
-                        ${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', 'width="13" height="13"')}
-                        <span>Vendors &amp; Stalls</span>
-                    </a>
-                    <a href="inspections.html" class="nav-sublink" id="nav-inspections">
-                        ${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>', 'width="13" height="13"')}
-                        <span>Market Compliance</span>
-                    </a>
-                </div>
-            </div>
+            <a href="vendors.html" class="nav-link" id="nav-vendors">${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}Vendors &amp; Stalls</a>
+            <a href="inspections.html" class="nav-link" id="nav-inspections">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>')}Market Compliance</a>
             <a href="reports.html" class="nav-link" id="nav-reports">${icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>')}Reports &amp; Issues</a>
             <a href="clenro-reports.html" class="nav-link" id="nav-clenro">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>')}CLENRO Historical Data</a>
         `);
@@ -1136,21 +1126,14 @@ function loadSidebar() {
         `;
     }
 
-    // Role Badge in Sidebar Header (Separated Super Admin vs Barangay Admin)
+    // Keep administrator role in one place only (the top bar account button)
     const roleContainer = document.getElementById('sidebar-role');
     if (roleContainer) {
-        roleContainer.innerHTML = `
-            <div class="sidebar-role-badge-row">
-                <span class="sidebar-dept-label">${isSuperAdmin ? 'CLENRO Department' : 'Barangay Command'}</span>
-                <span class="sidebar-role-badge ${isSuperAdmin ? 'role-super' : 'role-admin'}">
-                    <span class="role-dot"></span>
-                    <span>${isSuperAdmin ? 'SUPER ADMIN' : 'BARANGAY ADMIN'}</span>
-                </span>
-            </div>
-        `;
+        roleContainer.innerHTML = '';
+        roleContainer.hidden = true;
     }
 
-    // Topbar Greeting & Avatar Cluster (uses global per-account getEffectiveUserAvatar)
+    // Single Top Bar Account Button & Popup Menu (Profile + Role in one place)
     const userNameEl = document.getElementById('topbar-user');
     if (userNameEl) {
         const initials = (user.name || 'Admin')
@@ -1161,18 +1144,59 @@ function loadSidebar() {
             .join('') || 'CL';
         const effectiveAvatar = getEffectiveUserAvatar(user);
         const avatarImg = effectiveAvatar
-            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="Avatar" onerror="this.onerror=null; this.parentElement.textContent='${initials}';">`
+            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="" onerror="this.onerror=null; this.parentElement.textContent='${initials}';">`
             : initials;
+        const isDark = getStoredThemeMode() === 'dark';
 
         userNameEl.innerHTML = `
-            <div class="topbar-user-cluster" title="Signed in as ${escapeHtml(user.name || 'CLENRO Officer')} (${escapeHtml(roleLabel)})">
-                <div class="topbar-avatar-small">${avatarImg}</div>
-                <div class="topbar-user-text">
-                    <span class="topbar-greeting-name">${escapeHtml(user.name || 'CLENRO Officer')}</span>
-                    <span class="topbar-greeting-role">${escapeHtml(roleLabel)}</span>
+            <div class="account-menu-wrap" id="account-menu-wrap">
+                <button
+                    type="button"
+                    id="account-menu-trigger"
+                    class="topbar-user-cluster"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    commandfor="account-menu-popover"
+                    command="toggle-popover"
+                >
+                    <span class="topbar-avatar-small" aria-hidden="true">${avatarImg}</span>
+                    <span class="topbar-user-text">
+                        <span class="topbar-greeting-name">${escapeHtml(user.name || 'CLENRO Officer')}</span>
+                        <span class="topbar-greeting-role">${escapeHtml(roleLabel)}</span>
+                    </span>
+                    <svg class="account-menu-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                </button>
+                <div id="account-menu-popover" class="account-menu-popover" popover="auto">
+                    <div class="account-menu-list" id="account-menu-list" focusgroup="menu nomemory" aria-labelledby="account-menu-trigger">
+                        <a href="settings.html" class="account-menu-item">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                            <span>Settings</span>
+                        </a>
+                        <button type="button" id="account-theme-toggle" class="account-menu-item account-menu-checkbox" role="menuitemcheckbox" aria-checked="${isDark ? 'true' : 'false'}">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                            <span>Dark Mode</span>
+                            <span class="account-menu-hint" id="account-theme-status" aria-hidden="true">${isDark ? 'On' : 'Off'}</span>
+                        </button>
+                        <button type="button" class="account-menu-item" data-account-action="help-safety">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                            <span>Help and Safety</span>
+                        </button>
+                        <button type="button" class="account-menu-item" data-account-action="switch-accounts">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                            <span>Switch Accounts</span>
+                        </button>
+                        <hr class="account-menu-separator">
+                        <button type="button" class="account-menu-item account-menu-item-logout" data-account-action="logout">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            <span>Logout</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         `;
+        initAccountMenu();
     }
 
     // Initialize Global Topbar Notification Bell connected to all modules
@@ -1180,82 +1204,13 @@ function loadSidebar() {
         initGlobalNotificationBell();
     }
 
-    // Render Integrated Profile Component in Sidebar Footer
+    // Remove sidebar decorative tree motif and duplicate sidebar profile card/popup
+    const existingMotif = document.getElementById('sidebar-tree-motif');
+    if (existingMotif) existingMotif.remove();
     const footerContainer = document.querySelector('.sidebar-footer');
     if (footerContainer) {
-        // Anchor subtle evergreen horizon flush above footer (never inside #sidebar-nav gap)
-        if (!document.getElementById('sidebar-tree-motif') && footerContainer.parentElement) {
-            const motifEl = document.createElement('div');
-            motifEl.id = 'sidebar-tree-motif';
-            motifEl.className = 'sidebar-tree-motif';
-            motifEl.setAttribute('aria-hidden', 'true');
-            motifEl.innerHTML = `
-                <svg viewBox="0 0 240 20" fill="currentColor" width="100%" height="16">
-                    <path d="M12 20L18 11H15L20 5H17L22 0L27 5H24L29 11H26L32 20H12ZM42 20L47 12H44L49 6H46L51 1L56 6H53L58 12H55L60 20H42ZM75 20L80 11H77L82 5H79L84 0L89 5H86L91 11H88L93 20H75ZM110 20L115 12H112L117 6H114L119 1L124 6H121L126 12H123L128 20H110ZM145 20L151 11H148L153 5H150L155 0L160 5H157L162 11H159L165 20H145ZM180 20L185 12H182L187 6H184L189 1L194 6H191L196 12H193L198 20H180ZM212 20L217 11H214L219 5H216L221 0L226 5H223L228 11H225L230 20H212Z"/>
-                </svg>
-            `;
-            footerContainer.parentElement.insertBefore(motifEl, footerContainer);
-        }
-
-        const initials = (user.name || 'Admin')
-            .split(' ')
-            .filter(Boolean)
-            .slice(0, 2)
-            .map(n => n[0].toUpperCase())
-            .join('') || 'CL';
-        const effectiveAvatar = getEffectiveUserAvatar(user);
-        const avatarContent = effectiveAvatar
-            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="Avatar" onerror="this.onerror=null; this.parentElement.textContent='${initials}';">`
-            : initials;
-
-        footerContainer.innerHTML = `
-            <div class="sidebar-profile-widget" id="sidebar-profile-widget">
-                <div class="sidebar-profile-card" id="sidebar-profile-card" onclick="toggleProfileMenu(event)" title="Click to view Profile, Settings &amp; Logout">
-                    <div class="profile-avatar-wrap">
-                        <div class="profile-avatar">${avatarContent}</div>
-                        <span class="status-indicator-dot" title="Account Active"></span>
-                    </div>
-                    <div class="profile-meta">
-                        <div class="profile-meta-name">${escapeHtml(user.name || 'CLENRO Officer')}</div>
-                        <div class="profile-meta-role">${escapeHtml(roleLabel)}</div>
-                    </div>
-                    <svg class="profile-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 9l6 6 6-6"/>
-                    </svg>
-                </div>
-
-                <!-- Profile Dropdown containing Settings, Dark Mode & Logout -->
-                <div class="profile-dropdown-menu" id="profile-dropdown-menu">
-                    <div class="dropdown-user-header">
-                        <div class="dropdown-user-name">${escapeHtml(user.name || 'CLENRO Official')}</div>
-                        <div class="dropdown-user-email">${escapeHtml(user.email || 'clenro@cagayandeoro.gov.ph')}</div>
-                        <span class="dropdown-department-tag">CLENRO · Cagayan de Oro</span>
-                    </div>
-                    <a href="settings.html" class="dropdown-item" id="dropdown-settings-link">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                        </svg>
-                        Settings &amp; Preferences
-                    </a>
-                    <button type="button" class="dropdown-item" onclick="toggleTheme();">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                        </svg>
-                        Toggle Light / Dark Mode
-                    </button>
-                    <div class="dropdown-divider"></div>
-                    <button type="button" class="dropdown-item dropdown-logout" onclick="logout()">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                            <polyline points="16 17 21 12 16 7"></polyline>
-                            <line x1="21" y1="12" x2="9" y2="12"></line>
-                        </svg>
-                        Logout
-                    </button>
-                </div>
-            </div>
-        `;
+        footerContainer.innerHTML = '';
+        footerContainer.hidden = true;
     }
 
     // Initialize Mobile Responsive Navigation Drawer & Table Wrappers
@@ -1447,44 +1402,268 @@ function initResponsiveLayout() {
     });
 }
 
-// Profile Dropdown Toggle
-function toggleProfileMenu(event) {
-    if (event) event.stopPropagation();
-    const menu = document.getElementById('profile-dropdown-menu');
-    const card = document.getElementById('sidebar-profile-card');
+// Unified Topbar Account Menu (Popover + Focusgroup + Keyboard/Anchor Fallbacks)
+let __accountMenuGlobalBound = false;
+let __accountMenuPointerTrigger = false;
+let __accountMenuEnterOnOpen = false;
+
+function isAccountMenuOpen(menu) {
+    if (!menu) return false;
+    if (typeof menu.matches === 'function') {
+        try {
+            if (menu.matches(':popover-open')) return true;
+        } catch (e) {}
+    }
+    return menu.classList.contains('is-open');
+}
+
+function positionAccountMenuFallback(trigger, menu) {
+    if (!trigger || !menu) return;
+    if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('position-area', 'block-end')) {
+        menu.style.left = '';
+        menu.style.top = '';
+        return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 8;
+    let left = rect.right - menuRect.width;
+    if (left < pad) left = Math.max(pad, rect.left);
+    if (left + menuRect.width > vw - pad) left = Math.max(pad, vw - menuRect.width - pad);
+    let top = rect.bottom + 6;
+    if (top + menuRect.height > vh - pad) {
+        top = Math.max(pad, rect.top - menuRect.height - 6);
+    }
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+}
+
+function getAccountMenuItems(list) {
+    if (!list) return [];
+    return Array.from(list.querySelectorAll('a[href], button')).filter(
+        el => !el.disabled && el.getAttribute('aria-disabled') !== 'true'
+    );
+}
+
+function closeAccountMenu(restoreFocus = false) {
+    const trigger = document.getElementById('account-menu-trigger');
+    const menu = document.getElementById('account-menu-popover');
     if (!menu) return;
-    const isOpen = menu.classList.contains('active');
-    if (isOpen) {
-        closeProfileMenu();
-    } else {
-        menu.classList.add('active');
-        if (card) card.classList.add('menu-open');
-        if (typeof window.triggerFloatingBarLazyStage === 'function') {
-            window.triggerFloatingBarLazyStage(menu, 180);
+    const wasOpen = isAccountMenuOpen(menu);
+    if (typeof menu.hidePopover === 'function') {
+        try {
+            if (menu.matches(':popover-open')) menu.hidePopover();
+        } catch (e) {}
+    }
+    menu.classList.remove('is-open');
+    if (trigger) {
+        trigger.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && wasOpen) {
+            trigger.focus({ preventScroll: true });
         }
     }
 }
+window.closeAccountMenu = closeAccountMenu;
 
-function closeProfileMenu() {
-    const menu = document.getElementById('profile-dropdown-menu');
-    const card = document.getElementById('sidebar-profile-card');
-    if (menu) menu.classList.remove('active');
-    if (card) card.classList.remove('menu-open');
+function openAccountMenuFallback(trigger, menu) {
+    if (!menu) return;
+    const notifDropdown = document.getElementById('global-notif-dropdown');
+    const bellBtn = document.getElementById('global-notif-bell-btn');
+    if (notifDropdown) notifDropdown.classList.remove('open');
+    if (bellBtn) {
+        bellBtn.classList.remove('active');
+        bellBtn.setAttribute('aria-expanded', 'false');
+    }
+    menu.classList.add('is-open');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    positionAccountMenuFallback(trigger, menu);
+    if (__accountMenuEnterOnOpen) {
+        __accountMenuEnterOnOpen = false;
+        const items = getAccountMenuItems(document.getElementById('account-menu-list'));
+        if (items[0]) items[0].focus({ preventScroll: true });
+    }
 }
 
-// Close profile dropdown when clicking outside or pressing Escape
-document.addEventListener('click', (e) => {
-    const widget = document.getElementById('sidebar-profile-widget');
-    if (widget && !widget.contains(e.target)) {
-        closeProfileMenu();
-    }
-});
+function initAccountMenu() {
+    const trigger = document.getElementById('account-menu-trigger');
+    const menu = document.getElementById('account-menu-popover');
+    const list = document.getElementById('account-menu-list');
+    if (!trigger || !menu || !list) return;
 
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        closeProfileMenu();
+    const supportsPopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+    const supportsCommand = 'commandForElement' in HTMLButtonElement.prototype;
+    const supportsFocusgroup = 'focusGroup' in HTMLElement.prototype;
+
+    if (supportsPopover && !supportsCommand) {
+        trigger.setAttribute('popovertarget', 'account-menu-popover');
+        trigger.setAttribute('popovertargetaction', 'toggle');
     }
-});
+
+    // Only set explicit ARIA menu roles and arrow-key fallback when native focusgroup is unavailable
+    if (!supportsFocusgroup) {
+        list.setAttribute('role', 'menu');
+        list.querySelectorAll('a[href]:not([role]), button:not([role])').forEach(item => {
+            item.setAttribute('role', 'menuitem');
+        });
+        list.addEventListener('keydown', (event) => {
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+            const items = getAccountMenuItems(list);
+            if (!items.length) return;
+            const current = items.indexOf(document.activeElement);
+            let next = 0;
+            if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = items.length - 1;
+            else if (current < 0) next = event.key === 'ArrowUp' ? items.length - 1 : 0;
+            else next = (current + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            items[next].focus({ preventScroll: true });
+        }, true);
+    }
+
+    // Track pointer vs keyboard trigger activation
+    trigger.addEventListener('pointerdown', () => {
+        __accountMenuPointerTrigger = true;
+    });
+
+    trigger.addEventListener('click', () => {
+        const fromPointer = __accountMenuPointerTrigger;
+        __accountMenuPointerTrigger = false;
+        if (!fromPointer && !isAccountMenuOpen(menu)) {
+            __accountMenuEnterOnOpen = true;
+        }
+        if (!supportsPopover) {
+            if (isAccountMenuOpen(menu)) {
+                closeAccountMenu(false);
+            } else {
+                openAccountMenuFallback(trigger, menu);
+            }
+        }
+    });
+
+    trigger.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const items = getAccountMenuItems(list);
+            if (isAccountMenuOpen(menu)) {
+                const targetItem = e.key === 'ArrowUp' ? items[items.length - 1] : items[0];
+                if (targetItem) targetItem.focus({ preventScroll: true });
+            } else {
+                __accountMenuEnterOnOpen = true;
+                __accountMenuPointerTrigger = false;
+                trigger.click();
+            }
+        }
+    });
+
+    if (supportsPopover) {
+        menu.addEventListener('toggle', (e) => {
+            const opened = e.newState === 'open';
+            trigger.setAttribute('aria-expanded', opened ? 'true' : 'false');
+            if (opened) {
+                const notifDropdown = document.getElementById('global-notif-dropdown');
+                const bellBtn = document.getElementById('global-notif-bell-btn');
+                if (notifDropdown) notifDropdown.classList.remove('open');
+                if (bellBtn) {
+                    bellBtn.classList.remove('active');
+                    bellBtn.setAttribute('aria-expanded', 'false');
+                }
+                positionAccountMenuFallback(trigger, menu);
+                if (__accountMenuEnterOnOpen) {
+                    __accountMenuEnterOnOpen = false;
+                    const items = getAccountMenuItems(list);
+                    if (items[0]) items[0].focus({ preventScroll: true });
+                }
+            } else {
+                __accountMenuEnterOnOpen = false;
+            }
+        });
+    }
+
+    // Keyboard inside menu: Escape restores focus to trigger; Tab closes menu and lets focus leave; Space on checkbox keeps open
+    menu.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAccountMenu(true);
+            return;
+        }
+        if (e.key === 'Tab') {
+            closeAccountMenu(false);
+            return;
+        }
+        const themeBtn = document.getElementById('account-theme-toggle');
+        if (e.target === themeBtn && e.key === ' ') {
+            e.preventDefault();
+            toggleTheme();
+            return;
+        }
+        if (e.target === themeBtn && e.key === 'Enter') {
+            e.preventDefault();
+            toggleTheme();
+            setTimeout(() => closeAccountMenu(true), 180);
+        }
+    });
+
+    // Item click actions
+    list.addEventListener('click', (e) => {
+        const themeBtn = e.target.closest('#account-theme-toggle');
+        if (themeBtn) {
+            toggleTheme();
+            setTimeout(() => closeAccountMenu(false), 220);
+            return;
+        }
+        const actionBtn = e.target.closest('[data-account-action]');
+        if (!actionBtn) return;
+        const action = actionBtn.getAttribute('data-account-action');
+        closeAccountMenu(false);
+        if (action === 'help-safety') {
+            openGearModuleModal('help-safety', e);
+        } else if (action === 'switch-accounts') {
+            openGearModuleModal('switch-accounts', e);
+        } else if (action === 'logout') {
+            logout();
+        }
+    });
+
+    // Global dismissal handlers bound once
+    if (!__accountMenuGlobalBound) {
+        __accountMenuGlobalBound = true;
+        document.addEventListener('click', (e) => {
+            const curWrap = document.getElementById('account-menu-wrap');
+            const curMenu = document.getElementById('account-menu-popover');
+            if (curMenu && isAccountMenuOpen(curMenu) && curWrap && !curWrap.contains(e.target)) {
+                closeAccountMenu(false);
+            }
+        });
+        document.addEventListener('focusin', (e) => {
+            const curWrap = document.getElementById('account-menu-wrap');
+            const curMenu = document.getElementById('account-menu-popover');
+            if (curMenu && isAccountMenuOpen(curMenu) && curWrap && !curWrap.contains(e.target)) {
+                closeAccountMenu(false);
+            }
+        });
+        window.addEventListener('resize', () => {
+            const curTrigger = document.getElementById('account-menu-trigger');
+            const curMenu = document.getElementById('account-menu-popover');
+            if (curTrigger && curMenu && isAccountMenuOpen(curMenu)) {
+                positionAccountMenuFallback(curTrigger, curMenu);
+            }
+        });
+    }
+}
+
+function toggleProfileMenu(event) {
+    if (event) event.stopPropagation();
+    const trigger = document.getElementById('account-menu-trigger');
+    if (trigger) trigger.click();
+}
+
+function closeProfileMenu() {
+    closeAccountMenu(false);
+}
 
 // Automatic Code Generator for Government/CLENRO entities
 function generateAutoCode(prefix = 'EMP') {
@@ -2319,14 +2498,8 @@ function toggleGlobalNotifDropdown(event) {
     const bellBtn = document.getElementById('global-notif-bell-btn');
     if (!dropdown || !bellBtn) return;
 
-    // Close gear dropdown if open
-    const gearMenu = document.getElementById('global-gear-dropdown');
-    const gearBtn = document.getElementById('global-topbar-settings-btn');
-    if (gearMenu) gearMenu.classList.remove('open');
-    if (gearBtn) {
-        gearBtn.classList.remove('menu-open');
-        gearBtn.setAttribute('aria-expanded', 'false');
-    }
+    // Close account menu if open
+    closeAccountMenu(false);
 
     const isOpen = dropdown.classList.toggle('open');
     bellBtn.classList.toggle('active', isOpen);
@@ -2342,33 +2515,13 @@ window.toggleGlobalNotifDropdown = toggleGlobalNotifDropdown;
 
 function toggleGlobalGearDropdown(event) {
     if (event) event.stopPropagation();
-    const gearMenu = document.getElementById('global-gear-dropdown');
-    const gearBtn = document.getElementById('global-topbar-settings-btn');
-    if (!gearMenu || !gearBtn) return;
-
-    // Close notification dropdown if open
-    const notifDropdown = document.getElementById('global-notif-dropdown');
-    const bellBtn = document.getElementById('global-notif-bell-btn');
-    if (notifDropdown) notifDropdown.classList.remove('open');
-    if (bellBtn) {
-        bellBtn.classList.remove('active');
-        bellBtn.setAttribute('aria-expanded', 'false');
-    }
-
-    const isOpen = gearMenu.classList.toggle('open');
-    gearBtn.classList.toggle('menu-open', isOpen);
-    gearBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    const trigger = document.getElementById('account-menu-trigger');
+    if (trigger) trigger.click();
 }
 window.toggleGlobalGearDropdown = toggleGlobalGearDropdown;
 
 function closeGlobalGearDropdown() {
-    const gearMenu = document.getElementById('global-gear-dropdown');
-    const gearBtn = document.getElementById('global-topbar-settings-btn');
-    if (gearMenu) gearMenu.classList.remove('open');
-    if (gearBtn) {
-        gearBtn.classList.remove('menu-open');
-        gearBtn.setAttribute('aria-expanded', 'false');
-    }
+    closeAccountMenu(false);
 }
 window.closeGlobalGearDropdown = closeGlobalGearDropdown;
 
@@ -2664,80 +2817,22 @@ function initGlobalNotificationBell() {
     bellWrap.className = 'global-notif-wrap';
     bellWrap.id = 'global-notif-bell-wrap';
 
-    const isSettingsPage = getCurrentPageSlug() === 'settings';
-
     bellWrap.innerHTML = `
         <button type="button" class="global-notif-bell-btn" id="global-notif-bell-btn" onclick="toggleGlobalNotifDropdown(event)" title="Notifications across all modules" aria-label="Notifications" aria-expanded="false">
-            <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" fill="none" stroke-width="2.2"></path>
             </svg>
             <span class="global-notif-badge hidden" id="global-notif-badge">0</span>
         </button>
 
-        <div class="global-gear-menu-wrap" id="global-gear-menu-wrap">
-            <button type="button" class="global-topbar-settings-btn ${isSettingsPage ? 'active' : ''}" id="global-topbar-settings-btn" onclick="toggleGlobalGearDropdown(event)" title="Settings &amp; Account Menu" aria-label="Settings Menu" aria-expanded="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                </svg>
-            </button>
-
-            <div class="global-gear-dropdown" id="global-gear-dropdown" role="menu" aria-label="Settings Menu" onclick="event.stopPropagation()">
-                <a href="settings.html" class="global-gear-menu-item" role="menuitem">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                    <span>Settings</span>
-                </a>
-                <button type="button" class="global-gear-menu-item" role="menuitem" onclick="toggleTheme()">
-                    <svg id="gear-theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                    <span id="gear-theme-label">Dark Mode</span>
-                    <span class="gear-theme-pill" id="gear-theme-pill">Light</span>
-                </button>
-                <button type="button" class="global-gear-menu-item" role="menuitem" onclick="openGearModuleModal('help-safety', event)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                    <span>Help &amp; Safety</span>
-                </button>
-                <button type="button" class="global-gear-menu-item" role="menuitem" onclick="openGearModuleModal('switch-accounts', event)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                    <span>Switch Accounts</span>
-                </button>
-                <div class="global-gear-divider" role="separator"></div>
-                <button type="button" class="global-gear-menu-item gear-item-logout" role="menuitem" onclick="logout()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                    <span>Logout</span>
-                </button>
-            </div>
-        </div>
-
         <div class="global-notif-dropdown" id="global-notif-dropdown" onclick="event.stopPropagation()">
             <div class="gnotif-header">
                 <div class="gnotif-header-title">
                     <span>Notifications</span>
-                    <span class="gnotif-live-dot" title="Connected to all modules in real time"></span>
                 </div>
                 <div class="gnotif-header-actions">
-                    <a href="settings.html" class="gnotif-settings-btn" title="Open Settings &amp; Personal Preferences">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                        </svg>
-                        Settings
-                    </a>
-                </div>
-            </div>
-
-            <div class="gnotif-settings-panel" id="gnotif-settings-panel">
-                <div class="gnotif-settings-row">
-                    <span>Connected Modules (10 / 10 Active)</span>
-                    <button type="button" class="gnotif-mark-read-link gnotif-sync-link" onclick="syncAllModuleNotifications(false)">Sync Now</button>
-                </div>
-                <div class="gnotif-settings-row">
-                    <span>Unread Alert Badge</span>
-                    <button type="button" class="gnotif-mark-read-link" onclick="markAllGlobalNotifsRead(event)">Reset Unread</button>
-                </div>
-                <div class="gnotif-settings-row">
-                    <span>System Preferences</span>
-                    <a href="settings.html" class="gnotif-see-all-link" style="font-size:12px;">Open Settings &rarr;</a>
+                    <button type="button" class="gnotif-mark-read-link" onclick="markAllGlobalNotifsRead(event)">Mark all read</button>
                 </div>
             </div>
 
@@ -2755,31 +2850,39 @@ function initGlobalNotificationBell() {
         </div>
     `;
 
-    rightContainer.appendChild(bellWrap);
+    if (userNameEl && userNameEl.parentNode === rightContainer) {
+        rightContainer.insertBefore(bellWrap, userNameEl);
+    } else {
+        rightContainer.appendChild(bellWrap);
+    }
     syncGlobalThemeControls();
 
-    // Close dropdowns when clicking outside or pressing Escape
+    // Close notification dropdown and companion modals on outside click / Escape
     document.addEventListener('click', (e) => {
         const dropdown = document.getElementById('global-notif-dropdown');
         const bellBtn = document.getElementById('global-notif-bell-btn');
         if (dropdown && dropdown.classList.contains('open')) {
             if (!bellWrap.contains(e.target)) {
                 dropdown.classList.remove('open');
-                if (bellBtn) bellBtn.classList.remove('active');
-            }
-        }
-        const gearWrap = document.getElementById('global-gear-menu-wrap');
-        const gearMenu = document.getElementById('global-gear-dropdown');
-        if (gearMenu && gearMenu.classList.contains('open')) {
-            if (!gearWrap || !gearWrap.contains(e.target)) {
-                closeGlobalGearDropdown();
+                if (bellBtn) {
+                    bellBtn.classList.remove('active');
+                    bellBtn.setAttribute('aria-expanded', 'false');
+                }
             }
         }
     });
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            closeGlobalGearDropdown();
+            const dropdown = document.getElementById('global-notif-dropdown');
+            const bellBtn = document.getElementById('global-notif-bell-btn');
+            if (dropdown && dropdown.classList.contains('open')) {
+                dropdown.classList.remove('open');
+                if (bellBtn) {
+                    bellBtn.classList.remove('active');
+                    bellBtn.setAttribute('aria-expanded', 'false');
+                }
+            }
             closeGearModuleModal('katok-help-safety-modal');
             closeGearModuleModal('katok-switch-accounts-modal');
         }
@@ -2846,12 +2949,11 @@ window.initGlobalNotificationBell = initGlobalNotificationBell;
 
 /*
 |--------------------------------------------------------------------------
-| UNIVERSAL FLOATING BAR LAZY-LOADING STAGE ENGINE (ALL WEBSITE MODULES)
+| GLOBAL SKELETON LOADER & FLOATING BAR ENGINE (ALL 17 WEB MODULES)
 |--------------------------------------------------------------------------
-| Automatically applies staged lazy-loading (shimmer skeleton -> viewport
-| intersection -> staggered progressive hydration) to all floating bars,
-| topbars, executive banners, filter/tab bars, pagination
-| bars, KPI bars, and visual progress bars across all connected modules.
+| Provides compositor-only, reduced-motion-safe skeleton loaders across all
+| authenticated pages without touching or breaking any page's JS logic,
+| API sync, role filters, or createSmartPoller background refreshes.
 */
 const FLOATING_BAR_SELECTORS = [
     '.topbar',
@@ -2875,18 +2977,240 @@ const FLOATING_BAR_SELECTORS = [
 let lazyProgressActiveCount = 0;
 let lazyProgressHideTimer = null;
 let floatingBarIntersectionObserver = null;
+let kkInitialKpiSkeletonReleased = false;
+let kkInitialApiRequestSeen = false;
+const kkActiveKpiObservers = [];
 
-// Silent background state tracker for floating bar lazy-loading (no visual notification popup)
+const KK_LOADING_TEXT_RX = /^loading(?:\b|\.{2,3})[\s\S]{0,65}$/i;
+
+function createTableSkeletonRows(colCount = 5, rowCount = 5) {
+    const cols = Math.max(1, Math.min(12, parseInt(colCount, 10) || 5));
+    const rows = Math.max(1, Math.min(10, parseInt(rowCount, 10) || 5));
+    const primaryWidths = ['72%', '60%', '78%', '64%', '70%', '66%'];
+    const subWidths = ['46%', '38%', '52%', '42%', '48%', '40%'];
+    const midWidths = ['68%', '54%', '76%', '62%', '58%', '72%'];
+
+    let html = '';
+    for (let r = 0; r < rows; r++) {
+        let cells = '';
+        for (let c = 0; c < cols; c++) {
+            if (c === 0) {
+                const pw = primaryWidths[r % primaryWidths.length];
+                const sw = subWidths[r % subWidths.length];
+                cells += cols >= 3
+                    ? `<td><div class="kk-skel-cell-stack"><span class="kk-skel kk-skel-avatar"></span><div class="kk-skel-cell-lines"><span class="kk-skel kk-skel-line md" style="width:${pw};"></span><span class="kk-skel kk-skel-line xs" style="width:${sw};"></span></div></div></td>`
+                    : `<td><div class="kk-skel-cell-lines"><span class="kk-skel kk-skel-line md" style="width:${pw};"></span><span class="kk-skel kk-skel-line xs" style="width:${sw};"></span></div></td>`;
+            } else if (c === cols - 1 && cols >= 4) {
+                cells += `<td><div class="kk-skel-actions"><span class="kk-skel kk-skel-btn"></span><span class="kk-skel kk-skel-btn"></span></div></td>`;
+            } else if (c === cols - 2 && cols >= 5) {
+                cells += `<td><span class="kk-skel kk-skel-pill"></span></td>`;
+            } else {
+                const mw = midWidths[(r + c) % midWidths.length];
+                cells += `<td><span class="kk-skel kk-skel-line" style="width:${mw};"></span></td>`;
+            }
+        }
+        html += `<tr class="kk-skel-row" data-kk-skeleton="true" aria-hidden="true">${cells}</tr>`;
+    }
+    return html;
+}
+window.createTableSkeletonRows = createTableSkeletonRows;
+
+function createCardSkeletonMarkup(itemCount = 3) {
+    const count = Math.max(1, Math.min(8, parseInt(itemCount, 10) || 3));
+    const widths = ['62%', '74%', '56%', '68%'];
+    const subWidths = ['42%', '48%', '36%', '44%'];
+    let items = '';
+    for (let i = 0; i < count; i++) {
+        items += `
+            <div class="kk-skel-card-item">
+                <span class="kk-skel kk-skel-avatar"></span>
+                <div class="kk-skel-card-body">
+                    <span class="kk-skel kk-skel-line md" style="width:${widths[i % widths.length]};"></span>
+                    <span class="kk-skel kk-skel-line xs" style="width:${subWidths[i % subWidths.length]};"></span>
+                </div>
+                <span class="kk-skel kk-skel-pill" style="width:62px;"></span>
+            </div>
+        `;
+    }
+    return `<div class="kk-skel-card-list" data-kk-skeleton="true" aria-hidden="true">${items}</div>`;
+}
+window.createCardSkeletonMarkup = createCardSkeletonMarkup;
+
+function isInsideModalContainer(el) {
+    return Boolean(el && el.closest && el.closest('.modal, .exec-modal-backdrop, .katok-gear-modal-overlay, .kk-dialog-backdrop, .image-lightbox-modal'));
+}
+
+function attachBusyCleanupObserver(targetEl, busyHost) {
+    if (!targetEl || !('MutationObserver' in window)) return;
+    if (targetEl._kkBusyObserver) {
+        try { targetEl._kkBusyObserver.disconnect(); } catch (e) {}
+    }
+    const obs = new MutationObserver(() => {
+        if (targetEl.dataset.kkSkelLock === '1') return;
+        const stillSkeleton = Boolean(targetEl.querySelector('[data-kk-skeleton="true"]'));
+        if (!stillSkeleton) {
+            if (busyHost) busyHost.removeAttribute('aria-busy');
+            obs.disconnect();
+            targetEl._kkBusyObserver = null;
+        }
+    });
+    targetEl._kkBusyObserver = obs;
+    obs.observe(targetEl, { childList: true, subtree: false });
+}
+
+function upgradeTableBodySkeleton(tbody, allowEmpty = false) {
+    if (!tbody || !(tbody instanceof HTMLElement)) return false;
+    if (tbody.dataset.kkSkelLock === '1') return false;
+    if (tbody.querySelector('tr[data-kk-skeleton="true"]')) return false;
+
+    const rows = Array.from(tbody.children).filter(el => el.tagName === 'TR');
+    let shouldUpgrade = false;
+    let inferredCols = 0;
+
+    if (rows.length === 1) {
+        const text = (rows[0].textContent || '').trim();
+        if (KK_LOADING_TEXT_RX.test(text)) {
+            shouldUpgrade = true;
+            const td = rows[0].querySelector('td, th');
+            const colspan = td ? parseInt(td.getAttribute('colspan') || '0', 10) : 0;
+            if (colspan > 1) inferredCols = colspan;
+        }
+    } else if (allowEmpty && rows.length === 0 && !isInsideModalContainer(tbody)) {
+        const table = tbody.closest('table');
+        if (table && table.closest('.main-content')) {
+            shouldUpgrade = true;
+        }
+    }
+
+    if (!shouldUpgrade) return false;
+
+    const table = tbody.closest('table');
+    if (inferredCols <= 1 && table) {
+        const thCount = table.querySelectorAll('thead tr:first-child th').length;
+        if (thCount > 0) inferredCols = thCount;
+    }
+    const finalCols = inferredCols > 0 ? inferredCols : 5;
+
+    tbody.dataset.kkSkelLock = '1';
+    if (table) table.setAttribute('aria-busy', 'true');
+    tbody.innerHTML = createTableSkeletonRows(finalCols, 5);
+    attachBusyCleanupObserver(tbody, table || tbody);
+    Promise.resolve().then(() => {
+        delete tbody.dataset.kkSkelLock;
+    });
+    return true;
+}
+
+function upgradeContainerLoadingSkeleton(el) {
+    if (!el || !(el instanceof HTMLElement)) return false;
+    if (el.dataset.kkSkelLock === '1') return false;
+    if (isInsideModalContainer(el)) return false;
+    if (el.querySelector('[data-kk-skeleton="true"], table, input, select, button, textarea, canvas')) return false;
+
+    const text = (el.textContent || '').trim();
+    if (!KK_LOADING_TEXT_RX.test(text)) return false;
+
+    el.dataset.kkSkelLock = '1';
+    el.setAttribute('aria-busy', 'true');
+    el.innerHTML = createCardSkeletonMarkup(3);
+    attachBusyCleanupObserver(el, el);
+    Promise.resolve().then(() => {
+        delete el.dataset.kkSkelLock;
+    });
+    return true;
+}
+
+function scanAndUpgradeLoadingSkeletons(rootEl, allowEmptyTables = false) {
+    const scope = rootEl || document.querySelector('.main-content') || document;
+    if (!scope || !scope.querySelectorAll) return;
+
+    scope.querySelectorAll('tbody').forEach(tbody => {
+        upgradeTableBodySkeleton(tbody, allowEmptyTables);
+    });
+
+    scope.querySelectorAll('.empty-state-box, .market-records, .activity-feed-list, .record-grid, [data-skeleton-target]').forEach(container => {
+        upgradeContainerLoadingSkeleton(container);
+    });
+}
+window.scanAndUpgradeLoadingSkeletons = scanAndUpgradeLoadingSkeletons;
+
+function releaseInitialKpiSkeletons() {
+    if (kkInitialKpiSkeletonReleased) return;
+    kkInitialKpiSkeletonReleased = true;
+    document.querySelectorAll('.kk-kpi-loading').forEach(el => {
+        el.classList.remove('kk-kpi-loading');
+        el.removeAttribute('aria-busy');
+    });
+    while (kkActiveKpiObservers.length > 0) {
+        const obs = kkActiveKpiObservers.pop();
+        try { obs.disconnect(); } catch (e) {}
+    }
+}
+window.releaseInitialKpiSkeletons = releaseInitialKpiSkeletons;
+
+function initInitialKpiSkeletons() {
+    if (isAuthPage() || kkInitialKpiSkeletonReleased) return;
+    const main = document.querySelector('.main-content');
+    if (!main) return;
+
+    const kpiNodes = Array.from(main.querySelectorAll('.exec-kpi-val, .exec-kpi-num, .overview-stat-num'))
+        .filter(el => !isInsideModalContainer(el));
+
+    if (kpiNodes.length === 0) {
+        kkInitialKpiSkeletonReleased = true;
+        return;
+    }
+
+    kpiNodes.forEach(el => {
+        const initialText = (el.textContent || '').trim();
+        el.classList.add('kk-kpi-loading');
+        el.setAttribute('aria-busy', 'true');
+
+        if ('MutationObserver' in window) {
+            const obs = new MutationObserver(() => {
+                const nextText = (el.textContent || '').trim();
+                if (nextText !== initialText) {
+                    el.classList.remove('kk-kpi-loading');
+                    el.removeAttribute('aria-busy');
+                    obs.disconnect();
+                }
+            });
+            obs.observe(el, { childList: true, characterData: true, subtree: true });
+            kkActiveKpiObservers.push(obs);
+        }
+    });
+
+    // If a page doesn't trigger any API calls on load (e.g. static settings), release quickly
+    setTimeout(() => {
+        if (!kkInitialApiRequestSeen && lazyProgressActiveCount === 0) {
+            releaseInitialKpiSkeletons();
+        }
+    }, 320);
+
+    // Hard failsafe so zero-value KPIs (e.g. "0" active trucks) never stay masked
+    setTimeout(() => {
+        releaseInitialKpiSkeletons();
+    }, 1500);
+}
+
+// Slim global top progress rail (zero popup/pill distraction)
 function ensureGlobalLazyIndicators() {
     const legacyPill = document.getElementById('global-floating-lazy-pill');
     if (legacyPill) legacyPill.remove();
     const legacyWrap = document.getElementById('global-lazy-progress-wrap');
     if (legacyWrap) legacyWrap.remove();
+    if (!document.getElementById('kk-global-load-bar') && document.body) {
+        const rail = document.createElement('div');
+        rail.id = 'kk-global-load-bar';
+        rail.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(rail);
+    }
 }
 
 function startGlobalLazyProgress() {
     if (isAuthPage()) return;
     ensureGlobalLazyIndicators();
+    kkInitialApiRequestSeen = true;
     lazyProgressActiveCount++;
     if (lazyProgressHideTimer) {
         clearTimeout(lazyProgressHideTimer);
@@ -2903,7 +3227,8 @@ function finishGlobalLazyProgress() {
 
     lazyProgressHideTimer = setTimeout(() => {
         document.documentElement.setAttribute('data-lazy-stage', 'ready');
-    }, 200);
+        releaseInitialKpiSkeletons();
+    }, 140);
 }
 window.finishGlobalLazyProgress = finishGlobalLazyProgress;
 
@@ -2916,20 +3241,17 @@ function hydrateVisualProgressBarsInside(rootEl) {
         setTimeout(() => {
             barEl.classList.remove('lazy-bar-hold');
             barEl.classList.add('lazy-bar-animate');
-        }, 90 + idx * 45);
+        }, 70 + idx * 35);
     });
 }
 
-function triggerFloatingBarLazyStage(el, durationMs = 240) {
+function triggerFloatingBarLazyStage(el, durationMs = 120) {
     if (!el || !(el instanceof HTMLElement)) return;
-    el.classList.add('lazy-floating-bar', 'lazy-stage-loading');
-    el.classList.remove('lazy-stage-ready');
-
+    el.classList.add('lazy-floating-bar', 'lazy-stage-ready');
+    el.classList.remove('lazy-stage-loading');
     setTimeout(() => {
-        el.classList.remove('lazy-stage-loading');
-        el.classList.add('lazy-stage-ready');
         hydrateVisualProgressBarsInside(el);
-    }, durationMs);
+    }, Math.min(durationMs, 160));
 }
 window.triggerFloatingBarLazyStage = triggerFloatingBarLazyStage;
 
@@ -2937,15 +3259,14 @@ function observeFloatingBarElement(el, staggerIndex = 0) {
     if (!el || !(el instanceof HTMLElement)) return;
     if (el.dataset.lazyFloatingRegistered === 'true') return;
     el.dataset.lazyFloatingRegistered = 'true';
-    el.classList.add('lazy-floating-bar', 'lazy-stage-loading');
+    el.classList.add('lazy-floating-bar', 'lazy-stage-ready');
 
-    const delay = Math.min(420, 110 + staggerIndex * 45);
-
+    const delay = Math.min(200, 60 + staggerIndex * 25);
     if (floatingBarIntersectionObserver) {
         el.dataset.lazyDelayMs = String(delay);
         floatingBarIntersectionObserver.observe(el);
     } else {
-        triggerFloatingBarLazyStage(el, delay);
+        hydrateVisualProgressBarsInside(el);
     }
 }
 
@@ -2953,17 +3274,16 @@ function initGlobalFloatingBarLazyLoading() {
     if (isAuthPage()) return;
     ensureGlobalLazyIndicators();
 
-    const modMeta = typeof detectCurrentModuleMeta === 'function' ? detectCurrentModuleMeta() : { moduleLabel: 'Module' };
-    startGlobalLazyProgress(`Lazy-loading ${modMeta.moduleLabel} floating bars...`);
+    // Immediately upgrade all "Loading..." tables/cards and prime initial KPI skeletons
+    scanAndUpgradeLoadingSkeletons(document.querySelector('.main-content') || document, true);
+    initInitialKpiSkeletons();
 
     if ('IntersectionObserver' in window && !floatingBarIntersectionObserver) {
         floatingBarIntersectionObserver = new IntersectionObserver((entries, observer) => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
-                    const target = entry.target;
-                    const delay = parseInt(target.dataset.lazyDelayMs || '180', 10);
-                    triggerFloatingBarLazyStage(target, delay);
-                    observer.unobserve(target);
+                    hydrateVisualProgressBarsInside(entry.target);
+                    observer.unobserve(entry.target);
                 }
             });
         }, {
@@ -2978,16 +3298,28 @@ function initGlobalFloatingBarLazyLoading() {
         observeFloatingBarElement(el, index);
     });
 
-    // Also stage any standalone progress bars on the page
     hydrateVisualProgressBarsInside(document);
 
-    // Watch for dynamically rendered floating bars, pagination controls, or modals across modules
+    // Watch .main-content for dynamically inserted "Loading..." table rows/panels (filter/tab reloads)
     const mainContent = document.querySelector('.main-content') || document.body;
     if ('MutationObserver' in window && mainContent) {
         const mutObserver = new MutationObserver((mutations) => {
             mutations.forEach(m => {
+                if (m.target && m.target.tagName === 'TBODY') {
+                    upgradeTableBodySkeleton(m.target, false);
+                }
                 m.addedNodes.forEach(node => {
                     if (!(node instanceof HTMLElement)) return;
+                    if (node.dataset && node.dataset.kkSkeleton === 'true') return;
+
+                    if (node.tagName === 'TR' && node.parentElement && node.parentElement.tagName === 'TBODY') {
+                        upgradeTableBodySkeleton(node.parentElement, false);
+                    } else if (node.tagName === 'TBODY') {
+                        upgradeTableBodySkeleton(node, false);
+                    } else if (node.matches && node.matches('.empty-state-box, .market-records, .activity-feed-list, .record-grid, [data-skeleton-target]')) {
+                        upgradeContainerLoadingSkeleton(node);
+                    }
+
                     if (node.matches && node.matches(FLOATING_BAR_SELECTORS)) {
                         observeFloatingBarElement(node, 1);
                     }
@@ -3001,25 +3333,6 @@ function initGlobalFloatingBarLazyLoading() {
         });
         mutObserver.observe(mainContent, { childList: true, subtree: true });
     }
-
-    // Trigger floating bar lazy-loading stage when switching module tabs or filter buttons
-    document.addEventListener('click', (e) => {
-        const tabOrFilterBtn = e.target.closest('.ops-tab-btn, .vendor-tab-btn, .exec-filter-btn, .page-btn');
-        if (tabOrFilterBtn) {
-            startGlobalLazyProgress(`Updating ${modMeta.moduleLabel} view...`);
-            const parentBar = tabOrFilterBtn.closest('.ops-toolbar, .vendor-tabs-bar, .exec-sectors-container, .card');
-            if (parentBar) {
-                triggerFloatingBarLazyStage(parentBar, 190);
-            }
-            setTimeout(() => {
-                finishGlobalLazyProgress();
-            }, 240);
-        }
-    });
-
-    setTimeout(() => {
-        finishGlobalLazyProgress();
-    }, 340);
 }
 window.initGlobalFloatingBarLazyLoading = initGlobalFloatingBarLazyLoading;
 

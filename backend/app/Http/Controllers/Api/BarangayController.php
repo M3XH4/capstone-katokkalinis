@@ -95,7 +95,13 @@ class BarangayController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        $input = $request->all();
+        if (isset($input['code']) && is_string($input['code'])) {
+            $trimmedCode = strtoupper(trim($input['code']));
+            $input['code'] = $trimmedCode !== '' ? $trimmedCode : null;
+        }
+
+        $validator = Validator::make($input, [
             'name' => 'required|string|max:120',
             'code' => 'nullable|string|max:40|unique:barangays,code',
             'city' => 'nullable|string|max:120',

@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\FeedbackController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ViolationController;
 use App\Http\Controllers\Api\CollectionLogController;
+use App\Http\Controllers\Api\DispatchDecisionController;
 use App\Http\Controllers\Api\OverviewController;
 
 use App\Http\Middleware\AdminMiddleware;
@@ -183,10 +184,13 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     Route::post('/trucks/{id}/complete-collection', [TruckController::class, 'completeDriverCollection']);
     Route::delete('/trucks/{id}', [TruckController::class, 'destroy']);
 
-    // Collection Route Administration
+    // Collection Route Administration & Dispatch Decision Support
+    Route::get('/dispatch/recommendations', [DispatchDecisionController::class, 'recommendations']);
     Route::get('/collection-routes/options', [CollectionRouteController::class, 'options']);
     Route::post('/collection-routes', [CollectionRouteController::class, 'store']);
     Route::put('/collection-routes/{id}', [CollectionRouteController::class, 'update']);
+    Route::post('/collection-routes/{id}/reschedule', [CollectionRouteController::class, 'reschedule']);
+    Route::post('/collection-routes/{id}/reassign-driver', [CollectionRouteController::class, 'reassignDriver']);
     Route::delete('/collection-routes/{id}', [CollectionRouteController::class, 'destroy']);
     Route::get('/admin/collection-logs', [CollectionLogController::class, 'index']);
 

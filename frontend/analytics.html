@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Dashboard Analytics - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
@@ -15,30 +16,23 @@
 
         /* 1. Top Executive Header Banner */
         .exec-header-banner {
-            background: linear-gradient(135deg, #072a15 0%, #0d3a1e 50%, #15572b 100%);
+            background: #0f3d20;
             color: #ffffff;
-            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
             padding: 13px 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
             gap: 16px;
-            box-shadow: 0 4px 16px rgba(7, 42, 21, 0.22);
+            box-shadow: none;
             position: relative;
             overflow: hidden;
         }
 
         .exec-header-banner::after {
-            content: '';
-            position: absolute;
-            right: -25px;
-            bottom: -30px;
-            width: 170px;
-            height: 170px;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 70%);
-            border-radius: 50%;
-            pointer-events: none;
+            display: none;
         }
 
         .exec-header-left {
@@ -896,8 +890,7 @@
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.65);
-            backdrop-filter: blur(4px);
+            background: rgba(15, 23, 42, 0.55);
             z-index: 2000;
             align-items: center;
             justify-content: center;
@@ -909,27 +902,22 @@
         }
 
         .exec-modal-dialog {
-            background: #ffffff;
-            border-radius: 16px;
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 12px;
             width: 100%;
             max-width: 860px;
             max-height: 90vh;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            animation: execModalIn 0.2s ease-out;
-        }
-
-        @keyframes execModalIn {
-            from { opacity: 0; transform: scale(0.97) translateY(8px); }
-            to { opacity: 1; transform: scale(1) translateY(0); }
         }
 
         .exec-modal-header {
-            background: linear-gradient(135deg, #072a15 0%, #0d3a1e 100%);
+            background: #0f3d20;
             color: #ffffff;
-            padding: 18px 24px;
+            padding: 16px 22px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -1011,16 +999,15 @@
         .exec-dss-box {
             background: var(--surface-alt, #f8fafc);
             border: 1px solid var(--border, #e2e8f0);
-            border-left: 4px solid #16a34a;
-            border-radius: 10px;
-            padding: 16px 18px;
+            border-radius: 8px;
+            padding: 14px 16px;
             display: flex;
             flex-direction: column;
             gap: 8px;
         }
 
         .exec-dss-box.breach {
-            border-left-color: #dc2626;
+            border-color: rgba(220, 38, 38, 0.35);
             background: rgba(220, 38, 38, 0.06);
         }
 
@@ -1390,26 +1377,50 @@
         .telemetry-skeleton-stack {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 10px;
         }
         .telemetry-skeleton-card {
             height: 76px;
-            border-radius: 10px;
+            border-radius: 8px;
             border: 1px solid var(--border);
-            background: linear-gradient(90deg, var(--surface-alt) 25%, rgba(22, 163, 74, 0.05) 50%, var(--surface-alt) 75%);
-            background-size: 200% 100%;
-            animation: kkSkelShimmer 1.2s ease-in-out infinite;
+            background: var(--kk-skel-bg, #e8eee9);
+            position: relative;
+            overflow: hidden;
         }
-        @keyframes kkSkelShimmer {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
+        @media (prefers-reduced-motion: no-preference) {
+            .telemetry-skeleton-card::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                transform: translateX(-100%);
+                background: linear-gradient(90deg, transparent 0%, var(--kk-skel-shine, rgba(255, 255, 255, 0.65)) 50%, transparent 100%);
+                animation: kkSkelSweep 1.35s ease-in-out infinite;
+            }
         }
 
         .chart-empty-state {
-            padding: 20px;
+            padding: 20px 14px;
             text-align: center;
             color: var(--text-muted);
             font-size: 12px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        .chart-empty-state strong {
+            font-size: 12.5px;
+            color: var(--text);
+            font-weight: 600;
+        }
+        .chart-empty-state p {
+            margin: 0;
+            font-size: 11.5px;
+            color: var(--text-muted);
+            line-height: 1.4;
         }
 
         /* ── Cross-Module Analytics Section Styles (Flat, Balanced 3x2 Grid) ── */
@@ -1788,28 +1799,28 @@
 
                     <!-- 4 Aligned Executive KPI Cards (Single-Row 4-Column Strip) -->
                     <div class="exec-kpi-grid">
-                        <!-- Card 1: Citywide Collection Rate -->
+                        <!-- Card 1: Route Completion Rate -->
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">CITYWIDE COLLECTION RATE</span>
+                                <span class="exec-kpi-label">Route Completion Rate</span>
                                 <div class="exec-icon-circle green">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="metric-collection-rate">0.0%</span>
-                                <span class="exec-tag blue" id="metric-collection-tag">In Progress</span>
+                                <span class="exec-kpi-val" id="metric-collection-rate">&mdash;</span>
+                                <span class="exec-tag subtle" id="metric-collection-tag">Loading</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Target: 95% SLA</span>
-                                <span class="bold-amber" id="metric-collection-status">Tracking</span>
+                                <span id="metric-collection-sub">Target: 95% SLA</span>
+                                <span class="bold-dark" id="metric-collection-status">Syncing</span>
                             </div>
                         </div>
 
-                        <!-- Card 2: SLA Penalties Assessed -->
+                        <!-- Card 2: Compliance Alerts & Fines -->
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label danger">SLA PENALTIES ASSESSED</span>
+                                <span class="exec-kpi-label danger">Compliance Alerts</span>
                                 <div class="exec-icon-circle red">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
@@ -1819,19 +1830,19 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val danger" id="metric-penalties-count">0</span>
-                                <span class="exec-tag green" id="metric-penalties-tag">All Clear</span>
+                                <span class="exec-kpi-val" id="metric-penalties-count">&mdash;</span>
+                                <span class="exec-tag subtle" id="metric-penalties-tag">Checking</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Penalties</span>
-                                <span class="bold-green" id="metric-penalties-amount">&#8369;0 Total</span>
+                                <span id="metric-penalties-sub">Flagged &amp; open violations</span>
+                                <span class="bold-dark" id="metric-penalties-amount">No fines</span>
                             </div>
                         </div>
 
                         <!-- Card 3: Active Trucks & Crews -->
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">ACTIVE TRUCKS &amp; CREWS</span>
+                                <span class="exec-kpi-label">Active Trucks &amp; Crews</span>
                                 <div class="exec-icon-circle blue">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <rect x="1" y="3" width="15" height="13"/>
@@ -1842,11 +1853,11 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="metric-fleet-active">0 / 0</span>
-                                <span class="exec-tag blue" id="metric-fleet-tag">0% Deployed</span>
+                                <span class="exec-kpi-val" id="metric-fleet-active">&mdash;</span>
+                                <span class="exec-tag subtle" id="metric-fleet-tag">Fleet</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span id="metric-roster-crew">0 Crew &bull; 0% Att.</span>
+                                <span id="metric-roster-crew">Checking crew roster</span>
                                 <span class="bold-dark" id="metric-fleet-status">Standby</span>
                             </div>
                         </div>
@@ -1854,7 +1865,7 @@
                         <!-- Card 4: Avg. Cleanup Turnaround -->
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">AVG. CLEANUP TURNAROUND</span>
+                                <span class="exec-kpi-label">Avg. Cleanup Turnaround</span>
                                 <div class="exec-icon-circle amber">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <circle cx="12" cy="12" r="10"/>
@@ -1863,17 +1874,17 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="metric-turnaround-val">11.6 hrs</span>
-                                <span class="exec-tag subtle">&lt; 24h SLA</span>
+                                <span class="exec-kpi-val" id="metric-turnaround-val">&mdash;</span>
+                                <span class="exec-tag subtle" id="metric-turnaround-tag">24h SLA</span>
                             </div>
                             <div class="exec-kpi-bottom">
                                 <span>Reports cleared</span>
-                                <span class="bold-green" id="metric-turnaround-sub">0.0% Resolved</span>
+                                <span class="bold-dark" id="metric-turnaround-sub">&mdash;</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Cross-Module Operational Analytics Suite (Connected to All System Modules) -->
+                    <!-- Operational Analytics Suite (Connected to All System Modules) -->
                     <div class="module-analytics-section-header">
                         <div class="module-analytics-section-title">
                             <div class="exec-pin-icon-wrap" style="background: rgba(22, 163, 74, 0.12); color: #15803d;">
@@ -1884,8 +1895,8 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3>Module-Wide Operational Analytics</h3>
-                                <p>Live cross-module insights across Disposal Trends, Schedules, Vendors &amp; Inspections, Citizen Reports, Attendance, and Contractors</p>
+                                <h3>Operational Overview</h3>
+                                <p>Live summaries across disposal logs, collection schedules, market compliance, reports, attendance, and contractors</p>
                             </div>
                         </div>
                     </div>
@@ -1903,7 +1914,7 @@
                                         <p class="chart-header-sub">Monitor Truck &amp; Disposal Logs</p>
                                     </div>
                                 </div>
-                                <a href="trucks.html" class="module-card-link">Monitor Truck &rarr;</a>
+                                <a href="trucks.html" class="module-card-link">Monitor Truck</a>
                             </div>
                             <div id="mod-waste-analytics-body" class="analytics-chart-body">
                                 <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
@@ -1919,10 +1930,10 @@
                                     </div>
                                     <div>
                                         <h3>Schedules &amp; Route Execution</h3>
-                                        <p class="chart-header-sub">Route Status &amp; Stop Completion</p>
+                                        <p class="chart-header-sub" id="mod-routes-sub">Route Status &amp; Stop Completion</p>
                                     </div>
                                 </div>
-                                <a href="schedule.html" class="module-card-link">Collection Schedule &rarr;</a>
+                                <a href="schedule.html" class="module-card-link">Collection Schedule</a>
                             </div>
                             <div id="mod-routes-analytics-body" class="analytics-chart-body">
                                 <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
@@ -1941,7 +1952,7 @@
                                         <p class="chart-header-sub">Market Grades, Pass Rates &amp; Violations</p>
                                     </div>
                                 </div>
-                                <a href="inspections.html" class="module-card-link">Market Compliance &rarr;</a>
+                                <a href="inspections.html" class="module-card-link">Market Compliance</a>
                             </div>
                             <div id="mod-vendors-analytics-body" class="analytics-chart-body">
                                 <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
@@ -1957,10 +1968,10 @@
                                     </div>
                                     <div>
                                         <h3>Citizen &amp; Driver Reports</h3>
-                                        <p class="chart-header-sub">Resolution Pipeline &amp; Hotspots</p>
+                                        <p class="chart-header-sub" id="mod-reports-sub">Resolution Pipeline &amp; Hotspots</p>
                                     </div>
                                 </div>
-                                <a href="reports.html" class="module-card-link">Reports &amp; Issues &rarr;</a>
+                                <a href="reports.html" class="module-card-link">Reports &amp; Issues</a>
                             </div>
                             <div id="mod-reports-analytics-body" class="analytics-chart-body">
                                 <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
@@ -1976,10 +1987,10 @@
                                     </div>
                                     <div>
                                         <h3>Workforce &amp; Attendance</h3>
-                                        <p class="chart-header-sub">Punctuality, Duty Roster &amp; Present Rate</p>
+                                        <p class="chart-header-sub" id="mod-attendance-sub">Punctuality, Duty Roster &amp; Present Rate</p>
                                     </div>
                                 </div>
-                                <a href="attendance.html" class="module-card-link">Attendance Roster &rarr;</a>
+                                <a href="attendance.html" class="module-card-link">Attendance Roster</a>
                             </div>
                             <div id="mod-attendance-analytics-body" class="analytics-chart-body">
                                 <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
@@ -1998,7 +2009,7 @@
                                         <p class="chart-header-sub">Active Contracts, Fleet Split &amp; Top Zones</p>
                                     </div>
                                 </div>
-                                <a href="contractors.html" class="module-card-link">Contractor Fleets &rarr;</a>
+                                <a href="contractors.html" class="module-card-link">Contractor Fleets</a>
                             </div>
                             <div id="mod-contractors-analytics-body" class="analytics-chart-body">
                                 <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
@@ -2917,20 +2928,21 @@
 
             if (sector.status === 'breach') {
                 dssBox.className = "exec-dss-box breach";
+                dssBox.style.borderColor = "";
                 statusBadge.className = "sector-status-pill breach";
                 statusBadge.textContent = "SLA Breach Flagged";
                 dssRec.textContent = `Immediate Intervention: Issue contractor liquidated damages notice (${sector.fine || '₱25,000'}) and deploy backup night compactor.`;
                 dssNotes.textContent = `Inspector Dispatch Alert: Uncollected commercial waste exceeded the 24-hour SLA threshold. Route supervisor instructed to complete mandatory secondary clearing.`;
             } else if (sector.status === 'in_progress') {
                 dssBox.className = "exec-dss-box";
-                dssBox.style.borderLeftColor = "#f59e0b";
+                dssBox.style.borderColor = "rgba(245, 158, 11, 0.4)";
                 statusBadge.className = "sector-status-pill volume";
                 statusBadge.textContent = "Collection in Progress";
                 dssRec.textContent = `High-Volume Market Corridor: Maintain continuous 2nd haul compactor run through midnight trading period.`;
                 dssNotes.textContent = `Audit verified 5 market produce stalls inspected. Night sweep crew active along perimeter axis with photographic verification pending.`;
             } else {
                 dssBox.className = "exec-dss-box";
-                dssBox.style.borderLeftColor = "#16a34a";
+                dssBox.style.borderColor = "";
                 statusBadge.className = "sector-status-pill cleared";
                 statusBadge.textContent = "Cleared & Verified";
                 dssRec.textContent = `Operational Standard: Maintain current scheduled routing and bi-weekly vendor segregation audits.`;
@@ -2984,13 +2996,28 @@
         });
 
         /* ── API Loaders & Live Polling (Instant Snapshot + Single-Request Load) ── */
-        const ANALYTICS_SNAPSHOT_KEY = 'kk_analytics_snapshot_v3';
+        const ANALYTICS_SNAPSHOT_KEY = 'kk_analytics_snapshot_v4';
+        try { sessionStorage.removeItem('kk_analytics_snapshot_v3'); } catch (e) {}
         const ANALYTICS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
         let telemetryRefreshTimer = null;
         let isLoadingAnalytics = false;
         let historicalLoaded = false;
         let historicalLoadPromise = null;
         let latestOverviewCache = null;
+
+        function formatAnalyticsDateRange(rangeObj) {
+            if (!rangeObj || (!rangeObj.from && !rangeObj.to)) return '';
+            const fmt = (iso) => {
+                if (!iso) return '';
+                const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+                if (Number.isNaN(d.getTime())) return String(iso);
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            };
+            const fromTxt = fmt(rangeObj.from);
+            const toTxt = fmt(rangeObj.to);
+            if (fromTxt && toTxt && fromTxt !== toTxt) return `${fromTxt} – ${toTxt}`;
+            return fromTxt || toTxt || '';
+        }
 
         function readAnalyticsSnapshot() {
             try {
@@ -3082,28 +3109,38 @@
             const el = document.getElementById('mod-waste-analytics-body');
             if (!el) return;
             const w = waste || fallbackAnalytics.waste_analytics;
+            const totalLogs = Number(w.total_logs ?? (Number(w.finalized_logs || 0) + Number(w.pending_logs || 0)));
+            const totalTons = Number(w.total_tons || 0);
             const trend = Array.isArray(w.daily_trend) ? w.daily_trend : [];
             const maxTons = Math.max(1, ...trend.map(d => Number(d.tons || 0)));
             const types = Array.isArray(w.by_waste_type) ? w.by_waste_type : [];
             const typeColors = ['#15803d', '#0284c7', '#7c3aed', '#d97706', '#0f766e', '#64748b'];
 
-            const barsHtml = trend.map(d => {
-                const tons = Number(d.tons || 0);
-                const pct = tons > 0 ? Math.max(8, Math.round((tons / maxTons) * 100)) : 0;
-                return `
-                    <div class="trend-bar-col" title="${escapeHtml(d.label)}: ${tons.toFixed(2)} t (${d.logs_count || 0} logs)">
-                        <span class="trend-bar-val">${tons > 0 ? tons.toFixed(1) : '0'}</span>
-                        <div class="trend-bar-track">
-                            <div class="trend-bar-fill" style="height: ${pct}%;"></div>
+            const hasLoggedWaste = totalLogs > 0 || totalTons > 0;
+
+            const barsSection = hasLoggedWaste
+                ? `<div class="trend-bars-wrap">${trend.map(d => {
+                    const tons = Number(d.tons || 0);
+                    const pct = tons > 0 ? Math.max(8, Math.round((tons / maxTons) * 100)) : 0;
+                    return `
+                        <div class="trend-bar-col" title="${escapeHtml(d.label)}: ${tons.toFixed(2)} t (${d.logs_count || 0} logs)">
+                            <span class="trend-bar-val">${tons > 0 ? tons.toFixed(1) : '0'}</span>
+                            <div class="trend-bar-track">
+                                <div class="trend-bar-fill" style="height: ${pct}%;"></div>
+                            </div>
+                            <span class="trend-bar-day">${escapeHtml(d.day_short || d.label)}</span>
                         </div>
-                        <span class="trend-bar-day">${escapeHtml(d.day_short || d.label)}</span>
-                    </div>
-                `;
-            }).join('');
+                    `;
+                }).join('')}</div>`
+                : `<div class="chart-empty-state">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    <strong>No disposal weight logs yet</strong>
+                    <p>Completed routes appear here once disposal tonnage is logged.</p>
+                </div>`;
 
             const stackedSegs = types.length > 0
                 ? types.map((t, i) => `<div class="mod-stacked-seg" style="width:${Number(t.pct || 0)}%; background:${typeColors[i % typeColors.length]};" title="${escapeHtml(t.type)}: ${Number(t.tons || 0).toFixed(2)}t (${Number(t.pct || 0)}%)"></div>`).join('')
-                : '<div class="mod-stacked-seg" style="width:100%; background:#cbd5e1;"></div>';
+                : '<div class="mod-stacked-seg" style="width:100%; background:var(--border);"></div>';
 
             const typeLegend = types.length > 0
                 ? types.slice(0, 5).map((t, i) => `
@@ -3112,27 +3149,27 @@
                         <span>${escapeHtml(t.type)}: <strong>${Number(t.tons || 0).toFixed(2)}t</strong> (${Number(t.pct || 0)}%)</span>
                     </span>
                 `).join('')
-                : '<span class="mod-legend-item">No categorized disposal logs yet</span>';
+                : '<span class="mod-legend-item">No categorized disposal logs recorded yet</span>';
 
             el.innerHTML = `
                 <div class="mod-mini-kpis">
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Total Logged</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(w.total_tons || 0).toFixed(2)} t</span>
-                        <span class="mod-mini-kpi-sub">${(Number(w.finalized_logs || 0) + Number(w.pending_logs || 0))} entries</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${hasLoggedWaste ? `${totalTons.toFixed(2)} t` : '&mdash;'}</span>
+                        <span class="mod-mini-kpi-sub">${totalLogs} ${totalLogs === 1 ? 'entry' : 'entries'}</span>
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Finalized</span>
-                        <span class="mod-mini-kpi-val">${Number(w.finalized_tons || 0).toFixed(2)} t</span>
+                        <span class="mod-mini-kpi-val">${hasLoggedWaste ? `${Number(w.finalized_tons || 0).toFixed(2)} t` : '&mdash;'}</span>
                         <span class="mod-mini-kpi-sub">${Number(w.finalized_logs || 0)} locked</span>
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">In Progress</span>
-                        <span class="mod-mini-kpi-val" style="color:#d97706;">${Number(w.pending_tons || 0).toFixed(2)} t</span>
+                        <span class="mod-mini-kpi-val" style="color:#d97706;">${hasLoggedWaste ? `${Number(w.pending_tons || 0).toFixed(2)} t` : '&mdash;'}</span>
                         <span class="mod-mini-kpi-sub">${Number(w.pending_logs || 0)} active</span>
                     </div>
                 </div>
-                <div class="trend-bars-wrap">${barsHtml}</div>
+                ${barsSection}
                 <div class="mod-sub-heading">Waste Classification Breakdown</div>
                 <div class="mod-stacked-bar">${stackedSegs}</div>
                 <div class="mod-legend-grid">${typeLegend}</div>
@@ -3150,6 +3187,33 @@
             const remainingStops = Math.max(0, totalStops - completedStops);
             const stopsDonePct = totalStops > 0 ? ((completedStops / totalStops) * 100).toFixed(2) : '0';
             const stopsRemPct = totalStops > 0 ? ((remainingStops / totalStops) * 100).toFixed(2) : '0';
+            const compRateTxt = (typeof r.completion_rate_pct === 'number' && total > 0)
+                ? `${r.completion_rate_pct.toFixed(1)}%`
+                : '&mdash;';
+            const stopsPctTxt = (typeof r.stops_completion_pct === 'number' && totalStops > 0)
+                ? `${r.stops_completion_pct.toFixed(0)}%`
+                : '&mdash;';
+
+            const subEl = document.getElementById('mod-routes-sub');
+            const rangeTxt = formatAnalyticsDateRange(r.date_range);
+            if (subEl) {
+                subEl.textContent = rangeTxt ? `Routes recorded ${rangeTxt}` : 'Route Status & Stop Completion';
+            }
+
+            const stopsBlock = totalStops > 0
+                ? `<div class="mod-stacked-bar">
+                        <div class="mod-stacked-seg" style="width:${stopsDonePct}%; background:#15803d;" title="Cleared Stops"></div>
+                        <div class="mod-stacked-seg" style="width:${stopsRemPct}%; background:#0284c7;" title="Pending Stops"></div>
+                   </div>
+                   <div class="mod-legend-grid" style="margin-bottom:0;">
+                        <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#15803d;"></span>Cleared: <strong>${completedStops}</strong></span>
+                        <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>Pending: <strong>${remainingStops}</strong></span>
+                        <span class="mod-legend-item">Upcoming Schedules: <strong>${Number(r.upcoming_schedules_count || 0)}</strong></span>
+                   </div>`
+                : `<div class="mod-legend-grid" style="margin-bottom:0;">
+                        <span class="mod-legend-item">No stop checkpoints logged on current routes</span>
+                        <span class="mod-legend-item">Upcoming Schedules: <strong>${Number(r.upcoming_schedules_count || 0)}</strong></span>
+                   </div>`;
 
             el.innerHTML = `
                 <div class="mod-mini-kpis">
@@ -3160,13 +3224,13 @@
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Completion</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(r.completion_rate_pct || 0).toFixed(1)}%</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${compRateTxt}</span>
                         <span class="mod-mini-kpi-sub">${Number(r.completed || 0)} completed</span>
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Stops Cleared</span>
-                        <span class="mod-mini-kpi-val" style="color:#0284c7;">${Number(r.stops_completion_pct || 0).toFixed(0)}%</span>
-                        <span class="mod-mini-kpi-sub">${completedStops} / ${totalStops} stops</span>
+                        <span class="mod-mini-kpi-val" style="color:#0284c7;">${stopsPctTxt}</span>
+                        <span class="mod-mini-kpi-sub">${totalStops > 0 ? `${completedStops} / ${totalStops} stops` : 'No stops logged'}</span>
                     </div>
                 </div>
 
@@ -3185,15 +3249,7 @@
                 </div>
 
                 <div class="mod-sub-heading">Stop Execution &amp; Upcoming Windows</div>
-                <div class="mod-stacked-bar">
-                    <div class="mod-stacked-seg" style="width:${stopsDonePct}%; background:#15803d;" title="Cleared Stops"></div>
-                    <div class="mod-stacked-seg" style="width:${stopsRemPct}%; background:#0284c7;" title="Pending Stops"></div>
-                </div>
-                <div class="mod-legend-grid" style="margin-bottom:0;">
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#15803d;"></span>Cleared: <strong>${completedStops}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>Pending: <strong>${remainingStops}</strong></span>
-                    <span class="mod-legend-item">Upcoming Schedules: <strong>${Number(r.upcoming_schedules_count || 0)}</strong></span>
-                </div>
+                ${stopsBlock}
             `;
         }
 
@@ -3213,8 +3269,16 @@
                 </div>
             `).join('');
 
-            const totalInsp = Math.max(1, Number(v.total_inspections || 0));
-            const passPct = Math.round((Number(v.passed_inspections || 0) / totalInsp) * 100);
+            const totalInspRaw = Number(v.total_inspections || 0);
+            const passPct = totalInspRaw > 0 ? Math.round((Number(v.passed_inspections || 0) / totalInspRaw) * 100) : 0;
+            const avgScoreTxt = (typeof v.avg_compliance_score === 'number' && totalInspRaw > 0)
+                ? v.avg_compliance_score.toFixed(1)
+                : '&mdash;';
+            const passRateDisplay = (typeof v.pass_rate_pct === 'number' && totalInspRaw > 0)
+                ? `(${v.pass_rate_pct.toFixed(1)}%)`
+                : '';
+            const penPhp = Number(v.total_penalties_php || 0);
+            const penLabel = penPhp > 0 ? `&#8369;${penPhp.toLocaleString()}` : 'No fines';
 
             el.innerHTML = `
                 <div class="mod-mini-kpis">
@@ -3225,8 +3289,8 @@
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Avg Sanitation</span>
-                        <span class="mod-mini-kpi-val" style="color:#7c3aed;">${Number(v.avg_compliance_score || 0).toFixed(1)}</span>
-                        <span class="mod-mini-kpi-sub">${Number(v.total_inspections || 0)} inspections</span>
+                        <span class="mod-mini-kpi-val" style="color:#7c3aed;">${avgScoreTxt}</span>
+                        <span class="mod-mini-kpi-sub">${totalInspRaw} inspections</span>
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Open Violations</span>
@@ -3237,13 +3301,13 @@
 
                 <div class="mod-sub-heading">Inspection Pass vs Flagged (&le; ${Number(v.threshold || 69)} Score)</div>
                 <div class="mod-stacked-bar">
-                    <div class="mod-stacked-seg" style="width:${passPct}%; background:#16a34a;"></div>
-                    <div class="mod-stacked-seg" style="width:${Math.max(0, 100 - passPct)}%; background:#be123c;"></div>
+                    <div class="mod-stacked-seg" style="width:${totalInspRaw > 0 ? passPct : 0}%; background:#16a34a;"></div>
+                    <div class="mod-stacked-seg" style="width:${totalInspRaw > 0 ? Math.max(0, 100 - passPct) : 0}%; background:#be123c;"></div>
                 </div>
                 <div class="mod-legend-grid">
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Passed: <strong>${Number(v.passed_inspections || 0)}</strong> (${Number(v.pass_rate_pct || 0)}%)</span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Passed: <strong>${Number(v.passed_inspections || 0)}</strong> ${passRateDisplay}</span>
                     <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#be123c;"></span>Flagged: <strong>${Number(v.flagged_inspections || 0)}</strong></span>
-                    <span class="mod-legend-item">Penalties: <strong>&#8369;${Number(v.total_penalties_php || 0).toLocaleString()}</strong></span>
+                    <span class="mod-legend-item">Violation Fines: <strong>${penLabel}</strong></span>
                 </div>
 
                 <div class="mod-sub-heading">Vendor Compliance Grade Distribution</div>
@@ -3257,6 +3321,15 @@
             const r = rep || fallbackAnalytics.reports_analytics;
             const total = Number(r.total_reports || 0);
             const exact = (n) => total > 0 && Number(n || 0) > 0 ? ((Number(n) / total) * 100).toFixed(2) : '0';
+            const resRateTxt = (typeof r.resolution_rate_pct === 'number' && total > 0)
+                ? `${r.resolution_rate_pct.toFixed(1)}%`
+                : '&mdash;';
+
+            const subEl = document.getElementById('mod-reports-sub');
+            const rangeTxt = formatAnalyticsDateRange(r.date_range);
+            if (subEl) {
+                subEl.textContent = rangeTxt ? `Logged ${rangeTxt}` : 'Resolution Pipeline & Hotspots';
+            }
 
             const topBrgys = Array.isArray(r.top_barangays) ? r.top_barangays : [];
             const maxCnt = Math.max(1, ...topBrgys.map(b => Number(b.count || 0)));
@@ -3272,7 +3345,7 @@
                         </div>
                     </div>
                 `).join('')
-                : '<div class="chart-empty-state" style="padding:10px;">No incident reports logged yet.</div>';
+                : '<div class="chart-empty-state" style="padding:12px;"><strong>No incident reports yet</strong><p>Hotspot locations will appear as reports are submitted.</p></div>';
 
             el.innerHTML = `
                 <div class="mod-mini-kpis">
@@ -3283,7 +3356,7 @@
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Resolution Rate</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(r.resolution_rate_pct || 0).toFixed(1)}%</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${resRateTxt}</span>
                         <span class="mod-mini-kpi-sub">${Number(r.resolved || 0)} resolved</span>
                     </div>
                     <div class="mod-mini-kpi">
@@ -3316,6 +3389,20 @@
             if (!el) return;
             const a = att || fallbackAnalytics.attendance_analytics;
             const roster = Array.isArray(a.roster) ? a.roster : [];
+            const totalRecords = Number(a.total_records || 0);
+            const attRateTxt = (typeof a.attendance_rate_pct === 'number' && totalRecords > 0)
+                ? `${a.attendance_rate_pct.toFixed(1)}%`
+                : '&mdash;';
+            const onLeaveCount = Number(a.on_leave || 0);
+            const absentSub = onLeaveCount > 0
+                ? `${Number(a.absent || 0)} absent &bull; ${onLeaveCount} leave`
+                : `${Number(a.absent || 0)} absent total`;
+
+            const subEl = document.getElementById('mod-attendance-sub');
+            const rangeTxt = formatAnalyticsDateRange(a.date_range);
+            if (subEl) {
+                subEl.textContent = rangeTxt ? `Attendance logs: ${rangeTxt}` : 'Punctuality, Duty Roster & Present Rate';
+            }
 
             const rosterHtml = roster.length > 0
                 ? roster.slice(0, 5).map(d => {
@@ -3345,14 +3432,14 @@
                         </div>
                     `;
                 }).join('')
-                : '<div class="chart-empty-state" style="padding:10px;">No driver attendance records yet.</div>';
+                : '<div class="chart-empty-state" style="padding:12px;"><strong>No attendance logs yet</strong><p>Driver punctuality records will appear here.</p></div>';
 
             el.innerHTML = `
                 <div class="mod-mini-kpis">
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Attendance Rate</span>
-                        <span class="mod-mini-kpi-val" style="color:#0f766e;">${Number(a.attendance_rate_pct || 0).toFixed(1)}%</span>
-                        <span class="mod-mini-kpi-sub">${Number(a.total_records || 0)} logs</span>
+                        <span class="mod-mini-kpi-val" style="color:#0f766e;">${attRateTxt}</span>
+                        <span class="mod-mini-kpi-sub">${totalRecords} ${totalRecords === 1 ? 'log' : 'logs'}</span>
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Present / Late</span>
@@ -3360,9 +3447,9 @@
                         <span class="mod-mini-kpi-sub">Today: ${Number(a.today_present || 0)}P &bull; ${Number(a.today_late || 0)}L</span>
                     </div>
                     <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Crew Roster</span>
+                        <span class="mod-mini-kpi-label">Field Crew</span>
                         <span class="mod-mini-kpi-val">${Number(a.total_personnel || roster.length)}</span>
-                        <span class="mod-mini-kpi-sub">${Number(a.absent || 0)} absent total</span>
+                        <span class="mod-mini-kpi-sub">${absentSub}</span>
                     </div>
                 </div>
                 <div class="mod-sub-heading">Driver Attendance Performance</div>
@@ -3380,7 +3467,7 @@
             const conFleetPct = totalFleet > 0 && conTrucks > 0 ? ((conTrucks / totalFleet) * 100).toFixed(2) : '0';
             const inHousePct = totalFleet > 0 && inHouseTrucks > 0 ? ((inHouseTrucks / totalFleet) * 100).toFixed(2) : '0';
 
-            const topLocs = Array.isArray(waste?.top_locations) ? waste.top_locations : (fallbackAnalytics.waste_analytics.top_locations || []);
+            const topLocs = waste && Array.isArray(waste.top_locations) ? waste.top_locations : [];
             const maxLocTons = Math.max(1, ...topLocs.map(l => Number(l.tons || 0)));
 
             const locsHtml = topLocs.length > 0
@@ -3398,11 +3485,16 @@
                     </div>
                 `;
                 }).join('')
-                : '<div class="chart-empty-state" style="padding:10px;">No location tonnage records yet.</div>';
+                : '<div class="chart-empty-state" style="padding:12px;"><strong>No location tonnage yet</strong><p>Top disposal zones appear once collection weights are logged.</p></div>';
 
             const contractValueFormatted = Number(c.total_contract_value || 0) >= 1000000
                 ? `₱${(Number(c.total_contract_value) / 1000000).toFixed(2)}M`
                 : `₱${Number(c.total_contract_value || 0).toLocaleString()}`;
+            const totalContracts = Number(c.total_contracts || 0);
+            const avgSlaTxt = (typeof c.avg_performance_score === 'number' && totalContracts > 0)
+                ? `${c.avg_performance_score.toFixed(1)}%`
+                : '&mdash;';
+            const avgSlaSub = totalContracts > 0 ? 'Partner rating' : 'No contracts';
 
             el.innerHTML = `
                 <div class="mod-mini-kpis">
@@ -3413,13 +3505,13 @@
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Contract Value</span>
-                        <span class="mod-mini-kpi-val" style="color:#b45309;">${contractValueFormatted}</span>
-                        <span class="mod-mini-kpi-sub">${Number(c.total_contracts || 0)} contracts</span>
+                        <span class="mod-mini-kpi-val" style="color:#b45309;">${totalContracts > 0 ? contractValueFormatted : '&mdash;'}</span>
+                        <span class="mod-mini-kpi-sub">${totalContracts} contracts</span>
                     </div>
                     <div class="mod-mini-kpi">
                         <span class="mod-mini-kpi-label">Avg SLA</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(c.avg_performance_score || 0).toFixed(1)}%</span>
-                        <span class="mod-mini-kpi-sub">Partner rating</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${avgSlaTxt}</span>
+                        <span class="mod-mini-kpi-sub">${avgSlaSub}</span>
                     </div>
                 </div>
 
@@ -3445,26 +3537,36 @@
             const rep = data.reports_analytics || fallbackAnalytics.reports_analytics;
             const att = data.attendance_analytics || fallbackAnalytics.attendance_analytics;
 
-            const rateVal = (typeof rt.stops_completion_pct === 'number' && Number(rt.total_stops || 0) > 0)
-                ? rt.stops_completion_pct
-                : 0;
+            // Card 1: Route Completion Rate (consistent with Schedules & Route Execution)
+            const totalRoutes = Number(rt.total_routes || 0);
+            const completedRoutes = Number(rt.completed || 0);
+            const hasRouteRate = typeof rt.completion_rate_pct === 'number' && totalRoutes > 0;
+            const rateVal = hasRouteRate ? rt.completion_rate_pct : null;
             const rateEl = document.getElementById('metric-collection-rate');
             const rateTagEl = document.getElementById('metric-collection-tag');
+            const rateSubEl = document.getElementById('metric-collection-sub');
             const rateStatusEl = document.getElementById('metric-collection-status');
-            if (rateEl) rateEl.textContent = `${rateVal.toFixed(1)}%`;
+            if (rateEl) rateEl.textContent = hasRouteRate ? `${rateVal.toFixed(1)}%` : '—';
             if (rateTagEl) {
-                rateTagEl.className = `exec-tag ${rateVal >= 95 ? 'green' : (rateVal > 0 ? 'blue' : 'subtle')}`;
-                rateTagEl.textContent = rateVal >= 95 ? 'On Target' : (rateVal > 0 ? 'In Progress' : 'Pending');
+                rateTagEl.className = `exec-tag ${!hasRouteRate ? 'subtle' : (rateVal >= 95 ? 'green' : (rateVal > 0 ? 'blue' : 'subtle'))}`;
+                rateTagEl.textContent = !hasRouteRate ? 'No Routes' : (rateVal >= 95 ? 'On Target' : (rateVal > 0 ? 'In Progress' : 'Pending'));
+            }
+            if (rateSubEl) {
+                rateSubEl.textContent = totalRoutes > 0 ? `${completedRoutes} of ${totalRoutes} routes (95% target)` : 'Target: 95% SLA';
             }
             if (rateStatusEl) {
-                rateStatusEl.className = rateVal >= 95 ? 'bold-green' : 'bold-amber';
-                rateStatusEl.textContent = rateVal >= 95 ? 'Exceeding SLA' : 'Below Target';
+                rateStatusEl.className = !hasRouteRate ? 'bold-dark' : (rateVal >= 95 ? 'bold-green' : 'bold-amber');
+                rateStatusEl.textContent = !hasRouteRate ? 'No data' : (rateVal >= 95 ? 'Meeting SLA' : 'Below Target');
             }
 
+            // Card 2: Compliance Alerts & Fines (clearly distinguishes flagged inspections vs fines)
             const penCountEl = document.getElementById('metric-penalties-count');
             const penTagEl = document.getElementById('metric-penalties-tag');
+            const penSubEl = document.getElementById('metric-penalties-sub');
             const penAmtEl = document.getElementById('metric-penalties-amount');
-            const flaggedTotal = Number(vi.flagged_inspections || 0) + Number(vi.open_violations || 0);
+            const flaggedInsp = Number(vi.flagged_inspections || 0);
+            const openViol = Number(vi.open_violations || 0);
+            const flaggedTotal = flaggedInsp + openViol;
             const penPhp = Number(vi.total_penalties_php || 0);
             if (penCountEl) {
                 penCountEl.className = `exec-kpi-val ${flaggedTotal > 0 ? 'danger' : ''}`;
@@ -3472,16 +3574,25 @@
             }
             if (penTagEl) {
                 penTagEl.className = `exec-tag ${flaggedTotal > 0 ? 'red' : 'green'}`;
-                penTagEl.textContent = flaggedTotal > 0 ? 'Flagged' : 'All Clear';
+                penTagEl.textContent = flaggedTotal > 0 ? 'Needs Review' : 'All Clear';
+            }
+            if (penSubEl) {
+                penSubEl.textContent = openViol > 0
+                    ? `${flaggedInsp} flagged • ${openViol} violations`
+                    : `${flaggedInsp} flagged inspection${flaggedInsp === 1 ? '' : 's'}`;
             }
             if (penAmtEl) {
                 penAmtEl.className = penPhp > 0 ? 'bold-red' : 'bold-green';
-                penAmtEl.textContent = `₱${penPhp.toLocaleString()} Total`;
+                penAmtEl.textContent = penPhp > 0 ? `₱${penPhp.toLocaleString()} Fines` : 'No Fines';
             }
 
+            // Card 3: Active Trucks & Crews (1-decimal attendance consistency + route conflict check)
             const rosterEl = document.getElementById('metric-roster-crew');
             if (rosterEl && att) {
-                rosterEl.textContent = `${Number(att.total_personnel || 0)} Crew • ${Number(att.attendance_rate_pct || 0).toFixed(0)}% Att.`;
+                const attPctTxt = (typeof att.attendance_rate_pct === 'number' && Number(att.total_records || 0) > 0)
+                    ? `${att.attendance_rate_pct.toFixed(1)}% Att.`
+                    : 'No att. logs';
+                rosterEl.textContent = `${Number(att.total_personnel || 0)} Crew • ${attPctTxt}`;
             }
 
             const totalTrucks = Number(totals.trucks ?? 0);
@@ -3491,30 +3602,61 @@
                     : (totals.active_trucks ?? 0)
             );
             const deployedPct = totalTrucks > 0 ? Math.round((activeCount / totalTrucks) * 100) : 0;
+            const conflicts = Array.isArray(rt.route_truck_conflicts) ? rt.route_truck_conflicts : [];
             const kpiFleet = document.getElementById('metric-fleet-active');
             const kpiFleetTag = document.getElementById('metric-fleet-tag');
             const kpiFleetStatus = document.getElementById('metric-fleet-status');
             if (kpiFleet) kpiFleet.textContent = `${activeCount} / ${totalTrucks}`;
-            if (kpiFleetTag) kpiFleetTag.textContent = `${deployedPct}% Deployed`;
+            if (kpiFleetTag) {
+                kpiFleetTag.className = `exec-tag ${conflicts.length > 0 ? 'amber' : (activeCount > 0 ? 'blue' : 'subtle')}`;
+                kpiFleetTag.textContent = conflicts.length > 0
+                    ? `${conflicts.length} Route Mismatch`
+                    : `${deployedPct}% Deployed`;
+            }
             if (kpiFleetStatus) {
-                kpiFleetStatus.textContent = totalTrucks > 0 && activeCount === totalTrucks
-                    ? 'All En Route'
-                    : (activeCount > 0 ? `${activeCount} En Route` : 'Standby');
+                if (conflicts.length > 0) {
+                    const firstC = conflicts[0];
+                    kpiFleetStatus.className = 'bold-amber';
+                    kpiFleetStatus.textContent = `${Number(rt.ongoing || conflicts.length)} Ongoing Route`;
+                    kpiFleetStatus.title = `Route #${firstC.route_id} (${firstC.truck_code || firstC.plate_number || 'Truck'}) is in progress while truck status is ${firstC.truck_status}`;
+                } else {
+                    kpiFleetStatus.className = activeCount > 0 ? 'bold-green' : 'bold-dark';
+                    kpiFleetStatus.removeAttribute('title');
+                    kpiFleetStatus.textContent = totalTrucks > 0 && activeCount === totalTrucks
+                        ? 'All En Route'
+                        : (activeCount > 0 ? `${activeCount} En Route` : 'Standby');
+                }
             }
 
+            // Card 4: Avg. Cleanup Turnaround
             const turnaroundValEl = document.getElementById('metric-turnaround-val');
+            const turnaroundTagEl = document.getElementById('metric-turnaround-tag');
             if (turnaroundValEl && rep) {
                 if (typeof rep.avg_turnaround_hours === 'number' && rep.avg_turnaround_hours > 0) {
                     turnaroundValEl.textContent = `${Number(rep.avg_turnaround_hours).toFixed(1)} hrs`;
-                } else if (Number(rep.total_reports || 0) === 0) {
+                    if (turnaroundTagEl) {
+                        const overSla = rep.avg_turnaround_hours > 24;
+                        turnaroundTagEl.className = `exec-tag ${overSla ? 'amber' : 'green'}`;
+                        turnaroundTagEl.textContent = overSla ? 'Over 24h SLA' : 'Within 24h SLA';
+                    }
+                } else {
                     turnaroundValEl.textContent = '—';
+                    if (turnaroundTagEl) {
+                        turnaroundTagEl.className = 'exec-tag subtle';
+                        turnaroundTagEl.textContent = '24h SLA';
+                    }
                 }
             }
 
             const turnaroundSubEl = document.getElementById('metric-turnaround-sub');
             if (turnaroundSubEl && rep) {
-                const resPct = Number(rep.total_reports || 0) > 0 ? Number(rep.resolution_rate_pct || 0) : 0;
-                turnaroundSubEl.textContent = `${resPct.toFixed(1)}% Resolved`;
+                if (Number(rep.total_reports || 0) > 0 && typeof rep.resolution_rate_pct === 'number') {
+                    turnaroundSubEl.className = rep.resolution_rate_pct >= 80 ? 'bold-green' : 'bold-amber';
+                    turnaroundSubEl.textContent = `${rep.resolution_rate_pct.toFixed(1)}% Resolved`;
+                } else {
+                    turnaroundSubEl.className = 'bold-dark';
+                    turnaroundSubEl.textContent = 'No reports yet';
+                }
             }
 
             // Sync any expanded barangays outside 1-40 from live backend barangay_stats into allSectors

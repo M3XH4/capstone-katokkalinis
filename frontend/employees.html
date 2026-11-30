@@ -855,18 +855,26 @@
             el.value = target;
         }
 
-        function populateTruckDropdown(trucks) {
+        function populateTruckDropdown(trucks, editingEmployeeId = null) {
             const select = document.getElementById('assigned_truck_id');
             if (!select) return;
             const previousVal = select.value;
+            const currentEmpId = editingEmployeeId ? String(editingEmployeeId) : String(document.getElementById('item-id')?.value || '');
             const list = Array.isArray(trucks) ? trucks : [];
 
             select.innerHTML = '<option value="">-- No Truck Assigned / Standby --</option>';
             list.forEach(t => {
                 const opt = document.createElement('option');
                 opt.value = String(t.id);
-                const driverHint = t.driver_id ? ` [Driver #${t.driver_id}]` : '';
+                const heldByOther = t.driver_id && String(t.driver_id) !== currentEmpId;
+                const holderLabel = t.driver_name || `Driver #${t.driver_id}`;
+                const driverHint = t.driver_id
+                    ? (heldByOther ? ` — [Assigned to ${holderLabel}]` : ` — [Current Unit]`)
+                    : ' — [Available]';
                 opt.textContent = `${t.truck_number || 'TRK'} (${t.plate_number || 'N/A'})${t.truck_type ? ' · ' + t.truck_type : ''}${driverHint}`;
+                if (heldByOther) {
+                    opt.disabled = true;
+                }
                 select.appendChild(opt);
             });
 
@@ -1447,6 +1455,7 @@
             `;
             document.getElementById('data-form').reset();
             document.getElementById('item-id').value = '';
+            populateTruckDropdown(liveTrucksList, null);
             document.getElementById('phone-error').style.display = 'none';
 
             stagedAvatarData = null;
@@ -1487,6 +1496,7 @@
             if (hint) hint.textContent = '(Leave blank to keep current)';
 
             document.getElementById('item-id').value = item.id;
+            populateTruckDropdown(liveTrucksList, item.id);
             document.getElementById('employee_code').value = item.employee_code || generateAutoCode('DRV');
 
             const names = (item.name || '').trim().split(/\s+/);

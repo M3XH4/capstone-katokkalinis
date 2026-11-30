@@ -1856,15 +1856,30 @@
         window.openPhotoLightbox = openPhotoLightbox;
         window.closePhotoLightbox = closePhotoLightbox;
 
-        function populateFleetFormDropdowns() {
+        function populateFleetFormDropdowns(editingTruckId = null) {
             const drvSel = document.getElementById('driver_id');
             if (drvSel && driverOptionsList.length > 0) {
                 const prevVal = drvSel.value;
+                const currentTruckId = editingTruckId ? String(editingTruckId) : String(document.getElementById('item-id')?.value || '');
+                const assignedMap = {};
+                trucksList.forEach(t => {
+                    if (t.driver_id && String(t.id) !== currentTruckId) {
+                        assignedMap[String(t.driver_id)] = `${t.truck_number || 'TRK'} (${t.plate_number || ''})`;
+                    }
+                });
+
                 drvSel.innerHTML = '<option value="">-- Unassigned / Pool Driver --</option>' +
                     driverOptionsList.map(d => {
                         const codeTag = d.employee_code ? ` (${d.employee_code})` : '';
                         const zoneTag = d.assigned_zone ? ` • ${d.assigned_zone}` : '';
-                        return `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}${escapeHtml(codeTag)}${escapeHtml(zoneTag)}</option>`;
+                        const otherTruck = assignedMap[String(d.id)]
+                            || (d.assigned_truck_number && String(d.assigned_truck_id) !== currentTruckId ? `${d.assigned_truck_number} (${d.assigned_plate_number || ''})` : '');
+                        const assignedNote = otherTruck ? ` — [Assigned to ${otherTruck}]` : '';
+                        const statusNote = (d.personnel_status && ['on_leave', 'inactive'].includes(String(d.personnel_status).toLowerCase()))
+                            ? ` [${String(d.personnel_status).replace('_', ' ').toUpperCase()}]`
+                            : '';
+                        const disabledAttr = otherTruck ? ' disabled' : '';
+                        return `<option value="${escapeHtml(d.id)}"${disabledAttr}>${escapeHtml(d.name)}${escapeHtml(codeTag)}${escapeHtml(zoneTag)}${escapeHtml(statusNote)}${escapeHtml(assignedNote)}</option>`;
                     }).join('');
                 if (prevVal) drvSel.value = prevVal;
             }
@@ -2124,6 +2139,7 @@
             document.getElementById('truck_number').value = generateAutoCode('TRK');
             const curLocEl = document.getElementById('current_location_input');
             if (curLocEl) curLocEl.value = '';
+            populateFleetFormDropdowns(null);
             updateCapacityHint();
         }
 
@@ -2134,9 +2150,9 @@
         function editItem(item) {
             closeAllActionMenus();
             openModal();
-            populateFleetFormDropdowns();
-            document.getElementById('modal-title').innerHTML = `Edit Truck: ${escapeHtml(item.plate_number)}`;
             document.getElementById('item-id').value = item.id;
+            populateFleetFormDropdowns(item.id);
+            document.getElementById('modal-title').innerHTML = `Edit Truck: ${escapeHtml(item.plate_number)}`;
             document.getElementById('truck_number').value = item.truck_number || generateAutoCode('TRK');
             document.getElementById('plate_number').value = item.plate_number || '';
             document.getElementById('truck_type').value = item.truck_type || 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)';
@@ -2209,7 +2225,7 @@
             const contractorName = contractorId && contractorSelect.selectedIndex > 0 ? contractorSelect.options[contractorSelect.selectedIndex].text.split(' (')[0] : 'CLENRO In-House City Fleet';
 
             const payload = {
-                truck_number: truckNumber,
+                truck_number: truckNumber.trim(),
                 plate_number: plateNumber,
                 driver_id: driverId,
                 contractor_id: contractorId,
@@ -2229,7 +2245,12 @@
                 }
                 savedOk = true;
             } catch (err) {
-                console.warn('Could not persist vehicle to API, updating local cache:', err);
+                const msg = (err && err.message) ? err.message : 'Failed to save truck.';
+                if (!/failed to fetch|network/i.test(msg)) {
+                    showToast(msg, 'error');
+                    return;
+                }
+                console.warn('Network unavailable while saving truck, updating local cache:', err);
             }
 
             const localSnapshot = {
@@ -2256,7 +2277,7 @@
             closeModal();
             filterAndRender();
             updateStats();
-            showToast(`Vehicle ${plateNumber} successfully saved!`, 'success');
+            showToast(savedOk ? `Vehicle ${plateNumber} successfully saved!` : `Offline mode: saved ${plateNumber} locally.`, savedOk ? 'success' : 'warning');
         });
 
         document.getElementById('status-form').addEventListener('submit', async (e) => {
@@ -2266,16 +2287,19 @@
 
             try {
                 await apiRequest(`${endpoint}/${id}/status`, 'PUT', { status: newStatus });
-            } catch (e) {
-                // Local fallback
+            } catch (err) {
+                const msg = (err && err.message) ? err.message : 'Could not update vehicle status.';
+                if (!/failed to fetch|network/i.test(msg)) {
+                    showToast(msg, 'error');
+                    return;
+                }
             }
 
             const truck = trucksList.find(t => t.id == id);
             if (truck) truck.status = newStatus;
             saveLocalTrucks();
             closeStatusModal();
-            filterAndRender();
-            updateStats();
+            await loadData();
             showToast('Vehicle status updated.', 'success');
         });
 

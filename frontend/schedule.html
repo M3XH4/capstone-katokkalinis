@@ -2311,7 +2311,12 @@
                     savedFromApi = res.route;
                 }
             } catch (err) {
-                // Offline / API unavailable — persist locally below
+                const msg = (err && err.message) ? err.message : 'Could not save collection route.';
+                if (!/failed to fetch|network/i.test(msg)) {
+                    if (typeof showToast === 'function') showToast(msg, 'error');
+                    return;
+                }
+                // Offline / network unavailable — persist locally below
             } finally {
                 if (btn) {
                     btn.disabled = false;

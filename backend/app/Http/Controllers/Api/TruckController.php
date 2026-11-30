@@ -164,13 +164,24 @@ class TruckController extends Controller
 
         // Skip dropdown reference lookups on lightweight background polling (?lite=1)
         $isLite = $request->boolean('lite');
+        $truckByDriver = $rawTrucks
+            ->filter(fn (Truck $t) => !empty($t->driver_id))
+            ->keyBy('driver_id');
+
         $driverOptions = $isLite
             ? []
             : User::where('is_archived', false)
                 ->whereHas('roles', fn ($q) => $q->whereIn('name', ['driver', 'employee']))
                 ->with('roles:id,name')
                 ->orderBy('name')
-                ->get(['id', 'name', 'employee_code', 'phone', 'assigned_zone', 'category', 'avatar', 'role_avatars']);
+                ->get(['id', 'name', 'employee_code', 'phone', 'assigned_zone', 'category', 'personnel_status', 'avatar', 'role_avatars'])
+                ->map(function (User $u) use ($truckByDriver) {
+                    $assignedTruck = $truckByDriver->get($u->id);
+                    $u->assigned_truck_id = $assignedTruck?->id;
+                    $u->assigned_truck_number = $assignedTruck?->truck_number;
+                    $u->assigned_plate_number = $assignedTruck?->plate_number;
+                    return $u;
+                });
 
         $contractorOptions = $isLite
             ? []
@@ -267,11 +278,26 @@ class TruckController extends Controller
                         }
                         $route->save();
                     } elseif ($status === 'available') {
-                        $route->status = 'completed';
-                        if (!$route->end_time) {
-                            $route->end_time = $now->format('H:i:s');
+                        $stops = is_array($route->collection_stops) ? $route->collection_stops : [];
+                        $hasCompletedStop = collect($stops)->contains(fn ($s) => strtolower((string) ($s['status'] ?? '')) === 'completed');
+                        $hasTodayLog = CollectionLog::where('truck_id', $truck->id)
+                            ->whereDate('created_at', $todayDate)
+                            ->exists();
+                        if ($hasCompletedStop || $hasTodayLog) {
+                            $route->status = 'completed';
+                            if (!$route->end_time) {
+                                $route->end_time = $now->format('H:i:s');
+                            }
+                            $route->save();
+                        } elseif (in_array(strtolower((string) $route->status), ['ongoing', 'in_progress'], true)) {
+                            $route->status = 'scheduled';
+                            $route->save();
                         }
-                        $route->save();
+                    } elseif (in_array($status, ['maintenance', 'inactive'], true)) {
+                        if (in_array(strtolower((string) $route->status), ['ongoing', 'in_progress'], true)) {
+                            $route->status = 'delayed';
+                            $route->save();
+                        }
                     }
                 }
             } catch (\Throwable) {}
@@ -703,13 +729,23 @@ class TruckController extends Controller
 
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
+        $input = $request->all();
+        if (isset($input['truck_number']) && is_string($input['truck_number'])) {
+            $input['truck_number'] = strtoupper(preg_replace('/\s+/', ' ', trim($input['truck_number'])));
+        }
+        if (isset($input['plate_number']) && is_string($input['plate_number'])) {
+            $input['plate_number'] = strtoupper(preg_replace('/\s+/', ' ', trim($input['plate_number'])));
+        }
+
+        $validator = Validator::make($input, [
             'truck_number' => 'required|string|max:255|unique:trucks,truck_number',
             'plate_number' => 'required|string|max:255|unique:trucks,plate_number',
             'driver_id' => 'nullable|exists:users,id',
             'contractor_id' => 'nullable|exists:contractors,id',
             'truck_type' => 'nullable|string|max:255',
             'capacity' => 'nullable|string|max:120',
+            'capacity_tons' => 'nullable|numeric|min:0.5|max:50',
+            'crew_size' => 'nullable|integer|min:1|max:20',
             'operating_zone' => 'nullable|string|max:160',
             'current_location' => 'nullable|string|max:255',
             'status' => 'nullable|in:available,on_route,maintenance,inactive',
@@ -718,24 +754,50 @@ class TruckController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Please check the truck information.',
+                'message' => $validator->errors()->first() ?: 'Please check the truck information.',
                 'errors' => $validator->errors(),
             ], 422);
         }
 
-        $initialCurrentLoc = trim((string) $request->input('current_location', ''));
+        // Normalized alphanumeric plate check (blocks "KAL 101" when "KAL-101" exists)
+        $normPlate = preg_replace('/[^A-Z0-9]/', '', (string) $input['plate_number']);
+        $dupPlate = Truck::get(['id', 'truck_number', 'plate_number'])
+            ->first(fn (Truck $t) => preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $t->plate_number)) === $normPlate);
+        if ($dupPlate) {
+            $msg = "Plate number \"{$input['plate_number']}\" conflicts with existing truck {$dupPlate->truck_number} ({$dupPlate->plate_number}).";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['plate_number' => [$msg]],
+            ], 422);
+        }
+
+        // Strict 1-Truck = 1-Driver enforcement
+        $driverId = !empty($input['driver_id']) ? (int) $input['driver_id'] : null;
+        if ($driverId) {
+            if ($conflict = $this->validateSingleTruckDriverAssignment($driverId, null)) {
+                return $conflict;
+            }
+        }
+
+        $initialCurrentLoc = trim((string) ($input['current_location'] ?? ''));
+        $capacityText = $input['capacity'] ?? null;
+        $capacityTons = Truck::parseCapacityTons($capacityText, $input['truck_type'] ?? null, $input['capacity_tons'] ?? null);
+
         $truck = Truck::create([
-            'truck_number' => $request->truck_number,
-            'plate_number' => $request->plate_number,
-            'driver_id' => $request->driver_id ?: null,
-            'contractor_id' => $request->contractor_id ?: null,
-            'truck_type' => $request->truck_type,
-            'capacity' => $request->capacity,
-            'operating_zone' => $request->operating_zone,
+            'truck_number' => $input['truck_number'],
+            'plate_number' => $input['plate_number'],
+            'driver_id' => $driverId,
+            'contractor_id' => !empty($input['contractor_id']) ? (int) $input['contractor_id'] : null,
+            'truck_type' => $input['truck_type'] ?? null,
+            'capacity' => $capacityText ?: "12 m³ (Approx. {$capacityTons} MT)",
+            'capacity_tons' => $capacityTons,
+            'crew_size' => isset($input['crew_size']) && (int) $input['crew_size'] > 0 ? (int) $input['crew_size'] : 3,
+            'operating_zone' => $input['operating_zone'] ?? null,
             'current_location' => $initialCurrentLoc !== '' ? $initialCurrentLoc : null,
             'current_location_source' => $initialCurrentLoc !== '' ? 'driver_input' : null,
             'location_updated_at' => $initialCurrentLoc !== '' ? now() : null,
-            'status' => $request->status ?? 'available',
+            'status' => $input['status'] ?? 'available',
         ]);
 
         $truck->load(['driver:id,name,email,employee_code,phone,assigned_zone', 'contractor:id,contractor_code,company_name']);
@@ -801,13 +863,23 @@ class TruckController extends Controller
             ], 404);
         }
 
-        $validator = Validator::make($request->all(), [
+        $input = $request->all();
+        if (isset($input['truck_number']) && is_string($input['truck_number'])) {
+            $input['truck_number'] = strtoupper(preg_replace('/\s+/', ' ', trim($input['truck_number'])));
+        }
+        if (isset($input['plate_number']) && is_string($input['plate_number'])) {
+            $input['plate_number'] = strtoupper(preg_replace('/\s+/', ' ', trim($input['plate_number'])));
+        }
+
+        $validator = Validator::make($input, [
             'truck_number' => 'sometimes|required|string|max:255|unique:trucks,truck_number,' . $id,
             'plate_number' => 'sometimes|required|string|max:255|unique:trucks,plate_number,' . $id,
             'driver_id' => 'nullable|exists:users,id',
             'contractor_id' => 'nullable|exists:contractors,id',
             'truck_type' => 'nullable|string|max:255',
             'capacity' => 'nullable|string|max:120',
+            'capacity_tons' => 'nullable|numeric|min:0.5|max:50',
+            'crew_size' => 'nullable|integer|min:1|max:20',
             'operating_zone' => 'nullable|string|max:160',
             'current_location' => 'nullable|string|max:255',
             'status' => 'sometimes|required|in:available,on_route,maintenance,inactive',
@@ -816,22 +888,54 @@ class TruckController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Please check the truck information.',
+                'message' => $validator->errors()->first() ?: 'Please check the truck information.',
                 'errors' => $validator->errors(),
             ], 422);
         }
 
-        $payload = $request->only([
-            'truck_number',
-            'plate_number',
-            'driver_id',
-            'contractor_id',
-            'truck_type',
-            'capacity',
-            'operating_zone',
-            'current_location',
-            'status',
-        ]);
+        if (!empty($input['plate_number'])) {
+            $normPlate = preg_replace('/[^A-Z0-9]/', '', (string) $input['plate_number']);
+            $dupPlate = Truck::where('id', '!=', $truck->id)
+                ->get(['id', 'truck_number', 'plate_number'])
+                ->first(fn (Truck $t) => preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $t->plate_number)) === $normPlate);
+            if ($dupPlate) {
+                $msg = "Plate number \"{$input['plate_number']}\" conflicts with existing truck {$dupPlate->truck_number} ({$dupPlate->plate_number}).";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['plate_number' => [$msg]],
+                ], 422);
+            }
+        }
+
+        $payload = [];
+        foreach (['truck_number', 'plate_number', 'driver_id', 'contractor_id', 'truck_type', 'capacity', 'capacity_tons', 'crew_size', 'operating_zone', 'current_location', 'status'] as $field) {
+            if (array_key_exists($field, $input)) {
+                $payload[$field] = $input[$field];
+            }
+        }
+
+        if (array_key_exists('driver_id', $payload)) {
+            $newDriverId = !empty($payload['driver_id']) ? (int) $payload['driver_id'] : null;
+            if ($newDriverId) {
+                if ($conflict = $this->validateSingleTruckDriverAssignment($newDriverId, (int) $truck->id)) {
+                    return $conflict;
+                }
+            }
+            $payload['driver_id'] = $newDriverId;
+        }
+
+        if (array_key_exists('contractor_id', $payload) && empty($payload['contractor_id'])) {
+            $payload['contractor_id'] = null;
+        }
+
+        if (array_key_exists('capacity', $payload) || array_key_exists('capacity_tons', $payload) || array_key_exists('truck_type', $payload)) {
+            $payload['capacity_tons'] = Truck::parseCapacityTons(
+                $payload['capacity'] ?? $truck->capacity,
+                $payload['truck_type'] ?? $truck->truck_type,
+                $payload['capacity_tons'] ?? null
+            );
+        }
 
         if (array_key_exists('current_location', $payload)) {
             $trimmedLoc = trim((string) ($payload['current_location'] ?? ''));
@@ -840,13 +944,6 @@ class TruckController extends Controller
                 $payload['current_location_source'] = 'driver_input';
                 $payload['location_updated_at'] = now();
             }
-        }
-
-        if (array_key_exists('driver_id', $payload) && empty($payload['driver_id'])) {
-            $payload['driver_id'] = null;
-        }
-        if (array_key_exists('contractor_id', $payload) && empty($payload['contractor_id'])) {
-            $payload['contractor_id'] = null;
         }
 
         $truck->update($payload);
@@ -921,6 +1018,17 @@ class TruckController extends Controller
                     'status' => $request->status,
                     'status_updated_at' => now(),
                 ]);
+            }
+
+            // Reconcile active routes on manual status override so dashboard never shows truck/route conflict
+            if (in_array($request->status, ['maintenance', 'inactive'], true)) {
+                CollectionRoute::where('truck_id', $truck->id)
+                    ->whereIn('status', ['ongoing', 'in_progress'])
+                    ->update(['status' => 'delayed']);
+            } elseif ($request->status === 'available') {
+                CollectionRoute::where('truck_id', $truck->id)
+                    ->whereIn('status', ['ongoing', 'in_progress'])
+                    ->update(['status' => 'scheduled']);
             }
 
             ActivityLog::record(
@@ -1112,5 +1220,44 @@ class TruckController extends Controller
             'success' => true,
             'message' => 'Truck deleted successfully.',
         ]);
+    }
+
+    /**
+     * Enforce strict 1-Truck = 1-Driver integrity (prevent driver duplication across multiple trucks).
+     */
+    private function validateSingleTruckDriverAssignment(int $driverId, ?int $ignoreTruckId)
+    {
+        $driverUser = User::with('roles:id,name')->find($driverId);
+        if (!$driverUser) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Selected driver account does not exist.',
+                'errors' => ['driver_id' => ['Selected driver account does not exist.']],
+            ], 422);
+        }
+
+        if ($driverUser->is_archived) {
+            $msg = "Driver {$driverUser->name} is archived and cannot be assigned to a truck.";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['driver_id' => [$msg]],
+            ], 422);
+        }
+
+        $conflictTruck = Truck::where('driver_id', $driverId)
+            ->when($ignoreTruckId, fn ($q) => $q->where('id', '!=', $ignoreTruckId))
+            ->first();
+
+        if ($conflictTruck) {
+            $msg = "Driver {$driverUser->name} is already assigned to {$conflictTruck->truck_number} ({$conflictTruck->plate_number}). Unassign them first to enforce 1 Truck = 1 Driver.";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['driver_id' => [$msg]],
+            ], 422);
+        }
+
+        return null;
     }
 }
