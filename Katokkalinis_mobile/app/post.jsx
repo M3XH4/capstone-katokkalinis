@@ -23,9 +23,9 @@ import { submitReport } from "../services/resident";
 
 const issueCategories = [
   { id: "uncollected", label: "Uncollected Waste", icon: "trash-can-outline" },
+  { id: "missed_schedules", label: "Missed Schedules", icon: "calendar-alert" },
   { id: "illegal_dumping", label: "Illegal Dumping", icon: "alert-octagon-outline" },
-  { id: "damaged_bin", label: "Damaged Bin", icon: "delete-restore" },
-  { id: "spill", label: "Waste Spill / Odor", icon: "scent-off" },
+  { id: "other_concerns", label: "Other Sanitation Concerns", icon: "clipboard-alert-outline" },
 ];
 
 export default function Post() {
@@ -44,14 +44,18 @@ export default function Post() {
       try {
 
         const stored = await AsyncStorage.getItem("userBarangay");
+        const storedIdStr = await AsyncStorage.getItem("userBarangayId");
         if (stored) {
-          const match = stored.match(/(\d+)/);
+          const parsedId = storedIdStr ? parseInt(storedIdStr, 10) : 0;
+          const match = stored.match(/^Barangay\s+(\d+)$/i);
           if (match) {
             const id = parseInt(match[1], 10);
             if (id >= 1 && id <= 40) {
               setSelectedBarangay(BARANGAYS_1_TO_40[id - 1]);
+              return;
             }
           }
+          setSelectedBarangay({ id: Number.isFinite(parsedId) ? parsedId : 0, name: stored });
         }
       } catch (e) {
         console.error(e);
@@ -72,11 +76,16 @@ export default function Post() {
 
     try {
       setLoading(true);
+      const activeCat = issueCategories.find((c) => c.id === selectedCategory);
+      const categoryLabel = activeCat ? activeCat.label : "Uncollected Waste";
       const data = {
-        title: title.trim(),
+        title: `[${categoryLabel}] ${title.trim()}`,
+        category: categoryLabel,
         description: description.trim(),
         location: `${selectedBarangay.name}, Cagayan de Oro City`,
-        barangay_id: selectedBarangay.id,
+        ...(selectedBarangay.id > 0
+          ? { barangay_id: selectedBarangay.id }
+          : { barangay_name: selectedBarangay.name }),
         image_url: photoBase64
           ? `data:image/jpeg;base64,${photoBase64}`
           : (photoUri && photoUri.startsWith("http") ? photoUri : undefined),

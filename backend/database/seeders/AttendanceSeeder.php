@@ -84,7 +84,7 @@ class AttendanceSeeder extends Seeder
                 'time_in' => '07:30:00',
                 'time_out' => '16:30:00',
                 'status' => 'present',
-                'remarks' => 'Divisoria Public Market Sanitary Audit',
+                'remarks' => 'Cogon Public Market Sanitary Audit',
             ],
             // 9. Maria Inspector (Inspector) - Present On-Time
             [

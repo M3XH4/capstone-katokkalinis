@@ -16,7 +16,10 @@ class ActivityLogController extends Controller
 
     public function index(Request $request)
     {
-        $query = ActivityLog::with('user:id,name,email');
+        $query = ActivityLog::with([
+            'user:id,name,email,avatar,role_avatars',
+            'user.roles:id,name',
+        ]);
 
         if ($request->filled('user_id')) {
             $query->where('user_id', $request->user_id);

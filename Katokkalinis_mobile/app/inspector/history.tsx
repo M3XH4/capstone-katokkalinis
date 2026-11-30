@@ -27,9 +27,9 @@ interface InspectionItem {
 const DEFAULT_HISTORY: InspectionItem[] = [
   {
     id: 1,
-    vendorName: "KatokKalimpyo",
+    vendorName: "Cogon Fresh Fruit Stall",
     stall: "Stall #12",
-    market: "Divi Public Market",
+    market: "Cogon Public Market",
     score: 92,
     grade: "Grade A",
     status: "Passed",
@@ -38,10 +38,10 @@ const DEFAULT_HISTORY: InspectionItem[] = [
   },
   {
     id: 2,
-    vendorName: "KalimpyoKatok",
+    vendorName: "Carmen Vegetable Stand",
     stall: "Stall #45",
-    market: "Cogon Market Center",
-    score: 85,
+    market: "Carmen Public Market",
+    score: 82,
     grade: "Grade B",
     status: "Passed",
     date: "May 8, 2026",
@@ -51,10 +51,10 @@ const DEFAULT_HISTORY: InspectionItem[] = [
     id: 3,
     vendorName: "Aling Nena Store",
     stall: "Stall #03",
-    market: "Poblacion Wet Market",
-    score: 74,
+    market: "Cogon Public Market",
+    score: 68,
     grade: "Grade C",
-    status: "Warning",
+    status: "Action Required",
     date: "May 5, 2026",
     notes: "Grease trap cleaning due. Re-inspection required next week.",
   },
@@ -62,7 +62,7 @@ const DEFAULT_HISTORY: InspectionItem[] = [
 
 export default function InspectorHistory() {
   const router = useRouter();
-  const [history, setHistory] = useState<InspectionItem[]>(DEFAULT_HISTORY);
+  const [history, setHistory] = useState<InspectionItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -72,22 +72,27 @@ export default function InspectorHistory() {
   const loadHistory = async () => {
     try {
       const res = await fetchInspections();
-      if (res && res.success && Array.isArray(res.inspections) && res.inspections.length > 0) {
-        const formatted: InspectionItem[] = res.inspections.map((i: any) => ({
-          id: i.id,
-          vendorName: i.vendor?.business_name || i.vendor?.owner_name || "Vendor",
-          stall: i.vendor?.stall_number || "Stall #",
-          market: i.vendor?.market || "Public Market",
-          score: Number(i.total_score || i.compliance_level || 85),
-          grade: (i.total_score || 85) >= 90 ? "Grade A" : (i.total_score || 85) >= 80 ? "Grade B" : "Grade C",
-          status: (i.total_score || 85) >= 75 ? "Passed" : "Action Required",
-          date: i.inspected_at ? new Date(i.inspected_at).toLocaleDateString() : "Recent",
-          notes: i.notes || "Sanitation compliance inspection completed.",
-        }));
+      if (res && res.success && Array.isArray(res.inspections)) {
+        const formatted: InspectionItem[] = res.inspections.map((i: any) => {
+          const scoreVal = Number(i.total_score ?? i.compliance_level ?? 0);
+          return {
+            id: i.id,
+            vendorName: i.vendor?.business_name || i.vendor?.owner_name || "Vendor",
+            stall: i.vendor?.stall_number || "Stall #",
+            market: i.vendor?.market || "Public Market",
+            score: scoreVal,
+            grade: scoreVal >= 85 ? "Grade A" : scoreVal >= 70 ? "Grade B" : "Grade C",
+            status: scoreVal >= 70 ? "Passed" : "Action Required",
+            date: i.inspected_at ? new Date(i.inspected_at).toLocaleDateString() : "Recent",
+            notes: i.notes || "Sanitation compliance inspection completed.",
+          };
+        });
         setHistory(formatted);
+      } else {
+        setHistory(DEFAULT_HISTORY);
       }
     } catch {
-      // Use fallback data
+      setHistory(DEFAULT_HISTORY);
     } finally {
       setRefreshing(false);
     }
@@ -137,8 +142,19 @@ export default function InspectorHistory() {
 
         {/* 3. HISTORY LIST */}
         <View style={styles.list}>
-          {history.map((item) => {
-            const isPassed = item.score >= 75;
+          {history.length === 0 ? (
+            <View style={[styles.historyCard, { alignItems: "center", paddingVertical: 28 }]}>
+              <MaterialCommunityIcons name="clipboard-text-outline" size={34} color="#8DA78B" />
+              <Text style={{ fontSize: 14, fontWeight: "800", color: "#1E331B", marginTop: 8 }}>
+                No Completed Inspections Yet
+              </Text>
+              <Text style={{ fontSize: 12, color: "#688264", marginTop: 4 }}>
+                Scan a vendor QR badge to submit your first market audit.
+              </Text>
+            </View>
+          ) : (
+            history.map((item) => {
+              const isPassed = item.score >= 70;
             return (
               <View key={item.id} style={styles.historyCard}>
                 <View style={styles.cardHeader}>
@@ -202,7 +218,8 @@ export default function InspectorHistory() {
                 </View>
               </View>
             );
-          })}
+            })
+          )}
         </View>
       </ScrollView>
 

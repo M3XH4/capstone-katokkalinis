@@ -3,11 +3,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -19,7 +22,6 @@ import {
   InspectionItem,
 } from "../../services/inspector";
 import * as Haptics from "expo-haptics";
-import { Alert, Modal, TextInput } from "react-native";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const isSmall = SCREEN_WIDTH < 360;
@@ -172,7 +174,7 @@ export default function Vendor() {
               </View>
 
               <Text style={styles.vendorName}>
-                {vendor?.business_name || "KatokKalimpyo Fresh Fruits"}
+                {vendor?.business_name || "Cogon Fresh Fruit Stall"}
               </Text>
               <Text style={styles.vendorEmail}>
                 {vendor?.user?.email || "vendor@katokkalinis.com"}
@@ -187,22 +189,38 @@ export default function Vendor() {
 
                 <View style={styles.idBadge}>
                   <Text style={styles.idBadgeText}>
-                    Code: {vendor?.vendor_code || vendor?.qr_code || "2026012345"}
+                    Code: {vendor?.vendor_code || vendor?.qr_code || "VND-COG-001"}
                   </Text>
                 </View>
               </View>
 
               <View style={styles.divider} />
 
-              {/* Stats Row (Matching Image 2 Collections / Reports stats) */}
+              {/* Stats Row */}
               <View style={styles.statsRow}>
                 <View style={styles.statCol}>
-                  <Text style={styles.statNumber}>Verified</Text>
+                  <Text style={styles.statNumber}>
+                    {complianceInfo.score >= 70 ? "Compliant" : (complianceInfo.score > 0 ? "Flagged" : "Pending")}
+                  </Text>
                   <Text style={styles.statLabel}>Compliance Status</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statCol}>
-                  <Text style={[styles.statNumber, { color: "#2E7D32" }]}>Active</Text>
+                  <Text
+                    style={[
+                      styles.statNumber,
+                      {
+                        color:
+                          vendor?.status && vendor.status !== "active"
+                            ? "#C62828"
+                            : "#2E7D32",
+                      },
+                    ]}
+                  >
+                    {vendor?.status
+                      ? vendor.status.charAt(0).toUpperCase() + vendor.status.slice(1)
+                      : "Active"}
+                  </Text>
                   <Text style={styles.statLabel}>Registration</Text>
                 </View>
               </View>
@@ -259,7 +277,9 @@ export default function Vendor() {
                 <View style={styles.detailTextCol}>
                   <Text style={styles.detailLabel}>Stall Market Location</Text>
                   <Text style={styles.detailValue}>
-                    {vendor?.address || vendor?.barangay?.name || "Divisoria Public Market, Section B"}
+                    {vendor?.address
+                      ? vendor.address.replace(/Divisoria|Divi/gi, "Cogon")
+                      : vendor?.barangay?.name || "Cogon Public Market, Section B"}
                   </Text>
                 </View>
               </View>
@@ -304,6 +324,24 @@ export default function Vendor() {
                       </Text>
                       <Text style={{ fontSize: 12, fontWeight: "700", color: "#1E331B" }}>
                         Score: {item.total_score}% · {item.total_score >= 85 ? "Grade A" : (item.total_score >= 70 ? "Grade B" : "Grade C")}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {recentViolations.length > 0 && (
+                <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: "#F5D0D0", paddingTop: 10 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#B91C1C", marginBottom: 6 }}>
+                    Recorded Violations ({recentViolations.length})
+                  </Text>
+                  {recentViolations.slice(0, 3).map((v: any, idx: number) => (
+                    <View key={`viol-${v.id || idx}`} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, gap: 8 }}>
+                      <Text style={{ fontSize: 12, color: "#7F1D1D", flex: 1 }} numberOfLines={1}>
+                        {v.violation_type || "Sanitation Violation"}
+                      </Text>
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: v.status === "resolved" ? "#2E7D32" : "#C62828", textTransform: "uppercase" }}>
+                        {v.status || "open"}
                       </Text>
                     </View>
                   ))}
@@ -468,34 +506,41 @@ export default function Vendor() {
         )}
       </ScrollView>
 
-      {/* 5. BOTTOM NAVIGATION (Matching Image 2 & 3 Green Bar) */}
+      {/* 5. BOTTOM NAVIGATION (Consistent 4-Tab Inspector Navigation) */}
       <View style={styles.bottomNav}>
         <TouchableOpacity
           style={styles.navItem}
+          activeOpacity={0.8}
           onPress={() => router.push("/inspector/dashboard" as any)}
         >
-          <MaterialCommunityIcons name="home-outline" size={24} color="rgba(255, 255, 255, 0.85)" />
+          <MaterialCommunityIcons name="home-outline" size={24} color="#7A8D78" />
           <Text style={styles.navText}>Home</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.navItem}
+          activeOpacity={0.8}
           onPress={() => router.push("/inspector/inspections" as any)}
         >
-          <MaterialCommunityIcons name="clipboard-check-outline" size={22} color="rgba(255, 255, 255, 0.85)" />
-          <Text style={styles.navText}>Report</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.navItem} onPress={() => {}}>
-          <MaterialCommunityIcons name="qrcode-scan" size={24} color="#FFFFFF" />
-          <Text style={[styles.navText, { fontWeight: "800" }]}>Scan</Text>
+          <MaterialCommunityIcons name="clipboard-check" size={24} color="#2E7D32" />
+          <Text style={[styles.navText, styles.navTextActive]}>Inspections</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.navItem}
+          activeOpacity={0.8}
+          onPress={() => router.push("/inspector/history" as any)}
+        >
+          <MaterialCommunityIcons name="history" size={24} color="#7A8D78" />
+          <Text style={styles.navText}>History</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navItem}
+          activeOpacity={0.8}
           onPress={() => router.push("/inspector/profile" as any)}
         >
-          <MaterialCommunityIcons name="account-outline" size={22} color="rgba(255, 255, 255, 0.85)" />
+          <MaterialCommunityIcons name="account-outline" size={24} color="#7A8D78" />
           <Text style={styles.navText}>Profile</Text>
         </TouchableOpacity>
       </View>
@@ -767,10 +812,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 65,
-    backgroundColor: "#68B93C",
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#EEF5ED",
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
+    paddingBottom: 4,
   },
 
   navItem: {
@@ -779,8 +827,14 @@ const styles = StyleSheet.create({
   },
 
   navText: {
-    color: "#FFFFFF",
+    color: "#7A8D78",
     fontSize: 10,
     marginTop: 2,
+    fontWeight: "600",
+  },
+
+  navTextActive: {
+    color: "#2E7D32",
+    fontWeight: "800",
   },
 });

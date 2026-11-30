@@ -6,15 +6,89 @@
     <title>Activity Logs - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
-        .filter-bar { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
-        .filter-bar input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        /* Compact, evenly aligned Activity Logs KPI cards & spacing */
+        .exec-command-center { gap: 12px !important; }
+        .exec-header-banner { padding: 13px 18px !important; margin-bottom: 0 !important; }
+        .exec-stats-grid { gap: 12px !important; margin-bottom: 0 !important; }
+        .exec-kpi-card {
+            padding: 13px 16px !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px !important;
+            transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .exec-kpi-card.kpi-clickable { cursor: pointer; }
+        .exec-kpi-card.kpi-clickable:hover {
+            border-color: var(--green-600);
+            transform: translateY(-1px);
+        }
+        .exec-kpi-card.kpi-active {
+            border-color: var(--green-600);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+        }
+        .exec-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .exec-kpi-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 11px !important;
+            letter-spacing: 0.45px;
+        }
+        .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 2px 0 !important;
+        }
+        .exec-kpi-val {
+            font-size: 25px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-card .exec-tag {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            padding-top: 8px !important;
+            margin-top: 0 !important;
+            font-size: 11.5px !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .exec-kpi-bottom span:last-child {
+            flex-shrink: 0;
+        }
+        .module-card { padding: 15px 18px !important; margin-bottom: 0 !important; }
+        .module-card .card-header { margin-bottom: 10px !important; padding-bottom: 0 !important; border-bottom: none !important; }
+        .module-card .card-filter-row { margin-bottom: 10px !important; padding-bottom: 0 !important; border-bottom: none !important; }
+
         .action-tag {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
             padding: 2px 8px;
             border-radius: 4px;
-            background: #ecf0f1;
-            font-family: monospace;
-            font-size: 12px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 11.5px;
+            font-weight: 600;
         }
     </style>
 </head>
@@ -32,7 +106,7 @@
 
         <main class="main-content">
             <header class="topbar">
-                <h2>History Logs for Activities</h2>
+                <h2>Activity Logs</h2>
                 <div id="topbar-user"></div>
             </header>
 
@@ -48,110 +122,118 @@
                             </div>
                             <div class="exec-header-title-wrap">
                                 <div class="exec-header-title-row">
-                                    <h2>Security Audit &amp; Activity Ledger</h2>
+                                    <h2>Activity Logs &amp; Security Audit</h2>
                                     <span class="exec-clenro-pill">AUDIT LOGGING LIVE</span>
                                 </div>
                                 <p class="exec-header-subtitle">Compliance Logs &bull; Admin Actions &amp; Dispatch Timestamps &bull; Cagayan de Oro City</p>
                             </div>
                         </div>
                         <div class="exec-header-right">
-                            <button type="button" class="exec-btn-brief" onclick="loadData()">
+                            <button type="button" class="exec-btn-brief" onclick="loadData(true)">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
                                 Refresh Logs
                             </button>
                         </div>
                     </div>
 
-                    <!-- 4 Executive KPI Cards (Image 3 Template) -->
+                    <!-- 4 Aligned, Clickable Executive KPI Cards -->
                     <div class="exec-stats-grid">
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable kpi-active" id="log-kpi-all" onclick="setLogCategoryFilter('all')" title="Show all logged events">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">TOTAL LOGGED EVENTS</span>
                                 <div class="exec-icon-circle green">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-total-logs">1,482 Logs</span>
-                                <span class="exec-tag green">100% Immutable</span>
+                                <span class="exec-kpi-val" id="stat-total-logs">0</span>
+                                <span class="exec-tag green">Immutable</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Audit Ledger:</span>
-                                <span class="bold-dark">Real-Time Event Stream</span>
+                                <span>Audit ledger</span>
+                                <span class="bold-dark">Live Stream</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable" id="log-kpi-auth" onclick="setLogCategoryFilter('auth')" title="Filter login &amp; authentication sessions">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">AUTH &amp; ACCESS SESSIONS</span>
                                 <div class="exec-icon-circle blue">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-auth-logs">318 Logins</span>
-                                <span class="exec-tag blue">Zero Breaches</span>
+                                <span class="exec-kpi-val" id="stat-auth-logs">0</span>
+                                <span class="exec-tag blue">Logins</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Security Check:</span>
-                                <span class="bold-green">All Sessions Verified</span>
+                                <span>Security check</span>
+                                <span class="bold-green">All Verified</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable" id="log-kpi-admin" onclick="setLogCategoryFilter('admin')" title="Filter admin &amp; dispatch actions">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">ADMIN DISPATCH ACTIONS</span>
                                 <div class="exec-icon-circle purple">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-admin-actions">94 Actions</span>
+                                <span class="exec-kpi-val" id="stat-admin-actions">0</span>
                                 <span class="exec-tag purple">Audit Cleared</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Fleet &amp; Roster Updates:</span>
-                                <span class="bold-dark">Logged with User ID</span>
+                                <span>Fleet &amp; roster</span>
+                                <span class="bold-dark">User Traced</span>
                             </div>
                         </div>
 
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">SYSTEM HEALTH &amp; RETENTION</span>
+                                <span class="exec-kpi-label">SYSTEM HEALTH</span>
                                 <div class="exec-icon-circle amber">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val">100% Healthy</span>
-                                <span class="exec-tag amber">CLENRO Standard</span>
+                                <span class="exec-kpi-val">100%</span>
+                                <span class="exec-tag amber">Healthy</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Data Archival:</span>
-                                <span class="bold-green">Full Traceability</span>
+                                <span>Data archival</span>
+                                <span class="bold-green">Full Trace</span>
                             </div>
                         </div>
                     </div>
 
-                <div class="card">
+                <div class="card module-card">
                     <div class="card-header">
-                        <h3>System Audit Trail</h3>
+                        <div class="card-header-left">
+                            <h3>System Audit Trail</h3>
+                            <span class="module-count-pill green">Audit Log</span>
+                        </div>
+                        <span class="module-card-subtitle">Traceable officer actions, account updates, and module changes</span>
                     </div>
-                    <div class="filter-bar">
-                        <input type="text" id="search-box" placeholder="Search action or description...">
-                        <input type="date" id="date-from">
-                        <input type="date" id="date-to">
-                        <button class="btn" onclick="loadData()" style="width: auto;">Filter</button>
+                    <div class="card-filter-row">
+                        <div class="card-filter-group">
+                            <input type="date" id="date-from" aria-label="From date">
+                            <input type="date" id="date-to" aria-label="To date">
+                            <button class="btn-sm btn-accept" onclick="loadData()">Apply Filter</button>
+                        </div>
+                        <div class="card-filter-group">
+                            <input type="text" id="search-box" class="module-search-input" placeholder="Search action or description..." onkeydown="if(event.key==='Enter')loadData()">
+                        </div>
                     </div>
-                    <table class="table">
+                    <table class="table module-table">
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -174,8 +256,54 @@
     <script src="js/app.js"></script>
     <script>
         const endpoint = '/activity-logs';
+        let allLogs = [];
+        let logCategoryFilter = 'all'; // 'all' | 'auth' | 'admin'
 
-        async function loadData() {
+        function isAuthEvent(item) {
+            const act = String(item.action || '').toLowerCase();
+            return act.includes('login') || act.includes('logout') || act.includes('auth');
+        }
+
+        function setLogCategoryFilter(cat) {
+            logCategoryFilter = cat;
+            ['all', 'auth', 'admin'].forEach(k => {
+                document.getElementById(`log-kpi-${k}`)?.classList.toggle('kpi-active', k === cat);
+            });
+            renderLogsTable();
+        }
+
+        function renderLogsTable() {
+            const tbody = document.getElementById('table-body');
+            if (!tbody) return;
+
+            const rows = allLogs.filter(item => {
+                if (logCategoryFilter === 'auth') return isAuthEvent(item);
+                if (logCategoryFilter === 'admin') return !isAuthEvent(item);
+                return true;
+            });
+
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">No activity recorded for this filter.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = rows.map(item => `
+                <tr>
+                    <td>${item.id}</td>
+                    <td>${item.created_at ? item.created_at.substring(0, 19).replace('T', ' ') : '-'}</td>
+                    <td>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            ${typeof renderUserAvatarHtml === 'function' ? renderUserAvatarHtml(item.user || null, (item.user && item.user.name) || 'System', { size: 26 }) : ''}
+                            <span>${escapeHtml((item.user && item.user.name) || 'System')}</span>
+                        </div>
+                    </td>
+                    <td><span class="action-tag">${escapeHtml(item.action)}</span></td>
+                    <td>${escapeHtml(item.description || '-')}</td>
+                </tr>
+            `).join('');
+        }
+
+        async function loadData(forceFresh = false) {
             const tbody = document.getElementById('table-body');
             const search = document.getElementById('search-box').value;
             const dateFrom = document.getElementById('date-from').value;
@@ -188,34 +316,27 @@
             const qs = query.length ? `?${query.join('&')}` : '';
 
             try {
-                const res = await apiRequest(endpoint + qs);
-                const data = res.logs || [];
+                const reqOpts = forceFresh ? { fresh: true } : undefined;
+                const res = await apiRequest(endpoint + qs, 'GET', null, reqOpts);
+                allLogs = res.logs || [];
+
+                const authCount = allLogs.filter(isAuthEvent).length;
+                const adminCount = allLogs.length - authCount;
 
                 const statTotal = document.getElementById('stat-total-logs');
-                if (statTotal && data.length > 0) {
-                    statTotal.textContent = `${data.length} Logs`;
-                }
+                if (statTotal) statTotal.textContent = allLogs.length.toLocaleString('en-US');
+                const statAuth = document.getElementById('stat-auth-logs');
+                if (statAuth) statAuth.textContent = authCount.toLocaleString('en-US');
+                const statAdmin = document.getElementById('stat-admin-actions');
+                if (statAdmin) statAdmin.textContent = adminCount.toLocaleString('en-US');
 
-                if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5">No activity recorded.</td></tr>';
-                    return;
-                }
-
-                tbody.innerHTML = data.map(item => `
-                    <tr>
-                        <td>${item.id}</td>
-                        <td>${item.created_at ? item.created_at.substring(0, 19).replace('T', ' ') : '-'}</td>
-                        <td>${(item.user && item.user.name) || 'System'}</td>
-                        <td><span class="action-tag">${item.action}</span></td>
-                        <td>${item.description || '-'}</td>
-                    </tr>
-                `).join('');
+                renderLogsTable();
             } catch (error) {
-                tbody.innerHTML = `<tr><td colspan="5">Error loading data: ${error.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:18px; color:#dc2626;">Error loading data: ${escapeHtml(error.message)}</td></tr>`;
             }
         }
 
-        document.addEventListener('DOMContentLoaded', loadData);
+        document.addEventListener('DOMContentLoaded', () => loadData());
     </script>
 </body>
 </html>

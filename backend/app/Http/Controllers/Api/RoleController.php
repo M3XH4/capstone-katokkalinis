@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class RoleController extends Controller
 {
@@ -79,21 +80,27 @@ class RoleController extends Controller
 
     public function index()
     {
-        $roles = Role::all()->map(function ($role) {
-            $key = strtolower(trim($role->name));
-            $config = self::HIERARCHY_CONFIG[$key] ?? [
-                'rank' => 99,
-                'category' => 'Other Roles',
-                'display_title' => ucfirst($role->name),
-                'description' => $role->description ?? '',
-            ];
+        $fetchRoles = function () {
+            return Role::all()->map(function ($role) {
+                $key = strtolower(trim($role->name));
+                $config = self::HIERARCHY_CONFIG[$key] ?? [
+                    'rank' => 99,
+                    'category' => 'Other Roles',
+                    'display_title' => ucfirst($role->name),
+                    'description' => $role->description ?? '',
+                ];
 
-            $role->hierarchy_rank = $config['rank'];
-            $role->category = $config['category'];
-            $role->display_title = $config['display_title'];
+                $role->hierarchy_rank = $config['rank'];
+                $role->category = $config['category'];
+                $role->display_title = $config['display_title'];
 
-            return $role;
-        })->sortBy('hierarchy_rank')->values();
+                return $role;
+            })->sortBy('hierarchy_rank')->values();
+        };
+
+        $roles = app()->environment('testing')
+            ? $fetchRoles()
+            : Cache::remember('katok_roles_hierarchy_v1', 300, $fetchRoles);
 
         // Distinct hierarchy categories in hierarchical sequence
         $categories = [
@@ -107,6 +114,6 @@ class RoleController extends Controller
             'success' => true,
             'roles' => $roles,
             'categories' => $categories,
-        ]);
+        ])->header('Cache-Control', 'public, max-age=300');
     }
 }

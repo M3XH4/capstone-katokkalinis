@@ -18,6 +18,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { getBaseApiUrl } from "../../services/api";
 import { loginUser } from "../../services/auth";
+import { normalizeModuleRole, persistSessionUser } from "../../services/profileStorage";
 import { registerDevicePushToken } from "../../services/pushNotification";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -60,15 +61,8 @@ export default function DriverLogin() {
         return;
       }
 
-      await AsyncStorage.setItem("userRole", result.user.role);
-      await AsyncStorage.setItem("userId", String(result.user.id));
-      await AsyncStorage.setItem("userName", result.user.name);
-      await AsyncStorage.setItem("userEmail", result.user.email);
-
-      if (result.token) {
-        await AsyncStorage.setItem("katokkalinis_token", result.token);
-        await AsyncStorage.setItem("authToken", result.token);
-      }
+      const effectiveRole = normalizeModuleRole(result.user.role);
+      await persistSessionUser(result.user, result.token || null, effectiveRole);
 
       if (rememberMe) {
         await AsyncStorage.setItem("rememberMe", "true");
@@ -77,7 +71,7 @@ export default function DriverLogin() {
       }
 
       // Register device push token for driver
-      registerDevicePushToken("driver", result.user.barangay_id || null).catch(() => {});
+      registerDevicePushToken(effectiveRole, result.user.barangay_id || null).catch(() => {});
 
       if (result.user.role === "driver") {
         router.replace("/driver/dashboard");

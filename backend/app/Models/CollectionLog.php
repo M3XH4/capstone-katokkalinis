@@ -94,4 +94,12 @@ class CollectionLog extends Model
     {
         return $this->hasMany(CollectionLogAudit::class, 'collection_log_id')->orderBy('id', 'asc');
     }
+
+    /**
+     * Calibrated historical DSS entry synchronized from this log.
+     */
+    public function pileupReport()
+    {
+        return $this->hasOne(ClenroPileupReport::class, 'collection_log_id');
+    }
 }

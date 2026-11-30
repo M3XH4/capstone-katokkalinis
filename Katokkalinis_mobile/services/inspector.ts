@@ -51,6 +51,8 @@ export interface CreateInspectionPayload {
   condition_of_premises: number;
   notes?: string;
   status?: string;
+  photo?: string;
+  photo_url?: string;
 }
 
 /*
@@ -189,18 +191,11 @@ export async function verifyVendorQrToken(codeOrToken: string): Promise<{
     });
     return data;
   } catch (error: any) {
-    try {
-      const publicData = await apiRequest("/public/inspector/verify-vendor-qr", {
-        method: "POST",
-        body: JSON.stringify({ qr_code: codeOrToken }),
-      });
-      return publicData;
-    } catch {
-      return {
-        success: false,
-        message: error?.message || "Failed to verify vendor QR code.",
-      };
-    }
+    return {
+      success: false,
+      error_type: error?.data?.error_type,
+      message: error?.data?.message || error?.message || "Failed to verify vendor QR code.",
+    };
   }
 }
 
@@ -241,7 +236,7 @@ export interface InspectorStats {
   total_inspections: number;
   pending_reviews: number;
   completed_today: number;
-  recent_stalls: Array<{
+  recent_stalls: {
     id: number;
     vendor_id: number;
     business_name: string;
@@ -251,7 +246,7 @@ export interface InspectorStats {
     grade: string;
     status: string;
     inspected_at: string;
-  }>;
+  }[];
 }
 
 export async function fetchInspectorStats(): Promise<{
@@ -272,24 +267,10 @@ export async function fetchInspectorStats(): Promise<{
       },
     };
   } catch (error: any) {
-    try {
-      const publicData = await apiRequest("/public/inspector/stats", { method: "GET" });
-      return {
-        success: true,
-        stats: {
-          stalls_certified: publicData.stalls_certified ?? 0,
-          total_inspections: publicData.total_inspections ?? 0,
-          pending_reviews: publicData.pending_reviews ?? 0,
-          completed_today: publicData.completed_today ?? 0,
-          recent_stalls: publicData.recent_stalls ?? [],
-        },
-      };
-    } catch {
-      return {
-        success: false,
-        message: error?.message || "Failed to fetch inspector statistics.",
-      };
-    }
+    return {
+      success: false,
+      message: error?.data?.message || error?.message || "Failed to fetch inspector statistics.",
+    };
   }
 }
 

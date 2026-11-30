@@ -276,33 +276,34 @@
         }
 
         .btn-settings-primary {
-            padding: 9px 18px;
-            border-radius: 8px;
+            padding: 8px 18px;
+            border-radius: 999px;
             border: none;
-            background: linear-gradient(135deg, #0f3d20 0%, #16a34a 100%);
+            background: var(--green-600);
             color: #ffffff;
-            font-size: 12.5px;
+            font-size: 13px;
             font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            transition: all 0.16s ease;
-            box-shadow: 0 2px 8px rgba(22, 163, 74, 0.25);
+            transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+            box-shadow: 0 2px 6px rgba(22, 163, 74, 0.24);
         }
 
         .btn-settings-primary:hover {
-            background: linear-gradient(135deg, #14532d 0%, #15803d 100%);
+            background: var(--green-700);
             transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(22, 163, 74, 0.3);
         }
 
         .btn-settings-outline {
-            padding: 8px 14px;
-            border-radius: 8px;
+            padding: 7px 14px;
+            border-radius: 6px;
             border: 1px solid var(--border);
             background: var(--surface);
             color: var(--text);
-            font-size: 12px;
+            font-size: 12.5px;
             font-weight: 600;
             cursor: pointer;
             display: inline-flex;
@@ -313,9 +314,13 @@
         }
 
         .btn-settings-outline:hover {
-            border-color: var(--green-600);
-            color: var(--green-800);
+            border-color: var(--green-500);
+            color: var(--green-700);
             background: var(--surface-alt);
+        }
+
+        [data-theme="dark"] .btn-settings-outline:hover {
+            color: var(--green-400);
         }
 
         /* Governance Quick-Links Grid */
@@ -495,10 +500,36 @@
                             </div>
 
                             <div class="profile-identity-strip">
-                                <div class="profile-avatar-large" id="settings-avatar-preview">SA</div>
+                                <div class="profile-avatar-picker-wrap">
+                                    <div class="profile-avatar-large" id="settings-avatar-preview" title="Click to upload profile photo">
+                                        <span class="avatar-fallback-text" id="avatar-fallback-text">SA</span>
+                                    </div>
+                                    <button type="button" class="btn-avatar-camera" id="btn-avatar-upload" title="Upload / Change Profile Picture" aria-label="Change photo">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                                            <circle cx="12" cy="13" r="4"/>
+                                        </svg>
+                                    </button>
+                                    <input type="file" id="profile-avatar-input" accept="image/png, image/jpeg, image/jpg, image/webp, image/gif" style="display: none;" aria-label="Upload Profile Picture">
+                                </div>
+
                                 <div class="profile-identity-meta">
-                                    <h4 id="settings-display-name">Super Administrator</h4>
-                                    <p id="settings-display-email">superadmin@katokkalinis.com &bull; Cagayan de Oro City</p>
+                                    <div class="profile-identity-top-row">
+                                        <h4 id="settings-display-name">Super Administrator</h4>
+                                        <span class="avatar-status-pill" id="avatar-status-pill">Initials Badge</span>
+                                    </div>
+                                    <p id="settings-display-email">superadmin@katokkalinis.com &bull; Super Admin</p>
+                                    <div class="avatar-controls-row">
+                                        <button type="button" class="btn-avatar-action btn-avatar-pick" id="btn-pick-photo">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                            Change Photo
+                                        </button>
+                                        <button type="button" class="btn-avatar-action btn-avatar-remove" id="btn-remove-photo" style="display: none;">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                            Remove
+                                        </button>
+                                        <span class="avatar-hint-note">JPG, PNG, or WEBP (Max 5MB). Persisted across all web and mobile modules.</span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -567,10 +598,11 @@
                                 <div class="form-group">
                                     <label for="pref-default-module">Default Startup Module</label>
                                     <select id="pref-default-module" class="form-control">
-                                        <option value="analytics.html">Dashboard Analytics (Executive)</option>
-                                        <option value="trucks.html">Monitor Truck (Fleet Logistics)</option>
+                                        <option value="analytics.html" data-super-only="1">Dashboard Analytics (Executive)</option>
+                                        <option value="barangay-overview.html">Barangay Overview (Field Command)</option>
+                                        <option value="trucks.html">Monitor Truck</option>
                                         <option value="reports.html">Reports &amp; Issues</option>
-                                        <option value="clenro-reports.html">CLENRO Historical DSS</option>
+                                        <option value="clenro-reports.html">CLENRO Historical Data</option>
                                         <option value="schedule.html">Collection Schedule</option>
                                     </select>
                                 </div>
@@ -732,23 +764,19 @@
                             </form>
 
                             <div id="super-admin-tools-card" style="padding-top:10px;border-top:1px solid var(--border);">
-                                <label style="display:block;font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.4px;">Executive Administration Shortcuts</label>
+                                <label style="display:block;font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.4px;">Account &amp; Governance Modules</label>
                                 <div class="admin-tools-grid">
-                                    <a href="users.html" class="admin-tool-tile">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                                        <span>All User Profiles</span>
-                                    </a>
-                                    <a href="activity-logs.html" class="admin-tool-tile">
+                                    <button type="button" class="admin-tool-tile" style="cursor:pointer;text-align:left;" onclick="if(typeof openGearModuleModal==='function')openGearModuleModal('switch-accounts', event)">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+                                        <span>Switch Accounts</span>
+                                    </button>
+                                    <button type="button" class="admin-tool-tile" style="cursor:pointer;text-align:left;" onclick="if(typeof openGearModuleModal==='function')openGearModuleModal('help-safety', event)">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                        <span>Help &amp; Safety</span>
+                                    </button>
+                                    <a href="activity-logs.html" id="audit-logs-tool-tile" class="admin-tool-tile">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                                         <span>History &amp; Audit Logs</span>
-                                    </a>
-                                    <a href="vendors.html" class="admin-tool-tile">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-                                        <span>Market Compliance</span>
-                                    </a>
-                                    <a href="clenro-reports.html" class="admin-tool-tile">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                        <span>CLENRO Historical DSS</span>
                                     </a>
                                 </div>
                             </div>
@@ -761,18 +789,76 @@
 
     <script src="js/app.js"></script>
     <script>
-        const PERSONAL_PREFS_STORAGE_KEY = 'clenro_personal_preferences_v1';
+        const PERSONAL_PREFS_BASE_KEY = 'clenro_personal_preferences_v1';
+        let activeAvatarData = null; // can be base64, URL string, or 'remove'
+        let currentInitials = 'SA';
+
+        function getPersonalPrefsStorageKey(u) {
+            return typeof getScopedStorageKey === 'function'
+                ? getScopedStorageKey(PERSONAL_PREFS_BASE_KEY, u)
+                : PERSONAL_PREFS_BASE_KEY;
+        }
+
+        function getNotifPrefsStorageKey(u) {
+            return typeof getSideStorageKey === 'function'
+                ? getSideStorageKey('clenro_global_notif_prefs_v1', u)
+                : 'clenro_global_notif_prefs_v1';
+        }
+
+        function getSidebarCollapsedStorageKey(u) {
+            return typeof getSideStorageKey === 'function'
+                ? getSideStorageKey('katok_sidebar_collapsed', u)
+                : 'katok_sidebar_collapsed';
+        }
+
+        function renderAvatarPreview(avatarUrl, initials) {
+            const previewEl = document.getElementById('settings-avatar-preview');
+            const pillEl = document.getElementById('avatar-status-pill');
+            const removeBtn = document.getElementById('btn-remove-photo');
+            if (!previewEl) return;
+
+            if (avatarUrl && avatarUrl !== 'remove' && avatarUrl !== '__REMOVED__' && avatarUrl !== 'null') {
+                previewEl.innerHTML = `<img src="${escapeHtml(avatarUrl)}" class="avatar-img-element" alt="Profile Photo" onerror="this.remove(); document.getElementById('avatar-fallback-text').style.display='block';"><span class="avatar-fallback-text" id="avatar-fallback-text" style="display:none;">${escapeHtml(initials || currentInitials)}</span>`;
+                if (pillEl) {
+                    pillEl.textContent = 'Custom Photo Active';
+                    pillEl.className = 'avatar-status-pill active';
+                }
+                if (removeBtn) removeBtn.style.display = 'inline-flex';
+            } else {
+                previewEl.innerHTML = `<span class="avatar-fallback-text" id="avatar-fallback-text">${escapeHtml(initials || currentInitials)}</span>`;
+                if (pillEl) {
+                    pillEl.textContent = 'Initials Badge';
+                    pillEl.className = 'avatar-status-pill';
+                }
+                if (removeBtn) removeBtn.style.display = 'none';
+            }
+        }
 
         function updateProfileIdentityDisplay(user) {
             if (!user) return;
-            const name = user.name || 'Super Administrator';
-            const email = user.email || 'superadmin@katokkalinis.com';
             const roleSlug = (Array.isArray(user.roles) && user.roles[0]) ? user.roles[0].name : (user.role || 'super_admin');
+            const isSuper = roleSlug === 'super_admin';
+            const scopedOverrides = typeof getScopedProfileOverrides === 'function' ? getScopedProfileOverrides(user) : null;
+
+            const name = (scopedOverrides && scopedOverrides.name) || user.name || (isSuper ? 'Super Administrator' : 'Barangay Administrator');
+            const email = (scopedOverrides && scopedOverrides.email) || user.email || (isSuper ? 'superadmin@katokkalinis.com' : 'admin@katokkalinis.com');
+            const defaultDept = isSuper ? 'CLENRO Central Operations (Poblacion 1–10)' : 'Barangay Operations & Field Command';
+            const dept = (scopedOverrides && scopedOverrides.department) || user.department || defaultDept;
             const roleDisplay = typeof getRoleDisplayName === 'function' ? getRoleDisplayName(roleSlug) : roleSlug;
 
-            const initials = name.split(' ').filter(Boolean).slice(0, 2).map(n => n[0].toUpperCase()).join('') || 'SA';
-            const avatarEl = document.getElementById('settings-avatar-preview');
-            if (avatarEl) avatarEl.textContent = initials;
+            currentInitials = name.split(' ').filter(Boolean).slice(0, 2).map(n => n[0].toUpperCase()).join('') || (isSuper ? 'SA' : 'BA');
+
+            // Retrieve strictly role/account-isolated avatar (never cross-contaminating Super Admin and Barangay Admin)
+            const effectiveAvatar = typeof getEffectiveUserAvatar === 'function'
+                ? getEffectiveUserAvatar(user)
+                : (user.avatar_url || user.avatar || null);
+
+            if (activeAvatarData === null) {
+                activeAvatarData = (effectiveAvatar && effectiveAvatar !== 'null' && effectiveAvatar !== 'remove' && effectiveAvatar !== '__REMOVED__')
+                    ? effectiveAvatar
+                    : null;
+            }
+            renderAvatarPreview(activeAvatarData, currentInitials);
 
             const dispNameEl = document.getElementById('settings-display-name');
             if (dispNameEl) dispNameEl.textContent = name;
@@ -789,6 +875,58 @@
             document.getElementById('profile-name').value = name;
             document.getElementById('profile-email').value = email;
             document.getElementById('profile-role').value = roleSlug;
+            const deptEl = document.getElementById('profile-department');
+            if (deptEl && (!deptEl.dataset.userEdited || dept)) {
+                deptEl.value = dept;
+            }
+        }
+
+        // Setup Photo Upload & Removal Listeners
+        const fileInput = document.getElementById('profile-avatar-input');
+        const triggerPick = () => fileInput && fileInput.click();
+
+        const pickBtn = document.getElementById('btn-pick-photo');
+        if (pickBtn) pickBtn.addEventListener('click', triggerPick);
+
+        const uploadBtn = document.getElementById('btn-avatar-upload');
+        if (uploadBtn) uploadBtn.addEventListener('click', triggerPick);
+
+        const avatarPreview = document.getElementById('settings-avatar-preview');
+        if (avatarPreview) avatarPreview.addEventListener('click', triggerPick);
+
+        if (fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+
+                if (!file.type.startsWith('image/')) {
+                    showToast('Please select a valid image file (JPG, PNG, or WEBP).', 'error');
+                    return;
+                }
+
+                if (file.size > 5 * 1024 * 1024) {
+                    showToast('Image file size must be less than 5MB.', 'error');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (loadEvt) => {
+                    activeAvatarData = loadEvt.target.result;
+                    renderAvatarPreview(activeAvatarData, currentInitials);
+                    showToast('Photo selected. Click "Update Profile" to save permanently across all systems.', 'info');
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        const removeBtn = document.getElementById('btn-remove-photo');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', () => {
+                activeAvatarData = 'remove';
+                if (fileInput) fileInput.value = '';
+                renderAvatarPreview(null, currentInitials);
+                showToast('Photo removed. Click "Update Profile" to save.', 'info');
+            });
         }
 
         async function loadProfile() {
@@ -801,20 +939,43 @@
                 updateProfileIdentityDisplay(storedUser);
             }
 
+            const isSuper = typeof getUserRole === 'function' ? getUserRole() === 'super_admin' : false;
+            const auditLogsTile = document.getElementById('audit-logs-tool-tile');
+            if (auditLogsTile && !isSuper) {
+                auditLogsTile.style.display = 'none';
+            }
+            const defaultModSel = document.getElementById('pref-default-module');
+            if (defaultModSel && !isSuper) {
+                Array.from(defaultModSel.options).forEach(opt => {
+                    if (opt.dataset.superOnly === '1') {
+                        opt.remove();
+                    }
+                });
+                if (!defaultModSel.value || defaultModSel.value === 'analytics.html') {
+                    defaultModSel.value = 'barangay-overview.html';
+                }
+            }
+
             try {
                 const res = await apiRequest('/me');
                 if (res && res.user) {
+                    const scopedAv = typeof getEffectiveUserAvatar === 'function' ? getEffectiveUserAvatar(res.user) : null;
+                    if (scopedAv) {
+                        res.user.avatar = scopedAv;
+                        res.user.avatar_url = scopedAv;
+                    } else if (res.user.avatar_url || res.user.avatar) {
+                        const apiAv = res.user.avatar_url || res.user.avatar;
+                        if (typeof setEffectiveUserAvatar === 'function') {
+                            setEffectiveUserAvatar(apiAv, res.user);
+                        }
+                    }
                     localStorage.setItem('user', JSON.stringify(res.user));
+                    activeAvatarData = null;
                     updateProfileIdentityDisplay(res.user);
                 }
             } catch (error) {
-                // Keep localStorage profile displayed seamlessly when offline
                 if (!storedUser) {
-                    updateProfileIdentityDisplay({
-                        name: 'Super Administrator',
-                        email: 'superadmin@katokkalinis.com',
-                        role: 'super_admin'
-                    });
+                    window.location.href = 'login.html';
                 }
             }
         }
@@ -830,29 +991,90 @@
             const emailVal = document.getElementById('profile-email').value.trim();
             const deptVal = document.getElementById('profile-department').value.trim();
 
+            let currentUser = {};
+            try { currentUser = JSON.parse(localStorage.getItem('user') || '{}'); } catch (_) {}
+
+            const payload = { name: nameVal, email: emailVal };
+            if (activeAvatarData !== null) {
+                payload.avatar = activeAvatarData;
+            }
+
             try {
-                const res = await apiRequest('/profile', 'PUT', { name: nameVal, email: emailVal });
-                if (res && res.user) {
-                    localStorage.setItem('user', JSON.stringify(res.user));
-                    updateProfileIdentityDisplay(res.user);
+                const res = await apiRequest('/profile', 'PUT', payload);
+                const targetUser = (res && res.user) ? res.user : currentUser;
+                targetUser.name = nameVal;
+                targetUser.email = emailVal;
+                targetUser.department = deptVal;
+
+                if (activeAvatarData === 'remove') {
+                    if (typeof setEffectiveUserAvatar === 'function') {
+                        setEffectiveUserAvatar('remove', targetUser);
+                    }
+                    targetUser.avatar = null;
+                    targetUser.avatar_url = null;
+                    activeAvatarData = null;
+                } else if (activeAvatarData || targetUser.avatar_url || targetUser.avatar) {
+                    const avUrl = (activeAvatarData && activeAvatarData.startsWith('data:image'))
+                        ? activeAvatarData
+                        : (targetUser.avatar_url || targetUser.avatar || activeAvatarData);
+                    if (typeof setEffectiveUserAvatar === 'function') {
+                        setEffectiveUserAvatar(avUrl, targetUser);
+                    }
+                    targetUser.avatar_url = avUrl;
+                    targetUser.avatar = avUrl;
+                    activeAvatarData = avUrl;
                 }
-                successDiv.textContent = (res && res.message) || 'Profile updated successfully.';
+
+                if (typeof setScopedProfileOverrides === 'function') {
+                    setScopedProfileOverrides({
+                        name: nameVal,
+                        email: emailVal,
+                        department: deptVal
+                    }, targetUser);
+                }
+
+                localStorage.setItem('user', JSON.stringify(targetUser));
+                updateProfileIdentityDisplay(targetUser);
+
+                successDiv.textContent = (res && res.message) || 'Profile updated successfully for this admin account.';
                 successDiv.style.display = 'block';
                 loadSidebar();
-                showToast('Officer profile updated successfully.', 'success');
+                window.dispatchEvent(new CustomEvent('katok-avatar-changed', { detail: { user: targetUser } }));
+                showToast('Officer profile and photo saved for this role account.', 'success');
             } catch (error) {
-                // Persist locally so profile changes still work in offline/demo mode
-                let user = {};
-                try { user = JSON.parse(localStorage.getItem('user') || '{}'); } catch (err) {}
+                // Persist strictly to this role/account's scoped storage in offline/demo mode
+                let user = currentUser || {};
                 user.name = nameVal;
                 user.email = emailVal;
                 user.department = deptVal;
+                if (activeAvatarData === 'remove') {
+                    user.avatar = null;
+                    user.avatar_url = null;
+                    if (typeof setEffectiveUserAvatar === 'function') {
+                        setEffectiveUserAvatar('remove', user);
+                    }
+                    activeAvatarData = null;
+                } else if (activeAvatarData) {
+                    user.avatar = activeAvatarData;
+                    user.avatar_url = activeAvatarData;
+                    if (typeof setEffectiveUserAvatar === 'function') {
+                        setEffectiveUserAvatar(activeAvatarData, user);
+                    }
+                }
+                if (typeof setScopedProfileOverrides === 'function') {
+                    setScopedProfileOverrides({
+                        name: nameVal,
+                        email: emailVal,
+                        department: deptVal
+                    }, user);
+                }
                 localStorage.setItem('user', JSON.stringify(user));
                 updateProfileIdentityDisplay(user);
                 loadSidebar();
-                successDiv.textContent = 'Profile saved to workstation session.';
+                window.dispatchEvent(new CustomEvent('katok-avatar-changed', { detail: { user } }));
+                successDiv.textContent = 'Profile and photo saved for this account.';
                 successDiv.style.display = 'block';
-                showToast('Profile updated for current session.', 'success');
+                showToast('Profile photo saved for this admin account.', 'success');
             }
         });
 
@@ -901,7 +1123,7 @@
         }
 
         function syncThemeLabel() {
-            const current = localStorage.getItem('theme') || 'light';
+            const current = typeof getStoredThemeMode === 'function' ? getStoredThemeMode() : (localStorage.getItem('theme') || 'light');
             const isDark = current === 'dark';
             const btn = document.getElementById('theme-toggle-settings-btn');
             if (btn) btn.textContent = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
@@ -920,7 +1142,7 @@
 
         function loadPersonalPreferences() {
             try {
-                const prefs = JSON.parse(localStorage.getItem(PERSONAL_PREFS_STORAGE_KEY) || '{}');
+                const prefs = JSON.parse(localStorage.getItem(getPersonalPrefsStorageKey()) || '{}');
                 if (prefs.defaultModule) {
                     document.getElementById('pref-default-module').value = prefs.defaultModule;
                 }
@@ -937,12 +1159,12 @@
                 }
             } catch (e) {}
 
-            const sidebarCollapsed = localStorage.getItem('katok_sidebar_collapsed') === 'true';
+            const sidebarCollapsed = localStorage.getItem(getSidebarCollapsedStorageKey()) === 'true';
             const sbCheck = document.getElementById('pref-sidebar-collapsed');
             if (sbCheck) sbCheck.checked = sidebarCollapsed;
 
             try {
-                const notifPrefs = JSON.parse(localStorage.getItem('clenro_global_notif_prefs_v1') || '{}');
+                const notifPrefs = JSON.parse(localStorage.getItem(getNotifPrefsStorageKey()) || '{}');
                 if (typeof notifPrefs.trucks === 'boolean') document.getElementById('notif-pref-trucks').checked = notifPrefs.trucks;
                 if (typeof notifPrefs.reports === 'boolean') document.getElementById('notif-pref-reports').checked = notifPrefs.reports;
                 if (typeof notifPrefs.markets === 'boolean') document.getElementById('notif-pref-markets').checked = notifPrefs.markets;
@@ -957,23 +1179,27 @@
             const sidebarCollapsed = document.getElementById('pref-sidebar-collapsed').checked;
             const dept = document.getElementById('profile-department').value.trim();
 
-            localStorage.setItem(PERSONAL_PREFS_STORAGE_KEY, JSON.stringify({
+            localStorage.setItem(getPersonalPrefsStorageKey(), JSON.stringify({
                 defaultModule,
                 refreshRate,
                 silentLazy,
                 dept
             }));
 
-            localStorage.setItem('katok_sidebar_collapsed', sidebarCollapsed ? 'true' : 'false');
+            if (typeof setScopedProfileOverrides === 'function') {
+                setScopedProfileOverrides({ department: dept });
+            }
+
+            localStorage.setItem(getSidebarCollapsedStorageKey(), sidebarCollapsed ? 'true' : 'false');
             const layout = document.querySelector('.dashboard-layout');
-            if (layout && window.innerWidth > 1024) {
+            if (layout && window.innerWidth > 1200) {
                 layout.classList.toggle('sidebar-collapsed', sidebarCollapsed);
             }
 
             const kpiSync = document.getElementById('kpi-sync-interval');
             if (kpiSync) kpiSync.textContent = `${refreshRate}s Sync`;
 
-            showToast('Personal & workspace preferences saved.', 'success');
+            showToast('Personal & workspace preferences saved for this account.', 'success');
         }
 
         function saveNotificationModulePrefs() {
@@ -985,7 +1211,7 @@
             const activeCount = [trucks, reports, markets, workforce].filter(Boolean).length;
             const totalModules = activeCount === 4 ? '10 / 10' : `${Math.max(2, activeCount * 2 + 2)} / 10`;
 
-            localStorage.setItem('clenro_global_notif_prefs_v1', JSON.stringify({
+            localStorage.setItem(getNotifPrefsStorageKey(), JSON.stringify({
                 trucks,
                 reports,
                 markets,
@@ -996,14 +1222,15 @@
             const kpiNotif = document.getElementById('kpi-notif-channels');
             if (kpiNotif) kpiNotif.textContent = totalModules;
 
-            showToast('Notification routing preferences saved across all modules.', 'success');
+            showToast('Notification routing preferences saved for this admin side.', 'success');
         }
 
         function resetPersonalPreferences() {
-            localStorage.removeItem(PERSONAL_PREFS_STORAGE_KEY);
-            localStorage.setItem('katok_sidebar_collapsed', 'false');
+            localStorage.removeItem(getPersonalPrefsStorageKey());
+            localStorage.setItem(getSidebarCollapsedStorageKey(), 'false');
             selectSettingsTheme('light');
-            document.getElementById('pref-default-module').value = 'analytics.html';
+            const isSuper = typeof getUserRole === 'function' ? getUserRole() === 'super_admin' : false;
+            document.getElementById('pref-default-module').value = isSuper ? 'analytics.html' : 'barangay-overview.html';
             document.getElementById('pref-refresh-rate').value = '20';
             document.getElementById('pref-silent-lazy').checked = true;
             document.getElementById('pref-sidebar-collapsed').checked = false;
@@ -1013,8 +1240,12 @@
             document.getElementById('notif-pref-workforce').checked = true;
             const layout = document.querySelector('.dashboard-layout');
             if (layout) layout.classList.remove('sidebar-collapsed');
-            showToast('Personal preferences restored to CLENRO defaults.', 'success');
+            showToast('Personal preferences restored to defaults for this account.', 'success');
         }
+
+        window.addEventListener('kk-theme-change', () => {
+            syncThemeLabel();
+        });
 
         document.addEventListener('DOMContentLoaded', () => {
             loadProfile();

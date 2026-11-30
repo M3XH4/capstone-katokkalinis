@@ -70,10 +70,18 @@ class Barangay1to40Seeder extends Seeder
             $routeNum = ceil($i / 10);
             $assignedTruck = sprintf("KAL-%03d", 100 + $routeNum);
 
-            DB::table('barangays')->updateOrInsert(
-                ['code' => $code],
-                [
+            $existing = DB::table('barangays')->where('name', $name)->first();
+            if ($existing) {
+                DB::table('barangays')->where('id', $existing->id)->update([
+                    'latitude' => $coord[0],
+                    'longitude' => $coord[1],
+                    'is_active' => true,
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('barangays')->insert([
                     'name' => $name,
+                    'code' => $code,
                     'city' => 'Cagayan de Oro City',
                     'latitude' => $coord[0],
                     'longitude' => $coord[1],
@@ -81,8 +89,8 @@ class Barangay1to40Seeder extends Seeder
                     'is_active' => true,
                     'created_at' => now(),
                     'updated_at' => now(),
-                ]
-            );
+                ]);
+            }
         }
 
         // Seed 4 garbage trucks for Cagayan de Oro routes

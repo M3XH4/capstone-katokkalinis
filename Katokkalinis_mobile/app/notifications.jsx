@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,7 +13,8 @@ import {
 } from "react-native";
 import KatokLogo from "../components/KatokLogo";
 import TopNotificationBanner from "../components/TopNotificationBanner";
-import { fetchNotifications, markNotificationAsRead } from "../services/resident";
+import { getStoredAuthToken } from "../services/api";
+import { fetchNotifications, markAllNotificationsAsRead, markNotificationAsRead } from "../services/resident";
 
 export default function Notifications() {
   const router = useRouter();
@@ -28,45 +30,12 @@ export default function Notifications() {
 
   const loadNotifications = async () => {
     try {
-      const response = await fetchNotifications();
-      if (response && response.success && Array.isArray(response.notifications) && response.notifications.length > 0) {
+      const token = await getStoredAuthToken();
+      const response = token ? await fetchNotifications() : null;
+      if (response && response.success && Array.isArray(response.notifications)) {
         setNotifications(response.notifications);
-      } else {
-        // Official government notification types matching approved scope
-        setNotifications([
-          {
-            id: 1,
-            title: "Collection Schedule Update",
-            message: "Barangay compactor route scheduled for tomorrow at 06:00 AM. Please ensure segregated bins are out.",
-            type: "schedule",
-            is_read: false,
-            created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
-          },
-          {
-            id: 2,
-            title: "Sanitation Advisory",
-            message: "CLENRO reminder: Strict waste segregation into Biodegradable and Non-Biodegradable is enforced under City Ordinance.",
-            type: "advisory",
-            is_read: false,
-            created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-          },
-          {
-            id: 3,
-            title: "City Announcement",
-            message: "Scheduled preventive maintenance for urban sector collection compactor fleet on Friday.",
-            type: "announcement",
-            is_read: true,
-            created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
-          },
-          {
-            id: 4,
-            title: "Inspection Notice",
-            message: "Quarterly market sanitation audit scheduled for Cogon and Carmen Public Markets next week.",
-            type: "inspection",
-            is_read: true,
-            created_at: new Date(Date.now() - 3600000 * 48).toISOString(),
-          },
-        ]);
+      } else if (!token) {
+        setNotifications([]);
       }
     } catch (error) {
       console.error(error);
@@ -79,8 +48,10 @@ export default function Notifications() {
   useEffect(() => {
     loadNotifications();
     const interval = setInterval(() => {
-      loadNotifications();
-    }, 8000);
+      if (AppState.currentState === "active") {
+        loadNotifications();
+      }
+    }, 20000);
     return () => clearInterval(interval);
   }, []);
 
@@ -98,13 +69,23 @@ export default function Notifications() {
   };
 
   const handleMarkAllAsRead = async () => {
-    setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
-    setBannerAlert({
-      visible: true,
-      title: "All Caught Up",
-      message: "All notifications marked as read.",
-      type: "success",
-    });
+    try {
+      await markAllNotificationsAsRead();
+      setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+      setBannerAlert({
+        visible: true,
+        title: "All Caught Up",
+        message: "All notifications marked as read.",
+        type: "success",
+      });
+    } catch (err) {
+      setBannerAlert({
+        visible: true,
+        title: "Sync Error",
+        message: err?.message || "Could not mark all notifications as read.",
+        type: "error",
+      });
+    }
   };
 
   const onRefresh = () => {

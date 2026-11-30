@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import KatokLogo from "../components/KatokLogo";
+import { getStoredAuthToken } from "../services/api";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -26,12 +27,13 @@ export default function SplashScreen() {
       let targetRoute = "/welcome";
 
       try {
-        const token =
-          (await AsyncStorage.getItem("katokkalinis_token")) ||
-          (await AsyncStorage.getItem("authToken"));
-        const role = await AsyncStorage.getItem("userRole");
+        const [token, role, rememberMe] = await Promise.all([
+          getStoredAuthToken(),
+          AsyncStorage.getItem("userRole"),
+          AsyncStorage.getItem("rememberMe"),
+        ]);
 
-        if (token && role) {
+        if (token && role && rememberMe !== "false") {
           switch (role) {
             case "driver":
               targetRoute = "/driver/dashboard";

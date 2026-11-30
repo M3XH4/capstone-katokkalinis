@@ -21,6 +21,7 @@ export default function Inspections() {
   const router = useRouter();
   const [vendors, setVendors] = useState<VendorItem[]>([]);
   const [inspections, setInspections] = useState<InspectionItem[]>([]);
+  const [apiLoaded, setApiLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<"All" | "Completed" | "In progress" | "Pending">("All");
 
@@ -36,8 +37,13 @@ export default function Inspections() {
         fetchInspections(),
       ]);
 
-      if (vRes.success) setVendors(vRes.vendors);
-      if (iRes.success) setInspections(iRes.inspections);
+      if (vRes.success && Array.isArray(vRes.vendors)) {
+        setVendors(vRes.vendors);
+        setApiLoaded(true);
+      }
+      if (iRes.success && Array.isArray(iRes.inspections)) {
+        setInspections(iRes.inspections);
+      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -49,11 +55,11 @@ export default function Inspections() {
   const inProgressCount = inspections.filter((i) => i.status === "in_progress").length;
   const pendingCount = Math.max(0, vendors.length - completedCount - inProgressCount);
   const totalCount = Math.max(vendors.length, completedCount + inProgressCount + pendingCount);
-  const percentCompleted = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 60;
+  const percentCompleted = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
-  const appointments = vendors.length > 0 ? vendors.map((v, index) => {
+  const appointments = (apiLoaded || vendors.length > 0) ? vendors.map((v, index) => {
     const inspection = inspections.find((i) => i.vendor_id === v.id);
-    const status = inspection?.status || (index % 2 === 0 ? "completed" : "pending");
+    const status = inspection?.status || "pending";
     const timeSlots = ["09:00 AM", "10:30 AM", "11:15 AM", "01:30 PM", "02:45 PM"];
     const time = timeSlots[index % timeSlots.length];
 
@@ -61,40 +67,40 @@ export default function Inspections() {
       id: v.id,
       vendor_code: v.vendor_code || v.qr_code || `VEN-20260${index + 1}`,
       business_name: v.business_name || `Vendor Stall #${index + 1}`,
-      address: v.address || v.barangay?.name || "Divisoria Public Market, Section B",
+      address: v.address || v.barangay?.name || v.market || "Public Market",
       time: time,
       status: status,
     };
   }) : [
     {
       id: 1,
-      vendor_code: "VEN-202601",
-      business_name: "KatokKalimpyo Fruit Stall",
-      address: "Divisoria Public Market, Section B",
+      vendor_code: "VND-COG-001",
+      business_name: "Cogon Fresh Fruit Stall",
+      address: "Cogon Public Market, Section B",
       time: "09:00 AM",
       status: "completed",
     },
     {
       id: 2,
-      vendor_code: "VEN-202602",
+      vendor_code: "VND-CAR-001",
       business_name: "Maria's Fresh Vegetable Stand",
-      address: "Divisoria Public Market, Section B",
+      address: "Carmen Public Market, Section B",
       time: "10:30 AM",
       status: "in_progress",
     },
     {
       id: 3,
-      vendor_code: "VEN-202603",
+      vendor_code: "VND-COG-002",
       business_name: "Juans Poultry & Meat Shop",
-      address: "Wet Market Section C, Stall #12",
+      address: "Cogon Public Market, Wet Section C",
       time: "11:15 AM",
       status: "pending",
     },
     {
       id: 4,
-      vendor_code: "VEN-202604",
+      vendor_code: "VND-CAR-002",
       business_name: "Oro Dry Goods & Spices",
-      address: "Divisoria Public Market, Section A",
+      address: "Carmen Public Market, Section A",
       time: "01:30 PM",
       status: "pending",
     },
@@ -102,7 +108,7 @@ export default function Inspections() {
 
   const filteredAppointments = appointments.filter((app) => {
     if (activeFilter === "All") return true;
-    if (activeFilter === "Completed") return app.status === "completed";
+    if (activeFilter === "Completed") return app.status === "completed" || app.status === "reviewed";
     if (activeFilter === "In progress") return app.status === "in_progress";
     if (activeFilter === "Pending") return app.status === "pending";
     return true;

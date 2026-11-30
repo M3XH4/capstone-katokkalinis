@@ -17,10 +17,12 @@ web-build/
 *.key
 *.mobileprovision
 
-# Logs and databases
+# Logs, scratch, and databases
 *.log
 *.sqlite
 *.sqlite3
+scratch/
+.phpunit.result.cache
 
 # OS and IDE files
 .DS_Store

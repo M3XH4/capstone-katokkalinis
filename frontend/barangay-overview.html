@@ -6,19 +6,122 @@
     <title>Barangay Overview - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
-        /* Fluid CSS Grid for KPI Stat Cards (No Fixed Column Counts) */
-        .overview-stats-grid-6 {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-            gap: 12px;
-            margin-bottom: 14px;
+        /* Barangay Overview Executive Command Spacing & 3x2 KPI Grid */
+        .exec-command-center {
+            display: flex;
+            flex-direction: column;
+            gap: 12px !important;
         }
 
-        @media (max-width: 480px) {
-            .overview-stats-grid-6 {
-                grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-                gap: 8px;
+        .exec-header-banner {
+            padding: 13px 18px !important;
+            margin: 0 !important;
+        }
+
+        .bo-kpi-grid {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 12px !important;
+            margin: 0 !important;
+        }
+
+        @media (max-width: 1024px) {
+            .bo-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
             }
+        }
+
+        @media (max-width: 640px) {
+            .bo-kpi-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+
+        .bo-kpi-grid .exec-kpi-card {
+            padding: 14px 16px !important;
+            border-radius: 12px !important;
+            margin: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            min-width: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-top {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            margin: 0 !important;
+        }
+
+        .bo-kpi-grid .exec-kpi-label {
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.55px !important;
+            line-height: 1.2 !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bo-kpi-grid .exec-icon-circle {
+            width: 30px !important;
+            height: 30px !important;
+            flex-shrink: 0 !important;
+        }
+
+        .bo-kpi-grid .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 0 !important;
+            min-width: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-val {
+            font-size: 25px !important;
+            font-weight: 800 !important;
+            line-height: 1.1 !important;
+            letter-spacing: -0.6px !important;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .bo-kpi-grid .exec-tag {
+            font-size: 11px !important;
+            padding: 3px 9px !important;
+            line-height: 1.2 !important;
+            white-space: nowrap !important;
+            flex-shrink: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+            padding-top: 8px !important;
+            margin-top: 2px !important;
+            border-top: 1px solid var(--border) !important;
+            font-size: 12px !important;
+            line-height: 1.3 !important;
+            white-space: nowrap;
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom > span:first-child {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--text-muted);
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom > span:last-child {
+            flex-shrink: 0;
+            white-space: nowrap;
         }
 
         /* Lightweight Metric Cards */
@@ -167,9 +270,9 @@
         }
 
         .overview-section-header {
-            margin: 12px 0 8px 0;
+            margin: 2px 0 -2px 0;
             display: flex;
-            align-items: baseline;
+            align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 6px;
@@ -355,98 +458,6 @@
             gap: 6px;
             margin-top: 6px;
         }
-
-        /* Scheduled Pickup Notification Cards */
-        .notif-section-heading {
-            font-size: 11px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: var(--text-muted);
-            padding: 8px 4px 4px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .notif-item-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 9px;
-            padding: 10px 12px;
-            margin-bottom: 8px;
-            transition: all 0.15s ease;
-            position: relative;
-        }
-        .notif-item-card.unread {
-            background: rgba(34, 197, 94, 0.06);
-            border-color: rgba(34, 197, 94, 0.35);
-        }
-        .notif-item-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 6px;
-            margin-bottom: 4px;
-        }
-        .notif-item-title {
-            font-size: 12.5px;
-            font-weight: 700;
-            color: var(--text);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .notif-unread-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #16a34a;
-            display: inline-block;
-            flex-shrink: 0;
-            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
-        }
-        .notif-grid-details {
-            font-size: 11.5px;
-            color: var(--text-muted);
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 4px;
-            margin: 6px 0;
-            padding: 6px 8px;
-            background: var(--surface-alt);
-            border-radius: 6px;
-        }
-        .notif-grid-item strong {
-            color: var(--text);
-            font-weight: 600;
-        }
-        .notif-footer-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 4px;
-        }
-        .notif-toggle-btn {
-            background: none;
-            border: 1px solid var(--border);
-            border-radius: 5px;
-            font-size: 10.5px;
-            font-weight: 600;
-            padding: 3px 8px;
-            cursor: pointer;
-            color: var(--text-muted);
-            transition: all 0.12s ease;
-        }
-        .notif-toggle-btn:hover {
-            border-color: var(--green-600);
-            color: var(--green-700);
-            background: rgba(34, 197, 94, 0.08);
-        }
-        .notif-toggle-btn.btn-is-read {
-            color: #15803d;
-            background: #dcfce7;
-            border-color: #86efac;
-        }
     </style>
 </head>
 <body>
@@ -468,48 +479,6 @@
 
                 <div class="topbar-right-area">
                     <div id="topbar-user" class="topbar-user-greeting">Welcome, System Administrator (Barangay Admin)</div>
-
-                    <!-- Header Notification Bell with Dropdown Activity Feed -->
-                    <div class="notification-bell-wrap" id="notification-bell-wrap">
-                        <button type="button" class="btn-icon-topbar" id="btn-notification-bell" onclick="toggleActivityDropdown(event)" title="Recent Activity &amp; Notifications" aria-label="Notifications" aria-expanded="false">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                            </svg>
-                            <span class="bell-count-badge" id="bell-count-badge">0</span>
-                        </button>
-
-                        <!-- Activity Notifications Dropdown Panel -->
-                        <div class="activity-dropdown-menu" id="activity-dropdown-menu">
-                            <div class="activity-dropdown-header">
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                                    </svg>
-                                    <span>Recent Activity</span>
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span class="live-sync-badge-mini" title="Auto-sync active in background">
-                                        <span class="live-sync-dot"></span> Live
-                                    </span>
-                                    <button type="button" class="btn-close-dropdown" onclick="closeActivityDropdown(event)" title="Close">&times;</button>
-                                </div>
-                            </div>
-                            <div class="activity-dropdown-body" id="recent-activities">
-                                <div class="empty-state-box">Loading activity feed...</div>
-                            </div>
-                            <div class="activity-dropdown-footer">
-                                <a href="activity-logs.html" class="activity-view-all-link">View Full System Audit Logs &rarr;</a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Small icon-only refresh button -->
-                    <button type="button" class="btn-icon-topbar" id="btn-refresh" onclick="triggerManualRefresh()" title="Refresh Dashboard Data" aria-label="Refresh Data">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-                        </svg>
-                    </button>
                 </div>
             </header>
 
@@ -544,8 +513,8 @@
                         </div>
                     </div>
 
-                    <!-- SECTION 1: Key Numbers at a Glance (Image 3 KPI Card Template) -->
-                    <div class="exec-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+                    <!-- SECTION 1: Key Numbers at a Glance (Balanced 3x2 KPI Grid) -->
+                    <div class="exec-kpi-grid bo-kpi-grid">
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">TOTAL RESIDENTS</span>
@@ -554,7 +523,7 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-residents">...</span>
+                                <span class="exec-kpi-val" id="stat-residents">0</span>
                                 <span class="exec-tag green">Verified</span>
                             </div>
                             <div class="exec-kpi-bottom">
@@ -571,7 +540,7 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-vendors">...</span>
+                                <span class="exec-kpi-val" id="stat-vendors">0</span>
                                 <span class="exec-tag blue">Public Markets</span>
                             </div>
                             <div class="exec-kpi-bottom">
@@ -588,11 +557,11 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-personnel">...</span>
+                                <span class="exec-kpi-val" id="stat-personnel">0</span>
                                 <span class="exec-tag purple">On Roster</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span id="stat-personnel-sub">Drivers &amp; Inspectors</span>
+                                <span id="stat-personnel-sub">Drivers &bull; Inspectors</span>
                                 <span class="bold-dark">Deployed</span>
                             </div>
                         </div>
@@ -605,11 +574,11 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-collections">...</span>
+                                <span class="exec-kpi-val" id="stat-collections">0</span>
                                 <span class="exec-tag green">7-Day Window</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span id="stat-collections-sub">Completed in past 7 days</span>
+                                <span id="stat-collections-sub">Routes completed</span>
                                 <span class="bold-green">On Schedule</span>
                             </div>
                         </div>
@@ -622,29 +591,29 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-avg-time">...</span>
+                                <span class="exec-kpi-val" id="stat-avg-time">—</span>
                                 <span class="exec-tag subtle">Route SLA</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span id="stat-avg-time-sub">Average route duration</span>
+                                <span id="stat-avg-time-sub">Average time per route</span>
                                 <span class="bold-dark">Optimal</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card" id="stat-pending-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label danger">PENDING REPORTS</span>
-                                <div class="exec-icon-circle red">
+                                <span class="exec-kpi-label danger" id="stat-pending-label">PENDING REPORTS</span>
+                                <div class="exec-icon-circle red" id="stat-pending-icon">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val danger" id="stat-pending-reports">...</span>
-                                <span class="exec-tag red">Action Needed</span>
+                                <span class="exec-kpi-val danger" id="stat-pending-reports">0</span>
+                                <span class="exec-tag red" id="stat-pending-tag">Action Needed</span>
                             </div>
                             <div class="exec-kpi-bottom">
                                 <span id="stat-pending-reports-sub">Awaiting admin review</span>
-                                <span class="bold-red">Review Queue</span>
+                                <span class="bold-red" id="stat-pending-status">Review Queue</span>
                             </div>
                         </div>
                     </div>
@@ -661,17 +630,17 @@
                 </div>
 
                 <!-- Continuous Layout: Operations Row 1 (Progress & Compliance) -->
-                <div class="two-col" style="margin-bottom: 8px; gap: 8px;">
+                <div class="two-col">
                     <!-- Today's Collection Progress Panel -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Today's Collection Progress</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Completed vs. scheduled collection stops for today</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Completed vs. scheduled collection stops for today</p>
                             </div>
                             <span id="today-progress-badge">
-                                <span class="status-chip status-chip-progress">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                <span class="status-pill status-pill-blue">
+                                    <span class="status-pill-dot"></span>
                                     In Progress
                                 </span>
                             </span>
@@ -705,13 +674,13 @@
                     </div>
 
                     <!-- Vendor Compliance Summary Panel -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Vendor Compliance Summary</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Waste segregation audits conducted by inspectors</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Waste segregation audits conducted by inspectors</p>
                             </div>
-                            <a href="vendors.html" class="btn overview-panel-btn">
+                            <a href="vendors.html" class="overview-panel-btn" id="btn-view-vendors">
                                 <span>View Vendors</span>
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
                             </a>
@@ -755,15 +724,15 @@
                 </div>
 
                 <!-- Continuous Layout: Operations Row 2 (3 Columns: Recent Collections, Upcoming Schedules, Active Issues) -->
-                <div class="three-col" style="gap: 8px;">
+                <div class="three-col">
                     <!-- Column 1: Recent Collections (3 items) -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Recent Collections</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Latest driver runs</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Latest driver runs</p>
                             </div>
-                            <a href="schedule.html" class="btn overview-panel-btn">View All</a>
+                            <a href="schedule.html" class="overview-panel-btn">View All</a>
                         </div>
                         <div id="recent-collections">
                             <div class="empty-state-box">Loading recent collections...</div>
@@ -771,13 +740,13 @@
                     </div>
 
                     <!-- Column 2: Upcoming Scheduled Collections (3 items) -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Upcoming Collections</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Next scheduled runs</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Next scheduled runs</p>
                             </div>
-                            <a href="schedule.html" class="btn overview-panel-btn">View Schedule</a>
+                            <a href="schedule.html" class="overview-panel-btn">View Schedule</a>
                         </div>
                         <div id="upcoming-schedules">
                             <div class="empty-state-box">Loading upcoming schedules...</div>
@@ -785,13 +754,13 @@
                     </div>
 
                     <!-- Column 3: Active Issues (3 items) -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Active Issues</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Resident waste reports</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Resident waste reports</p>
                             </div>
-                            <a href="reports.html" class="btn overview-panel-btn">View All</a>
+                            <a href="reports.html" class="overview-panel-btn">View All</a>
                         </div>
                         <div id="active-issues">
                             <div class="empty-state-box">Loading active issues...</div>
@@ -815,6 +784,12 @@
             document.title = `${barangayName} - Overview - KatokKalinis`;
             const h2 = document.getElementById('overview-title');
             if (h2) h2.textContent = `${barangayName} Overview`;
+            const bannerTitle = document.getElementById('exec-barangay-title');
+            if (bannerTitle) bannerTitle.textContent = `${barangayName} Operations Command`;
+        }
+        const vendorsLinkBtn = document.getElementById('btn-view-vendors');
+        if (vendorsLinkBtn && typeof getUserRole === 'function' && getUserRole() !== 'super_admin') {
+            vendorsLinkBtn.style.display = 'none';
         }
 
         // Relative time helper (simple, elder-friendly wording)
@@ -848,53 +823,23 @@
         function renderStatusBadge(status) {
             const s = (status || '').toLowerCase();
             if (s === 'completed' || s === 'done' || s === 'approved') {
-                return `
-                    <span class="status-chip status-chip-done" title="Status: Completed">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                        Done
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-green" title="Status: Completed"><span class="status-pill-dot"></span>Done</span>`;
             }
             if (s === 'in_progress' || s === 'on_route' || s === 'active') {
-                return `
-                    <span class="status-chip status-chip-progress" title="Status: In Progress">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                        In Progress
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-blue" title="Status: In Progress"><span class="status-pill-dot"></span>In Progress</span>`;
             }
             if (s === 'pending') {
-                return `
-                    <span class="status-chip status-chip-pending" title="Status: Pending Action">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                        Pending
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-orange" title="Status: Pending Action"><span class="status-pill-dot"></span>Pending</span>`;
             }
             if (s === 'reviewed') {
-                return `
-                    <span class="status-chip status-chip-progress" title="Status: Reviewed">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                        Reviewed
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-blue" title="Status: In Progress"><span class="status-pill-dot"></span>In Progress</span>`;
             }
             if (s === 'cancelled' || s === 'rejected') {
-                return `
-                    <span class="status-chip status-chip-alert" title="Status: Cancelled">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                        Cancelled
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-red" title="Status: Cancelled"><span class="status-pill-dot"></span>Cancelled</span>`;
             }
             // Default: Scheduled / Frequency
             const label = s === 'weekly' ? 'Weekly' : (s === 'daily' ? 'Daily' : 'Scheduled');
-            return `
-                <span class="status-chip status-chip-scheduled" title="Status: ${label}">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    ${label}
-                </span>
-            `;
+            return `<span class="status-pill status-pill-gray" title="Status: ${label}"><span class="status-pill-dot"></span>${label}</span>`;
         }
 
         /**
@@ -969,23 +914,14 @@
         let isRefreshing = false;
         let refreshTimer = null;
 
-        async function loadOverview() {
+        async function loadOverview(forceFresh = false) {
             if (isRefreshing) return;
             isRefreshing = true;
 
-            const refreshBtn = document.getElementById('btn-refresh');
-            if (refreshBtn) refreshBtn.classList.add('spinning');
-
             try {
-                // Primary backend endpoint: /overview/summary
+                const reqOpts = forceFresh ? { fresh: true } : {};
                 const endpoint = `/overview/summary${barangayId ? `?barangay_id=${barangayId}` : ''}`;
-                let res;
-                try {
-                    res = await apiRequest(endpoint);
-                } catch (primaryErr) {
-                    console.warn('Authenticated /overview/summary failed, trying fallback', primaryErr);
-                    res = await apiRequest(`/public/overview/summary${barangayId ? `?barangay_id=${barangayId}` : ''}`);
-                }
+                const res = await apiRequest(endpoint, 'GET', null, reqOpts);
 
                 if (!res || !res.stats) {
                     throw new Error('Invalid overview payload received');
@@ -994,28 +930,52 @@
                 const stats = res.stats;
 
                 // 1. STAT CARDS (Clear numbers & legible sub-captions)
-                document.getElementById('stat-residents').textContent = stats.total_residents ?? 0;
-                document.getElementById('stat-residents-sub').textContent = `${stats.total_residents ?? 0} registered mobile accounts`;
+                const totalResidents = stats.total_residents ?? 0;
+                document.getElementById('stat-residents').textContent = totalResidents;
+                document.getElementById('stat-residents-sub').textContent = `${totalResidents} mobile ${totalResidents === 1 ? 'account' : 'accounts'}`;
 
-                document.getElementById('stat-vendors').textContent   = stats.registered_vendors ?? 0;
-                document.getElementById('stat-vendors-sub').textContent   = `${stats.registered_vendors ?? 0} active market stalls`;
+                const totalVendors = stats.registered_vendors ?? 0;
+                document.getElementById('stat-vendors').textContent   = totalVendors;
+                document.getElementById('stat-vendors-sub').textContent   = `${totalVendors} active market ${totalVendors === 1 ? 'stall' : 'stalls'}`;
 
                 const personnel = stats.personnel || {};
                 const totalPersonnel = personnel.total_personnel ?? personnel.total ?? 0;
                 const drivers = personnel.drivers_count ?? personnel.drivers ?? 0;
                 const inspectors = personnel.inspectors_count ?? personnel.inspectors ?? 0;
                 document.getElementById('stat-personnel').textContent = totalPersonnel;
-                document.getElementById('stat-personnel-sub').textContent = `${drivers} Drivers &bull; ${inspectors} Inspectors`;
+                document.getElementById('stat-personnel-sub').textContent = `${drivers} Drivers \u2022 ${inspectors} Inspectors`;
 
-                document.getElementById('stat-collections').textContent = stats.weekly_collections ?? 0;
-                document.getElementById('stat-collections-sub').textContent = `${stats.weekly_collections ?? 0} routes completed this week`;
+                const weeklyCollections = stats.weekly_collections ?? 0;
+                document.getElementById('stat-collections').textContent = weeklyCollections;
+                document.getElementById('stat-collections-sub').textContent = `${weeklyCollections} ${weeklyCollections === 1 ? 'route' : 'routes'} completed`;
 
                 document.getElementById('stat-avg-time').textContent    = stats.avg_collection_time_formatted || (stats.avg_collection_time_hours ? `${stats.avg_collection_time_hours} hrs` : 'N/A');
                 document.getElementById('stat-avg-time-sub').textContent    = 'Average time per route';
 
                 const pendingCount = stats.pending_reports_count ?? 0;
-                document.getElementById('stat-pending-reports').textContent = pendingCount;
-                document.getElementById('stat-pending-reports-sub').textContent = pendingCount === 1 ? '1 issue needs review' : `${pendingCount} issues need review`;
+                const pendingValEl = document.getElementById('stat-pending-reports');
+                const pendingSubEl = document.getElementById('stat-pending-reports-sub');
+                const pendingLabelEl = document.getElementById('stat-pending-label');
+                const pendingIconEl = document.getElementById('stat-pending-icon');
+                const pendingTagEl = document.getElementById('stat-pending-tag');
+                const pendingStatusEl = document.getElementById('stat-pending-status');
+
+                pendingValEl.textContent = pendingCount;
+                if (pendingCount > 0) {
+                    pendingSubEl.textContent = pendingCount === 1 ? '1 issue needs review' : `${pendingCount} issues need review`;
+                    pendingValEl.classList.add('danger');
+                    if (pendingLabelEl) pendingLabelEl.classList.add('danger');
+                    if (pendingIconEl) { pendingIconEl.classList.remove('green'); pendingIconEl.classList.add('red'); }
+                    if (pendingTagEl) { pendingTagEl.className = 'exec-tag red'; pendingTagEl.textContent = 'Action Needed'; }
+                    if (pendingStatusEl) { pendingStatusEl.className = 'bold-red'; pendingStatusEl.textContent = 'Review Queue'; }
+                } else {
+                    pendingSubEl.textContent = 'No pending reports';
+                    pendingValEl.classList.remove('danger');
+                    if (pendingLabelEl) pendingLabelEl.classList.remove('danger');
+                    if (pendingIconEl) { pendingIconEl.classList.remove('red'); pendingIconEl.classList.add('green'); }
+                    if (pendingTagEl) { pendingTagEl.className = 'exec-tag green'; pendingTagEl.textContent = 'All Clear'; }
+                    if (pendingStatusEl) { pendingStatusEl.className = 'bold-green'; pendingStatusEl.textContent = 'Cleared'; }
+                }
 
                 // 2. TODAY'S COLLECTION PROGRESS
                 const progress = stats.today_progress || {};
@@ -1209,165 +1169,6 @@
                     }).join('');
                 }
 
-                // 7. NOTIFICATIONS & SCHEDULED PICKUP ALERTS (Header Bell Dropdown)
-                const activitiesContainer = document.getElementById('recent-activities');
-                const activityList = res.recent_activities || [];
-
-                // Fetch day-of-pickup notifications and alerts
-                let notifList = [];
-                try {
-                    let notifRes = null;
-                    try {
-                        notifRes = await apiRequest('/notifications');
-                    } catch (e) {
-                        notifRes = await apiRequest('/public/notifications');
-                    }
-                    if (notifRes && Array.isArray(notifRes.notifications)) {
-                        notifList = notifRes.notifications;
-                    }
-                } catch (e) {
-                    notifList = [];
-                }
-
-                // If empty on first load, trigger scheduled pickup checker to populate today's pickups
-                if (notifList.length === 0) {
-                    try {
-                        await apiRequest('/schedules/check-notifications', 'POST');
-                        const retryRes = await apiRequest('/notifications');
-                        if (retryRes && Array.isArray(retryRes.notifications)) {
-                            notifList = retryRes.notifications;
-                        }
-                    } catch (e) {}
-                }
-
-                const unreadNotifs = notifList.filter(n => !n.is_read);
-
-                // Update Bell Badge Count with actual unread notifications
-                const bellBadge = document.getElementById('bell-count-badge');
-                if (bellBadge) {
-                    const countToShow = unreadNotifs.length;
-                    if (countToShow > 0) {
-                        bellBadge.textContent = countToShow > 99 ? '99+' : countToShow;
-                        bellBadge.classList.remove('empty');
-                    } else {
-                        bellBadge.textContent = '0';
-                        bellBadge.classList.add('empty');
-                    }
-                }
-
-                if (notifList.length === 0 && activityList.length === 0) {
-                    activitiesContainer.innerHTML = `
-                        <div class="empty-state-box" style="padding: 24px 12px;">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); margin-bottom: 6px;">
-                                <circle cx="12" cy="12" r="10"></circle>
-                                <line x1="12" y1="8" x2="12" y2="12"></line>
-                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                            </svg>
-                            <div style="font-weight: 600; font-size: 13.5px; margin-bottom: 2px;">No notifications or activity</div>
-                            <div style="font-size: 12px; color: var(--text-muted);">Scheduled pickups and driver runs will appear here automatically.</div>
-                        </div>
-                    `;
-                } else {
-                    let html = '';
-
-                    // Scheduled Pickup Notifications Section
-                    if (notifList.length > 0) {
-                        html += `
-                            <div class="notif-section-heading">
-                                <span>Day-of-Pickup Notifications</span>
-                                <span style="font-size:10px; color:var(--green-700);">${unreadNotifs.length} Unread</span>
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:10px;">
-                        `;
-
-                        html += notifList.slice(0, 8).map(n => {
-                            const isUnread = !n.is_read;
-                            const timeStr = formatRelativeTime(n.created_at);
-
-                            // Extract details from message if formatted
-                            const msg = n.message || '';
-                            let loc = 'Barangay 12';
-                            let time = '10:14 AM';
-                            let driver = 'Danilo Ramos (KAL-101)';
-                            let status = 'Scheduled';
-
-                            const locMatch = msg.match(/Pickup:\s*([^at]+)\s+at/i);
-                            if (locMatch) loc = locMatch[1].trim();
-
-                            const timeMatch = msg.match(/at\s+([^.]+)\.\s+Assigned/i);
-                            if (timeMatch) time = timeMatch[1].trim();
-
-                            const drvMatch = msg.match(/Assigned Driver:\s*([^.]+)\.\s+Status/i);
-                            if (drvMatch) driver = drvMatch[1].trim();
-
-                            const stMatch = msg.match(/Status:\s*([^.]+)\./i);
-                            if (stMatch) status = stMatch[1].trim();
-
-                            return `
-                                <div class="notif-item-card ${isUnread ? 'unread' : ''}">
-                                    <div class="notif-item-header">
-                                        <div class="notif-item-title">
-                                            ${isUnread ? '<span class="notif-unread-dot" title="Unread notification"></span>' : ''}
-                                            <span>${escapeHtml(n.title)}</span>
-                                        </div>
-                                        <span class="status-chip chip-${status.toLowerCase().replace(/\s+/g, '_')}" style="font-size:10px; padding:1px 6px;">
-                                            ${escapeHtml(status)}
-                                        </span>
-                                    </div>
-                                    <div class="notif-grid-details">
-                                        <div class="notif-grid-item">Location: <strong>${escapeHtml(loc)}</strong></div>
-                                        <div class="notif-grid-item">Time: <strong>${escapeHtml(time)}</strong></div>
-                                        <div class="notif-grid-item" style="grid-column: span 2;">Driver: <strong>${escapeHtml(driver)}</strong></div>
-                                    </div>
-                                    <div class="notif-footer-row">
-                                        <span style="font-size:10.5px; color:var(--text-muted);">${timeStr}</span>
-                                        <button type="button" class="notif-toggle-btn ${isUnread ? '' : 'btn-is-read'}" onclick="toggleNotificationRead(${n.id}, event)">
-                                            ${isUnread ? 'Mark as Read' : '✓ Read'}
-                                        </button>
-                                    </div>
-                                </div>
-                            `;
-                        }).join('');
-
-                        html += `</div>`;
-                    }
-
-                    // Activity Logs Section
-                    if (activityList.length > 0) {
-                        html += `
-                            <div class="notif-section-heading">
-                                <span>Recent Operations Activity</span>
-                            </div>
-                            <div style="display: flex; flex-direction: column;">
-                                ${activityList.slice(0, 5).map(a => {
-                                    const iconMeta = getActivityIcon(a.action);
-                                    const actorName = escapeHtml(a.actor || a.user?.name || 'System');
-                                    const cleanSentence = escapeHtml(simplifyActivitySentence(a));
-                                    const relTime = formatRelativeTime(a.created_at);
-
-                                    return `
-                                        <div class="activity-simple-item">
-                                            <div class="activity-icon-wrap ${iconMeta.className}">
-                                                ${iconMeta.svg}
-                                            </div>
-                                            <div style="flex: 1; min-width: 0;">
-                                                <div class="activity-simple-sentence">${cleanSentence}</div>
-                                                <div class="activity-simple-meta">
-                                                    <strong style="color: var(--green-700);">${actorName}</strong>
-                                                    <span>&bull;</span>
-                                                    <span>${relTime}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        `;
-                    }
-
-                    activitiesContainer.innerHTML = html;
-                }
-
                 // Safely update "Last updated" timestamp if element exists
                 const updatedTimeEl = document.getElementById('last-updated-time');
                 if (updatedTimeEl) {
@@ -1380,98 +1181,28 @@
                 console.error('Failed to load barangay overview:', error);
             } finally {
                 isRefreshing = false;
-                if (refreshBtn) refreshBtn.classList.remove('spinning');
             }
         }
 
-        /**
-         * Notification Bell & Activity Dropdown Controls
-         */
-        function toggleActivityDropdown(event) {
-            if (event) {
-                event.stopPropagation();
-                event.preventDefault();
-            }
-            const menu = document.getElementById('activity-dropdown-menu');
-            const btn = document.getElementById('btn-notification-bell');
-            if (!menu) return;
-            const isExpanded = menu.classList.toggle('active');
-            if (btn) btn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        // Trigger manual refresh via banner button
+        function triggerManualRefresh() {
+            loadOverview(true);
         }
-
-        function closeActivityDropdown(event) {
-            if (event) {
-                event.stopPropagation();
-                event.preventDefault();
-            }
-            const menu = document.getElementById('activity-dropdown-menu');
-            const btn = document.getElementById('btn-notification-bell');
-            if (menu) menu.classList.remove('active');
-            if (btn) btn.setAttribute('aria-expanded', 'false');
-        }
-
-        window.toggleActivityDropdown = toggleActivityDropdown;
-        window.closeActivityDropdown = closeActivityDropdown;
         window.triggerManualRefresh = triggerManualRefresh;
 
-        // Close dropdown when clicking outside
-        document.addEventListener('click', (e) => {
-            const wrap = document.getElementById('notification-bell-wrap');
-            if (wrap && !wrap.contains(e.target)) {
-                closeActivityDropdown();
-            }
-        });
-
-        // Close dropdown on Escape key
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeActivityDropdown();
-            }
-        });
-
-        // Toggle Notification Read / Unread Status
-        async function toggleNotificationRead(id, e) {
-            if (e) {
-                e.stopPropagation();
-                e.preventDefault();
-            }
-            try {
-                let res = null;
-                try {
-                    res = await apiRequest(`/notifications/${id}/toggle-read`, 'POST');
-                } catch (err) {
-                    res = await apiRequest(`/public/notifications/${id}/toggle-read`, 'POST');
-                }
-                loadOverview();
-            } catch (err) {
-                console.warn('Could not toggle notification status:', err);
-            }
-        }
-        window.toggleNotificationRead = toggleNotificationRead;
-
-        // Trigger manual refresh via icon button
-        function triggerManualRefresh() {
-            loadOverview();
-        }
-
-        // Initialize and setup 5s auto-refresh for instant real-time driver sync
+        // Initialize and setup non-overlapping visibility-aware 20s auto-refresh
         document.addEventListener('DOMContentLoaded', () => {
             loadOverview();
 
-            // Auto-refresh silently every 5 seconds (real-time sync without reload)
-            if (refreshTimer) clearInterval(refreshTimer);
-            refreshTimer = setInterval(() => {
-                if (document.visibilityState === 'visible') {
-                    loadOverview();
-                }
-            }, 5000);
+            if (refreshTimer && typeof refreshTimer.stop === 'function') {
+                refreshTimer.stop();
+            } else if (refreshTimer) {
+                clearInterval(refreshTimer);
+            }
 
-            // Immediate silent sync when returning to active tab
-            document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') {
-                    loadOverview();
-                }
-            });
+            if (typeof createSmartPoller === 'function') {
+                refreshTimer = createSmartPoller(() => loadOverview(), 20000);
+            }
         });
     </script>
 </body>

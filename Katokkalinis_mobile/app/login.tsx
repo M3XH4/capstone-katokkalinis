@@ -18,8 +18,9 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 
 import * as Haptics from "expo-haptics";
-import { getBaseApiUrl, resolveMediaUrl } from "../services/api";
+import { getBaseApiUrl } from "../services/api";
 import { forgotPassword, loginUser } from "../services/auth";
+import { normalizeModuleRole, persistSessionUser } from "../services/profileStorage";
 import { registerDevicePushToken } from "../services/pushNotification";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -85,36 +86,17 @@ export default function Login() {
         );
       }
 
-      await AsyncStorage.setItem("userRole", result.user.role);
-      await AsyncStorage.setItem("userId", String(result.user.id));
-      await AsyncStorage.setItem("userName", result.user.name);
-      await AsyncStorage.setItem("userEmail", result.user.email);
-
-      if (result.user.avatar_url || result.user.avatar) {
-        const resolvedAvatar = resolveMediaUrl(result.user.avatar_url || result.user.avatar);
-        if (resolvedAvatar) {
-          await AsyncStorage.setItem("userAvatar", resolvedAvatar);
-        }
-      }
-
-      if (result.token) {
-        await AsyncStorage.setItem("authToken", result.token);
-        await AsyncStorage.setItem("katokkalinis_token", result.token);
-      }
-
-      const userBrgy = result.user.barangay?.name || result.user.address;
-      if (userBrgy) {
-        await AsyncStorage.setItem("userBarangay", userBrgy);
-      }
+      const effectiveRole = normalizeModuleRole(result.user.role);
+      await persistSessionUser(result.user, result.token || null, effectiveRole);
 
       if (rememberMe) {
         await AsyncStorage.setItem("rememberMe", "true");
       } else {
-        await AsyncStorage.removeItem("rememberMe");
+        await AsyncStorage.setItem("rememberMe", "false");
       }
 
       // Register device push token with backend
-      registerDevicePushToken(result.user.role, result.user.barangay_id || null).catch(() => {});
+      registerDevicePushToken(result.user.role, result.user.barangay_id || null).catch(() => { });
 
       try {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -122,7 +104,7 @@ export default function Login() {
         // Haptics fallback on unsupported platforms
       }
 
-      if (result.user.role === "vendor" || selectedRole === "vendor") {
+      if (result.user.role === "vendor") {
         router.replace("/vendor" as any);
       } else if (result.user.role === "driver") {
         router.replace("/driver/dashboard" as any);
@@ -176,7 +158,7 @@ export default function Login() {
       <View style={styles.topNav}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.replace("/welcome" as any)}
+          onPress={() => router.replace("/role" as any)}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           activeOpacity={0.8}
         >
@@ -284,53 +266,51 @@ export default function Login() {
 
 
 
-              {/* LOGIN BUTTON */}
-              <TouchableOpacity
-                style={[styles.loginButton, loading && styles.disabledButton]}
-                onPress={handleLogin}
-                disabled={loading}
-                activeOpacity={0.88}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.loginText}>Login</Text>
-                )}
-              </TouchableOpacity>
+          {/* LOGIN BUTTON */}
+          <TouchableOpacity
+            style={[styles.loginButton, loading && styles.disabledButton]}
+            onPress={handleLogin}
+            disabled={loading}
+            activeOpacity={0.88}
+          >
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.loginText}>Login</Text>
+            )}
+          </TouchableOpacity>
 
-              {/* REGISTER LINK (FOR RESIDENT) */}
-              {selectedRole === "resident" && (
-                <View style={styles.signupRow}>
-                  <Text style={styles.signupText}>Don&apos;t have an account?</Text>
-                  <TouchableOpacity
-                    onPress={() => router.push("/signup" as any)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <Text style={styles.signupLink}>Register</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-
-            {/* Title Screen Scenic Landscape & Compactor Truck */}
-            <View style={styles.bottomLandscape} pointerEvents="none">
-              <Image
-                source={require("../assets/images/forest_hills.png")}
-                style={styles.forestGraphic}
-                resizeMode="cover"
-              />
-              <View style={styles.truckWrapper}>
-                <Image
-                  source={require("../assets/images/compactor_truck.png")}
-                  style={styles.truckGraphic}
-                  resizeMode="contain"
-                />
-              </View>
-            </View>
-          </ScrollView>
+          {/* REGISTER LINK (RESIDENT & VENDOR) */}
+          <View style={styles.signupRow}>
+            <Text style={styles.signupText}>Don&apos;t have an account?</Text>
+            <TouchableOpacity
+              onPress={() => router.push("/signup" as any)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.signupLink}>Register</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      );
-    }
+
+        {/* Title Screen Scenic Landscape & Compactor Truck */}
+        <View style={styles.bottomLandscape} pointerEvents="none">
+          <Image
+            source={require("../assets/images/forest_hills.png")}
+            style={styles.forestGraphic}
+            resizeMode="cover"
+          />
+          <View style={styles.truckWrapper}>
+            <Image
+              source={require("../assets/images/compactor_truck.png")}
+              style={styles.truckGraphic}
+              resizeMode="contain"
+            />
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   container: {

@@ -3,12 +3,172 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CLENRO Fleet Monitoring &amp; Logistics - KatokKalinis</title>
+    <title>Monitor Truck - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
         /* ==============================================================================
            MODERN STREAMLINED OPERATIONS DASHBOARD STYLES
            ============================================================================== */
+
+        /* Compact, evenly aligned Fleet KPI cards, readiness strip & uniform 12px gaps */
+        .exec-command-center { gap: 12px !important; }
+        .exec-header-banner { padding: 13px 18px !important; margin-bottom: 0 !important; }
+        .exec-stats-grid { gap: 12px !important; margin-bottom: 0 !important; }
+        .exec-kpi-card {
+            padding: 13px 16px !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px !important;
+            transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .exec-kpi-card.kpi-clickable { cursor: pointer; }
+        .exec-kpi-card.kpi-clickable:hover {
+            border-color: var(--green-600);
+            transform: translateY(-1px);
+        }
+        .exec-kpi-card.kpi-active {
+            border-color: var(--green-600);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+        }
+        .exec-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .exec-kpi-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 11px !important;
+            letter-spacing: 0.45px;
+        }
+        .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 2px 0 !important;
+        }
+        .exec-kpi-val {
+            font-size: 25px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-card .exec-tag {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            padding-top: 8px !important;
+            margin-top: 0 !important;
+            font-size: 11.5px !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .exec-kpi-bottom span:last-child {
+            flex-shrink: 0;
+        }
+
+        /* Compact Single-Strip Fleet Readiness Bar */
+        .fleet-readiness-strip {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 15px;
+            margin: 0 !important;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .fleet-readiness-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .fleet-readiness-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            white-space: nowrap;
+        }
+        .fleet-readiness-legend {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+        .fleet-legend-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 11.5px;
+            font-family: inherit;
+            line-height: 1.25;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+        }
+        .fleet-legend-chip:hover {
+            background: var(--surface-alt, #f8fafc);
+            border-color: var(--border);
+            color: var(--text);
+        }
+        .fleet-legend-chip.active {
+            background: rgba(22, 163, 74, 0.1);
+            border-color: rgba(22, 163, 74, 0.35);
+            color: var(--green-800);
+            font-weight: 600;
+        }
+        [data-theme="dark"] .fleet-legend-chip.active {
+            background: rgba(34, 197, 94, 0.16);
+            border-color: rgba(74, 222, 128, 0.35);
+            color: #4ade80;
+        }
+        .fleet-legend-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .fleet-progress-bar {
+            height: 7px;
+            border-radius: 999px;
+            overflow: hidden;
+            display: flex;
+            background: var(--border);
+        }
+        .fleet-progress-seg {
+            width: 0%;
+            height: 100%;
+            cursor: pointer;
+            transition: width 0.25s ease, opacity 0.15s ease;
+        }
+        .fleet-progress-seg:hover {
+            opacity: 0.82;
+        }
 
         /* Topbar Breadcrumb & Header */
         .topbar-breadcrumbs {
@@ -137,7 +297,7 @@
             border-radius: 12px;
             box-shadow: var(--shadow);
             overflow: hidden;
-            margin-bottom: 24px;
+            margin-bottom: 0 !important;
         }
 
         .ops-card-toolbar {
@@ -145,117 +305,248 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 12px;
-            padding: 14px 20px;
+            gap: 14px;
+            padding: 15px 20px;
             border-bottom: 1px solid var(--border);
             background: var(--surface);
         }
 
-        /* Clean Segmented Switcher */
-        .ops-tabs {
-            display: inline-flex;
-            background: var(--surface-alt);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 3px;
-            gap: 4px;
-        }
-
-        .ops-tab-btn {
-            border: none;
-            background: transparent;
-            padding: 7px 15px;
-            border-radius: 7px;
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--text-muted);
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.18s ease;
-            user-select: none;
-        }
-
-        .ops-tab-btn:hover {
-            color: var(--text);
-        }
-
-        .ops-tab-btn.active {
-            background: var(--surface);
-            color: var(--green-800);
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-            font-weight: 700;
-        }
-
-        [data-theme="dark"] .ops-tab-btn.active {
-            color: #86efac;
-        }
-
-        .ops-tab-badge {
-            font-size: 10.5px;
-            font-weight: 700;
-            padding: 1px 7px;
-            border-radius: 999px;
-            background: var(--border);
-            color: var(--text-muted);
-        }
-
-        .ops-tab-btn.active .ops-tab-badge {
-            background: #dcfce7;
-            color: #15803d;
-        }
-
-        [data-theme="dark"] .ops-tab-btn.active .ops-tab-badge {
-            background: #143820;
-            color: #86efac;
-        }
-
-        /* Filter Controls */
-        .ops-filter-group {
+        .ops-toolbar-title-wrap {
             display: flex;
             align-items: center;
             gap: 10px;
             flex-wrap: wrap;
+            min-height: 38px;
         }
 
-        .search-box-wrap {
+        .ops-toolbar-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: #dcfce7;
+            color: #15803d;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        [data-theme="dark"] .ops-toolbar-icon {
+            background: #143820;
+            color: #86efac;
+        }
+
+        .ops-toolbar-heading {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.2px;
+            line-height: 1.2;
+        }
+
+        .ops-toolbar-badges {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .ops-tab-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .ops-tab-badge.secondary {
+            background: var(--surface-alt);
+            color: var(--text-muted);
+            border-color: var(--border);
+        }
+
+        [data-theme="dark"] .ops-tab-badge {
+            background: #143820;
+            color: #86efac;
+            border-color: #1f4a2b;
+        }
+
+        [data-theme="dark"] .ops-tab-badge.secondary {
+            background: #182c1f;
+            color: #9bb7a3;
+            border-color: #223e2b;
+        }
+
+        /* Filter Controls — High Specificity to Override Global style.css input/select 100% width */
+        .ops-card-toolbar .ops-filter-group {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            flex-wrap: nowrap;
+            margin-left: auto;
+        }
+
+        .ops-card-toolbar .search-box-wrap {
             position: relative;
             display: flex;
             align-items: center;
+            width: 270px;
+            flex: 0 0 270px;
         }
 
-        .search-box-wrap svg {
+        .ops-card-toolbar .search-box-wrap svg {
             position: absolute;
-            left: 10px;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
             color: var(--text-muted);
             pointer-events: none;
+            z-index: 2;
         }
 
-        .search-box-input {
-            padding: 7px 12px 7px 32px;
-            font-size: 12.5px;
+        .ops-card-toolbar .ops-filter-group input[type="text"].search-box-input {
+            width: 100%;
+            height: 38px;
+            padding: 0 12px 0 36px;
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.2;
             border: 1px solid var(--border);
-            border-radius: 7px;
+            border-radius: 8px;
             background: var(--surface);
             color: var(--text);
-            width: 220px;
-            transition: border-color 0.15s ease, width 0.2s ease;
+            box-sizing: border-box;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
-        .search-box-input:focus {
+        .ops-card-toolbar .ops-filter-group input[type="text"].search-box-input:focus {
             outline: none;
             border-color: var(--green-500);
-            width: 260px;
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.14);
         }
 
-        .status-filter-select {
-            padding: 7px 10px;
-            font-size: 12px;
+        .ops-card-toolbar .ops-filter-group select.status-filter-select {
+            width: 196px;
+            flex: 0 0 196px;
+            height: 38px;
+            padding: 0 12px;
+            margin: 0;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.2;
             border: 1px solid var(--border);
-            border-radius: 7px;
+            border-radius: 8px;
             background: var(--surface);
             color: var(--text);
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+
+        .ops-card-toolbar .ops-filter-group select.status-filter-select:focus {
+            outline: none;
+            border-color: var(--green-500);
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.14);
+        }
+
+        @media (max-width: 820px) {
+            .ops-card-toolbar .ops-filter-group {
+                width: 100%;
+                margin-left: 0;
+                flex-wrap: wrap;
+            }
+            .ops-card-toolbar .search-box-wrap {
+                flex: 1 1 220px;
+                width: auto;
+            }
+            .ops-card-toolbar .ops-filter-group select.status-filter-select {
+                flex: 1 1 180px;
+                width: auto;
+            }
+        }
+
+        /* Driver Current Location Cell */
+        .driver-loc-cell {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            max-width: 230px;
+        }
+
+        .driver-loc-main {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .driver-loc-main.is-empty {
+            color: var(--text-muted);
+            font-weight: 500;
+            font-style: italic;
+        }
+
+        .driver-loc-meta {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--text-muted);
+            flex-wrap: wrap;
+        }
+
+        .loc-source-tag {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+
+        .loc-source-tag.disposal {
+            background: #ecfdf5;
+            color: #15803d;
+            border-color: #bbf7d0;
+        }
+
+        [data-theme="dark"] .loc-source-tag {
+            background: #132a48;
+            color: #93c5fd;
+            border-color: #1d4375;
+        }
+
+        [data-theme="dark"] .loc-source-tag.disposal {
+            background: #11331e;
+            color: #86efac;
+            border-color: #1b532f;
+        }
+
+        .weight-summary-btn {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+            background: transparent;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .weight-summary-btn:hover .weight-pill-subtle {
+            border-color: var(--green-500);
+            box-shadow: 0 2px 6px rgba(22, 163, 74, 0.14);
         }
 
         /* Table Responsive with Sticky Headers */
@@ -610,7 +901,7 @@
         <main class="main-content">
             <!-- Compact, Streamlined Top Header with Title, Live Sync, and Primary Action Button -->
             <header class="topbar">
-                <h2>Fleet Equipment &amp; Operations</h2>
+                <h2>Monitor Truck</h2>
                 <div id="topbar-user"></div>
             </header>
 
@@ -627,44 +918,48 @@
                             </div>
                             <div class="exec-header-title-wrap">
                                 <div class="exec-header-title-row">
-                                    <h2>Fleet Monitoring &amp; Logistics</h2>
+                                    <h2>Monitor Truck &amp; Route Dispatch</h2>
                                     <span class="exec-clenro-pill">CLENRO Operations</span>
                                 </div>
-                                <p class="exec-header-subtitle">Real-Time Vehicle Tracking &bull; City Environment &amp; Natural Resources Office &bull; Cagayan de Oro City</p>
+                                <p class="exec-header-subtitle">Real-Time Truck Tracking &bull; City Environment &amp; Natural Resources Office &bull; Cagayan de Oro City</p>
                             </div>
                         </div>
 
                         <div class="exec-header-right">
+                            <button type="button" class="exec-btn-brief" onclick="openDeployScheduleModal(null)" style="background:#0284c7;border-color:#38bdf8;color:#fff;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                                Assign Route Schedule
+                            </button>
                             <button type="button" class="exec-btn-brief" onclick="openLogWeightModal()">
                                 Log Disposal Weight
                             </button>
                             <button class="exec-btn-brief" onclick="openModal()" id="btn-banner-add-vehicle" style="background:#22c55e;border-color:#4ade80;color:#fff;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                Add Vehicle
+                                Add Truck
                             </button>
                         </div>
                     </div>
 
-                    <!-- 4 Executive KPI Cards (Image 3 Template) -->
+                    <!-- 4 Aligned Executive KPI Cards -->
                     <div class="exec-stats-grid">
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable kpi-active" id="kpi-trucks-all" onclick="setTruckStatusFilter('all')" title="Show all registered trucks">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">TOTAL FLEET ACTIVE</span>
+                                <span class="exec-kpi-label">TOTAL REGISTERED TRUCKS</span>
                                 <div class="exec-icon-circle green">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13" rx="2"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-total-trucks">6 Units</span>
-                                <span class="exec-tag green">Dispatched</span>
+                                <span class="exec-kpi-val" id="stat-total-trucks">0</span>
+                                <span class="exec-tag green" id="stat-total-trucks-tag">Units</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Municipal waste transport units</span>
+                                <span>Municipal fleet</span>
                                 <span class="bold-green">Operational</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable" id="kpi-trucks-on_route" onclick="toggleTruckStatusChip('on_route')" title="Filter units currently on route">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">ACTIVE ON ROUTES</span>
                                 <div class="exec-icon-circle blue">
@@ -672,100 +967,89 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-active-routes">3 Units</span>
-                                <span class="exec-tag blue">GPS Tracked</span>
+                                <span class="exec-kpi-val" id="stat-active-routes">0</span>
+                                <span class="exec-tag blue">Live Status</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Collecting in designated sectors</span>
+                                <span>Designated sectors</span>
                                 <span class="bold-blue">In Transit</span>
                             </div>
                         </div>
 
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">DISPOSAL TONNAGE</span>
+                                <span class="exec-kpi-label">TOTAL WASTE COLLECTED</span>
                                 <div class="exec-icon-circle green">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-total-weight">12.9 Tons</span>
-                                <span class="exec-tag green">Weighbridge</span>
+                                <span class="exec-kpi-val" id="stat-total-weight">0.00</span>
+                                <span class="exec-tag green">Tons Logged</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Live weight logged by drivers</span>
-                                <span class="bold-green">Verified</span>
+                                <span>Completed runs</span>
+                                <span class="bold-green">Synced</span>
                             </div>
                         </div>
 
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">FIELD WASTE LOGS</span>
+                                <span class="exec-kpi-label">COLLECTION RECORDS</span>
                                 <div class="exec-icon-circle purple">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-collection-logs-count">2 Entries</span>
-                                <span class="exec-tag purple">Synced</span>
+                                <span class="exec-kpi-val" id="stat-collection-logs-count">0</span>
+                                <span class="exec-tag purple">Route Linked</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Verified collection trip entries</span>
+                                <span>Route locations</span>
                                 <span class="bold-dark">Audit Ready</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Fast Visual Fleet Status Distribution Bar (Image 3 Template) -->
-                    <div class="analytics-chart-card">
-                        <div class="chart-card-header">
-                            <div class="chart-header-left">
-                                <div class="chart-header-icon market-icon">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-                                </div>
-                                <div>
-                                    <h3>Fleet Readiness &amp; Route Deployment</h3>
-                                    <p class="chart-header-sub">Live breakdown of active collection units vs standby and maintenance</p>
-                                </div>
+                    <!-- Compact Single-Strip Fleet Readiness Bar -->
+                    <div class="fleet-readiness-strip">
+                        <div class="fleet-readiness-top">
+                            <div class="fleet-readiness-title">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--green-700)" stroke-width="2.2"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                                <span>Fleet Readiness &amp; Route Deployment</span>
+                                <span class="exec-tag green" id="fleet-readiness-badge">0% Operational</span>
                             </div>
-                            <span class="chart-badge badge-green" id="fleet-readiness-badge">83% Operational</span>
+                            <div class="fleet-readiness-legend">
+                                <button type="button" class="fleet-legend-chip" id="fleet-chip-on_route" onclick="toggleTruckStatusChip('on_route')" title="Filter units on route"><span class="fleet-legend-dot" style="background:#0284c7;"></span>On Route: <strong id="fleet-leg-route" style="color:var(--text);">0</strong></button>
+                                <button type="button" class="fleet-legend-chip" id="fleet-chip-available" onclick="toggleTruckStatusChip('available')" title="Filter available units"><span class="fleet-legend-dot" style="background:#16a34a;"></span>Available: <strong id="fleet-leg-avail" style="color:var(--text);">0</strong></button>
+                                <button type="button" class="fleet-legend-chip" id="fleet-chip-maintenance" onclick="toggleTruckStatusChip('maintenance')" title="Filter units under maintenance"><span class="fleet-legend-dot" style="background:#f59e0b;"></span>Maintenance: <strong id="fleet-leg-maint" style="color:var(--text);">0</strong></button>
+                            </div>
                         </div>
-                        <div class="analytics-chart-body" style="padding: 12px 18px;">
-                            <div class="stacked-bar-wrap">
-                                <div class="stacked-bar-track">
-                                    <div class="stacked-bar-segment" id="fleet-seg-route" style="width: 50%; background: #0284c7;" title="On Route"></div>
-                                    <div class="stacked-bar-segment" id="fleet-seg-avail" style="width: 33%; background: #16a34a;" title="Available"></div>
-                                    <div class="stacked-bar-segment" id="fleet-seg-maint" style="width: 17%; background: #f59e0b;" title="Maintenance / Inactive"></div>
-                                </div>
-                                <div class="stacked-bar-legend">
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#0284c7;"></span>On Route: <strong id="fleet-leg-route">3</strong></span>
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#16a34a;"></span>Available: <strong id="fleet-leg-avail">2</strong></span>
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#f59e0b;"></span>Maintenance: <strong id="fleet-leg-maint">1</strong></span>
-                                </div>
-                            </div>
+                        <div class="fleet-progress-bar">
+                            <div class="fleet-progress-seg" id="fleet-seg-route" style="background:#0284c7;" onclick="toggleTruckStatusChip('on_route')" title="On Route"></div>
+                            <div class="fleet-progress-seg" id="fleet-seg-avail" style="background:#16a34a;" onclick="toggleTruckStatusChip('available')" title="Available"></div>
+                            <div class="fleet-progress-seg" id="fleet-seg-maint" style="background:#f59e0b;" onclick="toggleTruckStatusChip('maintenance')" title="Maintenance"></div>
                         </div>
                     </div>
 
-                <!-- Multi-Table Organization: Tab Switcher prevents endless vertical scrolling -->
+                <!-- Streamlined Fleet Units & Status Operations Table -->
                 <div class="ops-card">
                     <div class="ops-card-toolbar">
-                        <div class="ops-tabs" role="tablist">
-                            <button class="ops-tab-btn active" id="tab-btn-fleet" onclick="switchOpsTab('fleet')" role="tab" aria-selected="true">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                                <span>Fleet Units &amp; Status</span>
-                                <span class="ops-tab-badge" id="badge-fleet-count">0</span>
-                            </button>
-                            <button class="ops-tab-btn" id="tab-btn-weights" onclick="switchOpsTab('weights')" role="tab" aria-selected="false">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v20M18 2v20M2 6h20M2 18h20"></path><circle cx="12" cy="12" r="4"></circle></svg>
-                                <span>Real-Time Disposal Logs</span>
-                                <span class="ops-tab-badge" id="badge-weights-tonnage">0.0 t</span>
-                            </button>
+                        <div class="ops-toolbar-title-wrap">
+                            <div class="ops-toolbar-icon">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13" rx="2"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                            </div>
+                            <h3 class="ops-toolbar-heading">Registered Trucks &amp; Live Status</h3>
+                            <div class="ops-toolbar-badges">
+                                <span class="ops-tab-badge" id="badge-fleet-count">0 Units</span>
+                                <span class="ops-tab-badge secondary" id="badge-weights-tonnage">0.00 t Collected</span>
+                            </div>
                         </div>
 
                         <div class="ops-filter-group">
                             <div class="search-box-wrap">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                <input type="text" id="ops-search" class="search-box-input" placeholder="Search plate, driver, zone..." oninput="handleOpsSearch()">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                <input type="text" id="ops-search" class="search-box-input" placeholder="Search plate, driver, zone, location..." oninput="handleOpsSearch()">
                             </div>
                             <select id="ops-status-filter" class="status-filter-select" onchange="handleOpsFilter()">
                                 <option value="all">All Operating Statuses</option>
@@ -777,43 +1061,22 @@
                         </div>
                     </div>
 
-                    <!-- TAB 1: FLEET UNITS TABLE -->
-                    <div id="view-fleet-tab" class="ops-table-container">
-                        <table class="ops-table">
+                    <!-- FLEET UNITS TABLE -->
+                    <div id="view-fleet-tab" class="ops-table-container table-responsive">
+                        <table class="ops-table table module-table">
                             <thead>
                                 <tr>
-                                    <th>Vehicle &amp; Equipment</th>
+                                    <th>Truck &amp; Plate</th>
                                     <th>Assigned Personnel</th>
                                     <th>Designated Zone</th>
                                     <th>Operating Status</th>
-                                    <th>Logged Waste</th>
-                                    <th>Last Known Location</th>
+                                    <th>Total Collected</th>
+                                    <th>Current Location</th>
                                     <th style="text-align: right;">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="table-body">
-                                <tr><td colspan="7" class="empty-state" style="text-align:center; padding: 24px;">Loading fleet data...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- TAB 2: FIELD COLLECTION WEIGHT LOGS (Integrated inside switcher) -->
-                    <div id="view-weights-tab" class="ops-table-container" style="display: none;">
-                        <table class="ops-table">
-                            <thead>
-                                <tr>
-                                    <th>Timestamp</th>
-                                    <th>Personnel &amp; Vehicle</th>
-                                    <th>Barangay Location</th>
-                                    <th>Disposal Weight</th>
-                                    <th>Category</th>
-                                    <th>Verification State</th>
-                                    <th style="text-align: center;">Photo Evidence</th>
-                                    <th>Driver Field Notes</th>
-                                </tr>
-                            </thead>
-                            <tbody id="weights-table-body">
-                                <tr><td colspan="8" class="empty-state" style="text-align:center; padding: 24px;">Loading driver collection weights...</td></tr>
+                                <tr><td colspan="7" class="empty-state" style="text-align:center; padding: 24px;">Loading trucks...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -829,7 +1092,7 @@
             <div class="modal-top-bar" style="padding: 16px 22px; background: linear-gradient(135deg, #15803d, #166534); color: #fff; display: flex; justify-content: space-between; align-items: center;">
                 <h3 id="modal-title" style="margin: 0; font-size: 17px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                    Register Municipal Solid Waste Truck
+                    Register Solid Waste Truck
                 </h3>
                 <span class="close-btn" onclick="closeModal()" style="color: #fff; font-size: 24px; cursor: pointer;">&times;</span>
             </div>
@@ -885,20 +1148,13 @@
                         <label>Assigned Fleet Driver</label>
                         <select id="driver_id" class="form-control">
                             <option value="">-- Select Driver --</option>
-                            <option value="1">Danilo Ramos (Compactor Heavy)</option>
-                            <option value="2">Rodrigo Villanueva (Arm-Roll Hooklift)</option>
-                            <option value="3">Nestor Cabunoc (Mini Dump)</option>
-                            <option value="4">Juan Driver (City Driver)</option>
-                            <option value="5">Carlos Mendoza (Dump Hauler)</option>
                         </select>
                     </div>
 
                     <div class="form-group">
                         <label>Fleet Partner / Hauler</label>
                         <select id="contractor_id" class="form-control">
-                            <option value="1">CLENRO In-House City Fleet</option>
-                            <option value="2">IPM CDO Urban Waste Haulers Inc.</option>
-                            <option value="3">City Engineer's Motorpool &amp; Heavy Equipment</option>
+                            <option value="">CLENRO In-House City Fleet</option>
                         </select>
                     </div>
                 </div>
@@ -918,14 +1174,14 @@
                     </div>
 
                     <div class="form-group">
-                        <label>GPS Transponder Tracker Code</label>
-                        <input type="text" id="gps_code" class="form-control" placeholder="e.g. GPS-CDO-092">
+                        <label>Initial Current Location (Optional)</label>
+                        <input type="text" id="current_location_input" class="form-control" placeholder="e.g. Barangay 12 or CLENRO Depot (updated live by driver)">
                     </div>
                 </div>
 
                 <div style="display:flex; justify-content:flex-end; gap:10px; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 16px;">
                     <button type="button" class="btn" onclick="closeModal()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); width:auto; padding:8px 18px;">Cancel</button>
-                    <button type="submit" class="btn" style="background:linear-gradient(135deg, #16a34a, #15803d); color:#fff; width:auto; padding:8px 24px; font-weight:700;">Save Vehicle</button>
+                    <button type="submit" class="btn" style="background:linear-gradient(135deg, #16a34a, #15803d); color:#fff; width:auto; padding:8px 24px; font-weight:700;">Save Truck</button>
                 </div>
             </form>
         </div>
@@ -957,50 +1213,26 @@
         </div>
     </div>
 
-    <!-- Interactive Location Preview Modal -->
-    <div id="location-modal" class="modal">
-        <div class="modal-content" style="max-width: 580px;">
-            <div class="modal-header">
-                <h3 id="loc-modal-title" style="display:flex; align-items:center; gap:6px;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                    Live GPS Telemetry
+    <!-- Truck Collection Total & Connected Route Summary Modal -->
+    <div id="truck-disposal-modal" class="modal">
+        <div class="modal-content" style="max-width: 640px; padding: 0; overflow: hidden; border-radius: 14px; max-height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-top-bar" style="padding: 16px 22px; background: linear-gradient(135deg, #15803d, #166534); color: #fff; display: flex; justify-content: space-between; align-items: center;">
+                <h3 id="disposal-modal-title" style="margin: 0; font-size: 16px; font-weight: 700; color: #fff;">
+                    Truck Collection Total &amp; Route Summary
                 </h3>
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <span class="close-btn" onclick="closeLocationModal()">&times;</span>
-                </div>
+                <span class="close-btn" onclick="closeTruckDisposalModal()" style="color: #fff; font-size: 24px; cursor: pointer;">&times;</span>
             </div>
-            <div id="loc-modal-content">
-                <p id="loc-modal-desc" style="font-size:12.5px; color:var(--text-muted); margin-bottom: 8px;"></p>
-                
-                <div class="gps-map-preview-box">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <div style="font-size:11px; text-transform:uppercase; color:#86efac; font-weight:700;">Live Coordinate Telemetry</div>
-                        <span id="loc-speed-text" style="font-size:11px; font-weight:700; color:#86efac;">18.5 km/h &bull; Active</span>
-                    </div>
-                    <div class="gps-coord-row">
-                        <span id="loc-coords-text">8.477610, 124.648210</span>
-                        <button type="button" onclick="copyCoordinates()" style="background:transparent; border:none; color:#86efac; cursor:pointer; font-size:11.5px; text-decoration:underline;">Copy</button>
-                    </div>
-                    <div id="loc-time-text" style="font-size:11.5px; opacity:0.8;">Last heartbeat: Just now</div>
-                </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                    <div style="display:flex; gap:8px;">
-                        <button type="button" class="btn" onclick="closeLocationModal()" style="background:transparent; color:var(--text); border:1px solid var(--border); width:auto; padding:8px 14px;">Close</button>
-                        <a id="loc-maps-link" href="#" target="_blank" class="btn" style="background:#15803d; color:#fff; width:auto; padding:8px 18px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                            External Map ↗
-                        </a>
-                    </div>
-                </div>
+            <div id="disposal-modal-body" style="padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+                <!-- Populated dynamically -->
             </div>
         </div>
     </div>
 
-    <!-- Log Field Disposal Weight Modal (Syncs directly to CLENRO Historical DSS Report) -->
+    <!-- Log Field Disposal Weight Modal (Saves weight to DB and calibrates CLENRO Historical Data) -->
     <div id="log-weight-modal" class="modal">
         <div class="modal-content" style="max-width: 480px;">
             <div class="modal-header">
-                <h3>Log Field Disposal Weight (Sync to DSS)</h3>
+                <h3>Log Disposal Weight</h3>
                 <span class="close-btn" onclick="closeLogWeightModal()">&times;</span>
             </div>
             <form id="log-weight-form" onsubmit="handleSaveWeightLog(event)">
@@ -1028,11 +1260,11 @@
                 </div>
                 <div class="form-group">
                     <label>Field Notes</label>
-                    <input type="text" id="weight-notes-input" class="form-control" placeholder="e.g. Weighbridge verified haul synced to DSS">
+                    <input type="text" id="weight-notes-input" class="form-control" placeholder="e.g. Weighbridge verified disposal haul">
                 </div>
                 <div style="display:flex; justify-content: flex-end; gap: 8px; margin-top: 14px;">
                     <button type="button" class="btn" onclick="closeLogWeightModal()" style="background:transparent; color:var(--text); border:1px solid var(--border); width:auto; padding:8px 14px;">Cancel</button>
-                    <button type="submit" class="btn" style="background:#15803d; color:#fff; width:auto; padding:8px 18px; font-weight:700;">Save &amp; Sync to DSS</button>
+                    <button type="submit" id="save-weight-submit-btn" class="btn" style="background:#15803d; color:#fff; width:auto; padding:8px 18px; font-weight:700;">Save Weight</button>
                 </div>
             </form>
         </div>
@@ -1047,125 +1279,192 @@
         </div>
     </div>
 
+    <!-- Assign Route Schedule Modal -->
+    <div id="deploy-schedule-modal" class="modal">
+        <div class="modal-content" style="max-width: 620px; padding: 0; overflow: hidden; border-radius: 14px; max-height: 92vh; overflow-y: auto;">
+            <div class="modal-top-bar" style="padding: 16px 22px; background: linear-gradient(135deg, var(--green-700), var(--green-800)); color: #fff; display: flex; justify-content: space-between; align-items: center;">
+                <h3 id="deploy-sched-modal-title" style="margin: 0; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    Assign Route Schedule
+                </h3>
+                <span class="close-btn" onclick="closeDeployScheduleModal()" style="color: #fff; font-size: 24px; cursor: pointer;">&times;</span>
+            </div>
+
+            <form id="manual-schedule-form" onsubmit="handleManualScheduleSubmit(event)" style="padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 13px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">1. Select Truck *</label>
+                        <select id="manual-sched-truck-id" class="form-control" required style="font-weight: 600;">
+                            <option value="">-- Select Truck --</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">2. Schedule / Route Name *</label>
+                        <input type="text" id="manual-sched-route-name" class="form-control" placeholder="e.g. Special Market Clearing Run" required>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">Start Location *</label>
+                        <input type="text" id="manual-sched-start-loc" class="form-control" value="CLENRO Central Depot" placeholder="Starting dispatch point" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">End Destination *</label>
+                        <input type="text" id="manual-sched-end-loc" class="form-control" value="Pagalungan Sanitary Landfill Facility" placeholder="Final disposal destination" required>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <label style="font-weight: 700;">Collection Stops / Barangays (Comma-Separated or Quick-Add) *</label>
+                    <div style="display:flex; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                        <select id="manual-sched-brgy-picker" class="form-control" style="flex:1; min-width:180px;">
+                            <option value="">-- Quick-add Barangay or Market --</option>
+                        </select>
+                        <button type="button" class="btn" onclick="appendManualScheduleStop()" style="width:auto; padding:0 14px; background:var(--surface-alt); color:var(--green-800); border:1px solid var(--green-300); font-size:12px; font-weight:700; border-radius:8px;">+ Add</button>
+                        <button type="button" class="btn" onclick="quickAddNewBarangayInTrucks()" style="width:auto; padding:0 12px; background:var(--surface); color:var(--green-700); border:1px solid var(--green-600); font-size:12px; font-weight:700; border-radius:8px;" title="Add a barangay outside 1–40">+ New Barangay</button>
+                    </div>
+                    <input type="text" id="manual-sched-stops" class="form-control" placeholder="e.g. Barangay 1, Barangay 4, Cogon Public Market" required>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">Collection Date *</label>
+                        <input type="date" id="manual-sched-date" class="form-control" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">Start Time *</label>
+                        <input type="time" id="manual-sched-start-time" class="form-control" value="07:00" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">Est. Duration (Mins)</label>
+                        <input type="number" id="manual-sched-duration" class="form-control" min="15" max="720" step="5" value="120">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-weight: 700;">Dispatch Notes (Optional)</label>
+                        <input type="text" id="manual-sched-notes" class="form-control" placeholder="Custom instructions for the driver...">
+                    </div>
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer; margin: 18px 0 0; white-space:nowrap;">
+                        <input type="checkbox" id="manual-sched-now" checked style="width:auto;">
+                        Set Truck "On Route" Now
+                    </label>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+                    <button type="button" class="btn" onclick="closeDeployScheduleModal()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); width:auto; padding:8px 16px;">Cancel</button>
+                    <button type="submit" id="manual-sched-submit-btn" class="btn" style="background:linear-gradient(135deg, #0284c7, #0369a1); color:#fff; width:auto; padding:8px 20px; font-weight:700;">Save Schedule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="js/app.js"></script>
     <script>
         const endpoint = '/trucks';
 
-        // Local Resilient CDO CLENRO Trucks Dataset
+        // Local Resilient CDO CLENRO Trucks Dataset (fallback only if offline)
         const DEFAULT_TRUCKS = [
             {
                 id: 1, truck_number: 'TRK-01', plate_number: 'KAL-101',
                 truck_type: 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)',
                 driver_name: 'Danilo Ramos', contractor_name: 'IPM CDO Urban Haulers',
                 operating_zone: 'Cogon Market Commercial Zone', status: 'available',
-                capacity: '12 m³ (6.5 MT)', lat: 8.477610, lon: 124.648210, last_update: 'Just now'
+                capacity: '12 m³ (6.5 MT)', current_location: 'Cogon Market', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
             },
             {
                 id: 2, truck_number: 'TRK-02', plate_number: 'KAL-102',
                 truck_type: 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)',
                 driver_name: 'Nestor Cabunoc', contractor_name: 'IPM CDO Urban Haulers',
                 operating_zone: 'Sector East (Brgy 21–30)', status: 'on_route',
-                capacity: '10 m³ (5.2 MT)', lat: 8.478150, lon: 124.647650, last_update: '2m ago'
+                capacity: '10 m³ (5.2 MT)', current_location: 'Barangay 24', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
             },
             {
                 id: 3, truck_number: 'TRK-03', plate_number: 'KAL-103',
                 truck_type: 'Mini Dump Truck (3–4 cu.m / Narrow Alley Collector)',
                 driver_name: 'City Sweep Team #2', contractor_name: 'CLENRO In-House Fleet',
                 operating_zone: 'Sector North (Brgy 1–10)', status: 'on_route',
-                capacity: '4 m³ (2.0 MT)', lat: 8.474500, lon: 124.643200, last_update: '4m ago'
+                capacity: '4 m³ (2.0 MT)', current_location: 'Barangay 4', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
             },
             {
                 id: 4, truck_number: 'TRK-04', plate_number: 'KAL-104',
                 truck_type: 'Arm-Roll / Hook Lift Truck (Market Bulk Bin Carrier)',
                 driver_name: 'Rodrigo Villanueva', contractor_name: 'IPM CDO Urban Haulers',
                 operating_zone: 'Carmen Market Commercial Zone', status: 'available',
-                capacity: '14 m³ (7.2 MT)', lat: 8.483100, lon: 124.636400, last_update: '15m ago'
-            },
-            {
-                id: 5, truck_number: 'TRK-05', plate_number: 'LGU-9015',
-                truck_type: 'Street Sweeper Vacuum Truck (Arterial Road Cleaner)',
-                driver_name: 'Arlene Macasero', contractor_name: 'CLENRO In-House Fleet',
-                operating_zone: 'Sector Commercial (Brgy 31–40)', status: 'on_route',
-                capacity: '6 m³ (3.0 MT)', lat: 8.476890, lon: 124.648950, last_update: '8m ago'
-            },
-            {
-                id: 6, truck_number: 'TRK-06', plate_number: 'SJC-7734',
-                truck_type: 'Open Dump Truck (10-Wheeler / 20T Landfill Transfer)',
-                driver_name: 'Carlos Mendoza', contractor_name: 'City Engineers Office',
-                operating_zone: 'Emergency Riverbank Sweep', status: 'maintenance',
-                capacity: '18 m³ (10.0 MT)', lat: 8.483900, lon: 124.639100, last_update: '1h ago'
+                capacity: '14 m³ (7.2 MT)', current_location: 'Carmen Market', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
             }
         ];
 
-        let trucksList = JSON.parse(localStorage.getItem('clenro_trucks_roster')) || DEFAULT_TRUCKS;
-        let weightsList = [];
-        let currentTab = 'fleet';
-        let searchQuery = '';
-        let statusFilter = 'all';
-
-        function saveLocalTrucks() {
-            localStorage.setItem('clenro_trucks_roster', JSON.stringify(trucksList));
+        function loadInitialCachedTrucks() {
+            try {
+                const raw = JSON.parse(localStorage.getItem('clenro_trucks_roster') || 'null');
+                if (Array.isArray(raw)) return raw;
+            } catch (e) {}
+            return [];
         }
 
-        // Segmented Multi-Table Tab Switcher
-        function switchOpsTab(tabKey) {
-            currentTab = tabKey;
-            const btnFleet = document.getElementById('tab-btn-fleet');
-            const btnWeights = document.getElementById('tab-btn-weights');
-            const viewFleet = document.getElementById('view-fleet-tab');
-            const viewWeights = document.getElementById('view-weights-tab');
+        let trucksList = loadInitialCachedTrucks();
+        let searchQuery = '';
+        let statusFilter = 'all';
+        let fleetTotalWeightCollected = null;
+        let fleetTotalCollectionLogs = null;
+        let driverOptionsList = [];
+        let contractorOptionsList = [];
 
-            if (tabKey === 'fleet') {
-                btnFleet.classList.add('active');
-                btnFleet.setAttribute('aria-selected', 'true');
-                btnWeights.classList.remove('active');
-                btnWeights.setAttribute('aria-selected', 'false');
-                viewFleet.style.display = 'block';
-                viewWeights.style.display = 'none';
-            } else {
-                btnWeights.classList.add('active');
-                btnWeights.setAttribute('aria-selected', 'true');
-                btnFleet.classList.remove('active');
-                btnFleet.setAttribute('aria-selected', 'false');
-                viewFleet.style.display = 'none';
-                viewWeights.style.display = 'block';
-            }
-            filterAndRender();
+        function saveLocalTrucks() {
+            try {
+                localStorage.setItem('clenro_trucks_roster', JSON.stringify(trucksList));
+            } catch (e) {}
         }
 
         function handleOpsSearch() {
-            searchQuery = (document.getElementById('ops-search').value || '').trim().toLowerCase();
+            const input = document.getElementById('ops-search');
+            searchQuery = (input ? input.value : '').trim().toLowerCase();
             filterAndRender();
         }
 
+        function setTruckStatusFilter(st) {
+            const sel = document.getElementById('ops-status-filter');
+            if (sel) sel.value = st;
+            statusFilter = st;
+            filterAndRender();
+        }
+
+        function toggleTruckStatusChip(st) {
+            setTruckStatusFilter(statusFilter === st ? 'all' : st);
+        }
+
         function handleOpsFilter() {
-            statusFilter = document.getElementById('ops-status-filter').value;
+            const sel = document.getElementById('ops-status-filter');
+            statusFilter = sel ? sel.value : 'all';
             filterAndRender();
         }
 
         function filterAndRender() {
             closeAllActionMenus();
-            if (currentTab === 'fleet') {
-                let filtered = trucksList.filter(item => {
-                    const matchesSearch = !searchQuery || 
-                        (item.plate_number && item.plate_number.toLowerCase().includes(searchQuery)) ||
-                        (item.truck_number && item.truck_number.toLowerCase().includes(searchQuery)) ||
-                        (item.driver_name && item.driver_name.toLowerCase().includes(searchQuery)) ||
-                        (item.operating_zone && item.operating_zone.toLowerCase().includes(searchQuery));
-                    
-                    const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
-                    return matchesSearch && matchesStatus;
-                });
-                renderFleetTable(filtered);
-            } else {
-                let filteredLogs = weightsList.filter(log => {
-                    const driver = (log.driver ? log.driver.name : (log.driver_name || '')).toLowerCase();
-                    const truck = (log.truck ? (log.truck.truck_number + ' ' + log.truck.plate_number) : '').toLowerCase();
-                    const brgy = (log.barangay_name || '').toLowerCase();
-                    return !searchQuery || driver.includes(searchQuery) || truck.includes(searchQuery) || brgy.includes(searchQuery);
-                });
-                renderWeightsTable(filteredLogs);
-            }
+            document.getElementById('kpi-trucks-all')?.classList.toggle('kpi-active', statusFilter === 'all');
+            document.getElementById('kpi-trucks-on_route')?.classList.toggle('kpi-active', statusFilter === 'on_route');
+            ['on_route', 'available', 'maintenance'].forEach(k => {
+                document.getElementById(`fleet-chip-${k}`)?.classList.toggle('active', statusFilter === k);
+            });
+            const filtered = trucksList.filter(item => {
+                const matchesSearch = !searchQuery ||
+                    (item.plate_number && item.plate_number.toLowerCase().includes(searchQuery)) ||
+                    (item.truck_number && item.truck_number.toLowerCase().includes(searchQuery)) ||
+                    (item.driver_name && item.driver_name.toLowerCase().includes(searchQuery)) ||
+                    (item.operating_zone && item.operating_zone.toLowerCase().includes(searchQuery)) ||
+                    (item.current_location && item.current_location.toLowerCase().includes(searchQuery));
+
+                const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
+                return matchesSearch && matchesStatus;
+            });
+            renderFleetTable(filtered);
         }
 
         function getShortTypeName(typeStr) {
@@ -1189,70 +1488,121 @@
             return st || 'Available';
         }
 
-        function formatLocationLabel(item) {
-            if (item.lat && item.lon) {
-                const zoneShort = (item.operating_zone || 'Poblacion').split(' ')[0].replace(/[^a-zA-Z]/g, '');
-                return `${zoneShort} (${Number(item.lat).toFixed(3)}, ${Number(item.lon).toFixed(3)})`;
-            }
-            return 'In Depot';
+        function formatRelativeTime(isoValue) {
+            if (!isoValue) return '';
+            const dt = new Date(isoValue);
+            if (Number.isNaN(dt.getTime())) return String(isoValue);
+            const diffSec = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 1000));
+            if (diffSec < 60) return 'Just now';
+            if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+            if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+            return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         }
 
-        // Render Merged, Uncluttered Fleet Table Rows
+        function renderCurrentLocationCell(item) {
+            const locText = (item.current_location || '').trim();
+            if (!locText) {
+                return `
+                    <div class="driver-loc-cell">
+                        <span class="driver-loc-main is-empty">Awaiting driver input</span>
+                        <span class="driver-loc-meta">Driver updates from mobile app</span>
+                    </div>
+                `;
+            }
+
+            const isDisposalLinked = item.current_location_source === 'disposal_log';
+            const sourceLabel = isDisposalLinked ? 'Disposal Log' : (item.current_location_source === 'route_stop' ? 'Route Stop' : 'Driver Input');
+            const updatedLabel = formatRelativeTime(item.location_updated_at);
+
+            return `
+                <div class="driver-loc-cell">
+                    <span class="driver-loc-main">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="${isDisposalLinked ? '#15803d' : '#1d4ed8'}" stroke-width="2.4" style="flex-shrink:0;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        <span>${escapeHtml(locText)}</span>
+                    </span>
+                    <span class="driver-loc-meta">
+                        <span class="loc-source-tag ${isDisposalLinked ? 'disposal' : ''}">${escapeHtml(sourceLabel)}</span>
+                        ${updatedLabel ? `<span>&bull; ${escapeHtml(updatedLabel)}</span>` : ''}
+                    </span>
+                </div>
+            `;
+        }
+
+        function renderTotalCollectedCell(item) {
+            const totalWeight = Number(item.total_weight || 0);
+            const pendingCount = Number(item.pending_logs_count || 0);
+            const logsCount = Number(item.logs_count || 0);
+            const todayWeight = Number(item.today_weight || 0);
+
+            let subLine = 'No collections yet';
+            if (pendingCount > 0) {
+                subLine = `<span style="color:#b45309; font-weight:700;">${pendingCount} active &bull; Click to finalize</span>`;
+            } else if (logsCount > 0) {
+                const todayTag = todayWeight > 0 ? ` &bull; ${todayWeight.toFixed(2)} t today` : '';
+                subLine = `${logsCount} log${logsCount === 1 ? '' : 's'} totaled${todayTag}`;
+            }
+
+            return `
+                <button type="button" class="weight-summary-btn" onclick="openTruckDisposalModal(${item.id})" title="View connected route disposal summary &amp; totals">
+                    <span class="weight-pill-subtle">${totalWeight.toFixed(2)} t</span>
+                    <span class="cell-secondary" style="white-space:normal;">${subLine}</span>
+                </button>
+            `;
+        }
+
+        // Render Streamlined Fleet Table Rows (Direct Display on Page Load)
         function renderFleetTable(data) {
             const tbody = document.getElementById('table-body');
             if (!tbody) return;
 
-            if (data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="empty-state" style="text-align:center; padding:28px;">No matching fleet equipment found.</td></tr>';
+            if (!Array.isArray(data) || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state" style="text-align:center; padding:28px;">No matching trucks found.</td></tr>';
                 return;
             }
 
             tbody.innerHTML = data.map(item => {
-                const itemJson = JSON.stringify(item).replace(/'/g, "&#39;");
-                const weightVal = item.total_weight ? Number(item.total_weight).toFixed(2) : '0.00';
-                const locLabel = formatLocationLabel(item);
-
                 return `
                     <tr>
-                        <!-- 1. MERGED: Primary Plate # on top, Code & Type muted below -->
+                        <!-- 1. Vehicle & Equipment -->
                         <td>
                             <div class="cell-stacked">
                                 <span class="cell-primary">${escapeHtml(item.plate_number)}</span>
-                                <span class="cell-secondary">${escapeHtml(item.truck_number)} • ${escapeHtml(getShortTypeName(item.truck_type))}</span>
+                                <span class="cell-secondary">${escapeHtml(item.truck_number)} &bull; ${escapeHtml(getShortTypeName(item.truck_type))}</span>
                             </div>
                         </td>
 
-                        <!-- 2. MERGED: Driver Name bold, Partner/Contractor muted below -->
+                        <!-- 2. Assigned Personnel -->
                         <td>
-                            <div class="cell-stacked">
-                                <span class="cell-primary">${escapeHtml(item.driver_name || 'Unassigned')}</span>
-                                <span class="cell-secondary">${escapeHtml(item.contractor_name || 'CLENRO In-House')}</span>
+                            <div style="display:flex; align-items:center; gap:9px;">
+                                ${typeof renderUserAvatarHtml === 'function' ? renderUserAvatarHtml(item.driver_obj || (item.driver_avatar_url ? { avatar_url: item.driver_avatar_url, name: item.driver_name } : null), item.driver_name || 'Unassigned', { role: 'driver', size: 32 }) : ''}
+                                <div class="cell-stacked">
+                                    <span class="cell-primary">${escapeHtml(item.driver_name || 'Unassigned')}${item.driver_employee_code ? ` <span style="font-size:10.5px; font-weight:600; color:var(--green-700);">(${escapeHtml(item.driver_employee_code)})</span>` : ''}</span>
+                                    <span class="cell-secondary">${escapeHtml(item.contractor_name || 'CLENRO In-House')}${item.driver_phone ? ` &bull; ${escapeHtml(item.driver_phone)}` : ''}</span>
+                                </div>
                             </div>
                         </td>
 
-                        <!-- 3. Operating Zone -->
+                        <!-- 3. Designated Zone -->
                         <td>
                             <span style="font-size: 12.5px; font-weight: 500;">${escapeHtml(item.operating_zone || 'Poblacion Core')}</span>
                         </td>
 
-                        <!-- 4. Soft Tinted Status Badge (Clickable for quick status change) -->
+                        <!-- 4. Operating Status -->
                         <td>
-                            <button type="button" class="status-chip chip-${item.status}" onclick="openStatusModal(${item.id}, '${item.status}')" title="Click to update status">
-                                <span class="status-chip-dot"></span>
+                            <button type="button" class="status-pill ${item.status === 'available' ? 'status-pill-green' : item.status === 'on_route' ? 'status-pill-blue' : item.status === 'maintenance' ? 'status-pill-orange' : 'status-pill-gray'}" onclick="openStatusModal(${item.id}, '${escapeHtml(item.status)}')" title="Click to update status">
+                                <span class="status-pill-dot"></span>
                                 <span>${formatStatusLabel(item.status)}</span>
                             </button>
                         </td>
 
-                        <!-- 5. Tonnage -->
+                        <!-- 5. Total Collected Waste (Summed across full collection logs) -->
                         <td>
-                            <span class="weight-pill-subtle">${weightVal} t</span>
+                            ${renderTotalCollectedCell(item)}
                         </td>
 
-                        <!-- 6. Human-Readable Location Link with Map Modal Trigger -->
+                        <!-- 6. Driver-Inputted Current Location (Connected to Disposal Logs) -->
                         <td>
-                            <button type="button" class="location-link-btn" onclick="openLocationModal('${escapeHtml(item.plate_number)}', ${item.lat || 8.477610}, ${item.lon || 124.648210}, '${escapeHtml(item.operating_zone || 'Poblacion')}', '${escapeHtml(item.last_update || 'Recent')}')" title="Click to inspect GPS coordinates">
-                                ${escapeHtml(locLabel)}
-                            </button>
+                            ${renderCurrentLocationCell(item)}
                         </td>
 
                         <!-- 7. Consolidated 3-Dot Action Menu -->
@@ -1261,22 +1611,26 @@
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="1.5"></circle><circle cx="12" cy="5" r="1.5"></circle><circle cx="12" cy="19" r="1.5"></circle></svg>
                             </button>
                             <div class="action-popover" id="popover-${item.id}">
-                                <button type="button" class="action-popover-item" onclick="focusSpecificTruck('${escapeHtml(item.plate_number)}')">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
-                                    Locate on Live Map
+                                <button type="button" class="action-popover-item" onclick="openDeployScheduleModal(${item.id})">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                                    Assign Route Schedule
                                 </button>
-                                <button type="button" class="action-popover-item" onclick='editItem(${itemJson})'>
+                                <button type="button" class="action-popover-item" onclick="openTruckDisposalModal(${item.id})">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                                    Collection Totals
+                                </button>
+                                <button type="button" class="action-popover-item" onclick="editItemById(${item.id})">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    Edit Equipment
+                                    Edit Truck
                                 </button>
-                                <button type="button" class="action-popover-item" onclick="openStatusModal(${item.id}, '${item.status}')">
+                                <button type="button" class="action-popover-item" onclick="openStatusModal(${item.id}, '${escapeHtml(item.status)}')">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                                     Change Status
                                 </button>
                                 <div class="popover-divider"></div>
                                 <button type="button" class="action-popover-item danger-item" onclick="deleteItem(${item.id})">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                    Decommission
+                                    Decommission Truck
                                 </button>
                             </div>
                         </td>
@@ -1285,85 +1639,48 @@
             }).join('');
         }
 
-        // Render Merged Weight & Collection Logs Table
-        function renderWeightsTable(logs) {
-            const tbody = document.getElementById('weights-table-body');
-            if (!tbody) return;
-
-            if (!logs || logs.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" class="empty-state" style="text-align:center; padding:24px;">No field collection logs recorded yet. Driver entries transmitted via mobile appear live here.</td></tr>';
-                return;
-            }
-
-            let sumTons = 0;
-            tbody.innerHTML = logs.map(item => {
-                const amount = Number(item.amount_collected) || 0;
-                sumTons += amount;
-                const unit = item.unit || 'tons';
-                const driver = item.driver ? item.driver.name : (item.driver_name || 'Danilo Ramos');
-                const truckText = item.truck ? `${item.truck.plate_number || 'KAL-101'} • ${item.truck.truck_number || 'TRK-01'}` : 'KAL-101 • TRK-01';
-                const brgy = item.barangay_name || 'Barangay Poblacion';
-                const wasteType = item.waste_type || 'Residual';
-                const isFinal = item.is_finalized;
-                const finalBadge = isFinal 
-                    ? '<span class="status-chip chip-available"><span class="status-chip-dot"></span> Finalized</span>' 
-                    : '<span class="status-chip chip-on_route"><span class="status-chip-dot"></span> Field Entry</span>';
-                const dateStr = item.created_at ? new Date(item.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recent';
-                const notes = item.notes ? escapeHtml(item.notes) : '<span style="color:var(--text-muted); font-style:italic;">Standard haul</span>';
-
-                const photoUrl = typeof resolveMediaUrl === 'function' ? resolveMediaUrl(item.photo_url) : item.photo_url;
-                const photoMarkup = photoUrl 
-                    ? `<div class="pickup-thumb-wrap" onclick="openPhotoLightbox('${photoUrl}', 'Proof of Pickup: ${escapeHtml(brgy)} (${amount.toFixed(2)} ${escapeHtml(unit)})')" title="Click to enlarge photo">
-                         <img src="${photoUrl}" alt="Pickup Photo" class="pickup-table-thumb" onerror="this.parentElement.innerHTML='<span style=\\'font-size:11px;color:var(--text-muted);\\'>Unavailable</span>'">
-                         <span class="pickup-thumb-zoom">+</span>
-                       </div>`
-                    : `<span style="font-size:11px; color:var(--text-muted); font-style:italic;">None</span>`;
-
-                return `
-                    <tr>
-                        <td style="white-space:nowrap; font-size:12px; color:var(--text-muted);">${dateStr}</td>
-                        <!-- MERGED: Driver Name on top, Truck code below -->
-                        <td>
-                            <div class="cell-stacked">
-                                <span class="cell-primary">${escapeHtml(driver)}</span>
-                                <span class="cell-secondary">${escapeHtml(truckText)}</span>
-                            </div>
-                        </td>
-                        <td>${escapeHtml(brgy)}</td>
-                        <td><span class="weight-pill-subtle">${amount.toFixed(2)} ${escapeHtml(unit)}</span></td>
-                        <td><span style="font-size:12px; font-weight:600; color:var(--text-muted);">${escapeHtml(wasteType)}</span></td>
-                        <td>${finalBadge}</td>
-                        <td style="text-align:center;">${photoMarkup}</td>
-                        <td style="font-size:12px; max-width:240px; overflow:hidden; text-overflow:ellipsis;">${notes}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            document.getElementById('badge-weights-tonnage').textContent = `${sumTons.toFixed(1)} t`;
-            document.getElementById('stat-total-weight').textContent = `${sumTons.toFixed(1)} Tons`;
-            document.getElementById('stat-collection-logs-count').textContent = `${logs.length} Entries`;
-        }
-
         function updateStats() {
-            const total = trucksList.length || 1;
+            const count = trucksList.length;
+            const total = count || 1;
             const onRoute = trucksList.filter(t => t.status === 'on_route').length;
             const avail = trucksList.filter(t => t.status === 'available').length;
-            const maint = trucksList.length - onRoute - avail;
-            document.getElementById('stat-total-trucks').textContent = `${trucksList.length} Units`;
-            document.getElementById('stat-active-routes').textContent = `${onRoute} Units`;
-            document.getElementById('badge-fleet-count').textContent = `${trucksList.length}`;
+            const maint = count - onRoute - avail;
 
-            const rPct = Math.round((onRoute / total) * 100);
-            const aPct = Math.round((avail / total) * 100);
-            const mPct = Math.max(0, 100 - rPct - aPct);
-            const opPct = Math.round(((onRoute + avail) / total) * 100);
+            const summedTons = fleetTotalWeightCollected !== null
+                ? Number(fleetTotalWeightCollected)
+                : trucksList.reduce((acc, t) => acc + (Number(t.total_weight) || 0), 0);
+            const summedLogs = fleetTotalCollectionLogs !== null
+                ? Number(fleetTotalCollectionLogs)
+                : trucksList.reduce((acc, t) => acc + (Number(t.logs_count) || 0), 0);
+
+            const elTotalTrucks = document.getElementById('stat-total-trucks');
+            if (elTotalTrucks) elTotalTrucks.textContent = count.toLocaleString('en-US');
+            const elTotalTrucksTag = document.getElementById('stat-total-trucks-tag');
+            if (elTotalTrucksTag) elTotalTrucksTag.textContent = count === 1 ? 'Unit' : 'Units';
+            const elActiveRoutes = document.getElementById('stat-active-routes');
+            if (elActiveRoutes) elActiveRoutes.textContent = onRoute.toLocaleString('en-US');
+            const elTotalWeight = document.getElementById('stat-total-weight');
+            if (elTotalWeight) elTotalWeight.textContent = summedTons.toFixed(2);
+            const elLogsCount = document.getElementById('stat-collection-logs-count');
+            if (elLogsCount) elLogsCount.textContent = summedLogs.toLocaleString('en-US');
+
+            const badgeFleet = document.getElementById('badge-fleet-count');
+            if (badgeFleet) badgeFleet.textContent = `${count} Unit${count === 1 ? '' : 's'}`;
+            const badgeTonnage = document.getElementById('badge-weights-tonnage');
+            if (badgeTonnage) badgeTonnage.textContent = `${summedTons.toFixed(2)} t Collected`;
+
+            const exactPct = (n) => count > 0 && n > 0 ? ((n / count) * 100).toFixed(2) : '0';
+            const rPct = count > 0 ? Math.round((onRoute / count) * 100) : 0;
+            const aPct = count > 0 ? Math.round((avail / count) * 100) : 0;
+            const mPct = count > 0 ? Math.round((maint / count) * 100) : 0;
+            const opPct = count > 0 ? Math.round(((onRoute + avail) / count) * 100) : 0;
 
             const segR = document.getElementById('fleet-seg-route');
-            if (segR) segR.style.width = `${rPct}%`;
+            if (segR) { segR.style.width = `${exactPct(onRoute)}%`; segR.title = `On Route: ${onRoute} (${rPct}%)`; }
             const segA = document.getElementById('fleet-seg-avail');
-            if (segA) segA.style.width = `${aPct}%`;
+            if (segA) { segA.style.width = `${exactPct(avail)}%`; segA.title = `Available: ${avail} (${aPct}%)`; }
             const segM = document.getElementById('fleet-seg-maint');
-            if (segM) segM.style.width = `${mPct}%`;
+            if (segM) { segM.style.width = `${exactPct(maint)}%`; segM.title = `Maintenance: ${maint} (${mPct}%)`; }
 
             const legR = document.getElementById('fleet-leg-route');
             if (legR) legR.textContent = onRoute;
@@ -1372,7 +1689,10 @@
             const legM = document.getElementById('fleet-leg-maint');
             if (legM) legM.textContent = maint;
             const badge = document.getElementById('fleet-readiness-badge');
-            if (badge) badge.textContent = `${opPct}% Operational`;
+            if (badge) {
+                badge.className = `exec-tag ${opPct >= 75 ? 'green' : 'amber'}`;
+                badge.textContent = `${opPct}% Operational`;
+            }
         }
 
         // Action Menu Popover Toggle
@@ -1392,48 +1712,129 @@
 
         document.addEventListener('click', closeAllActionMenus);
 
-        // Location Preview Modal
-        let activeCoords = '8.477610, 124.648210';
-        let activeModalPlate = 'KAL-104';
+        function editItemById(id) {
+            const truck = trucksList.find(t => String(t.id) === String(id));
+            if (truck) editItem(truck);
+        }
 
-        function openLocationModal(plate, lat, lon, zone, updateTime) {
-            const modal = document.getElementById('location-modal');
-            activeModalPlate = plate || 'KAL-104';
+        // Per-Truck Collection Total & Connected Route Summary Modal
+        function openTruckDisposalModal(truckId) {
+            closeAllActionMenus();
+            const truck = trucksList.find(t => String(t.id) === String(truckId));
+            if (!truck) return;
 
-            // Check if liveTrackingData has fresher live coordinates for this truck
-            let liveTruck = null;
-            if (typeof liveTrackingData !== 'undefined' && liveTrackingData && Array.isArray(liveTrackingData.trucks)) {
-                liveTruck = liveTrackingData.trucks.find(t => t.plate_number === plate);
-            }
+            const titleEl = document.getElementById('disposal-modal-title');
+            const bodyEl = document.getElementById('disposal-modal-body');
+            if (!titleEl || !bodyEl) return;
 
-            const nLat = (liveTruck && liveTruck.current_location && Number(liveTruck.current_location.latitude)) || Number(lat) || 8.4735;
-            const nLon = (liveTruck && liveTruck.current_location && Number(liveTruck.current_location.longitude)) || Number(lon) || 124.6545;
-            const speedVal = (liveTruck && liveTruck.current_location && liveTruck.current_location.speed) ? `${Number(liveTruck.current_location.speed).toFixed(1)} km/h` : '18.5 km/h';
+            titleEl.textContent = `${truck.truck_number} (${truck.plate_number}) — Collection Totals`;
 
-            activeCoords = `${nLat.toFixed(6)}, ${nLon.toFixed(6)}`;
-            document.getElementById('loc-modal-title').innerHTML = `
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                ${escapeHtml(plate)} Live Location
+            const totalTons = Number(truck.total_weight || 0).toFixed(2);
+            const todayTons = Number(truck.today_weight || 0).toFixed(2);
+            const finalizedTons = Number(truck.finalized_weight ?? truck.total_weight ?? 0).toFixed(2);
+            const pendingTons = Number(truck.pending_weight || 0).toFixed(2);
+            const pendingCount = Number(truck.pending_logs_count || 0);
+            const currentLoc = truck.current_location || 'Awaiting driver input';
+            const recentLogs = Array.isArray(truck.recent_logs) ? truck.recent_logs : [];
+
+            const logsRowsHtml = recentLogs.length > 0
+                ? recentLogs.map(l => {
+                    const dt = l.created_at ? new Date(l.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recent';
+                    const badge = l.is_finalized
+                        ? '<span class="status-pill status-pill-green" style="font-size:10.5px; padding:2px 8px;">Finalized</span>'
+                        : '<span class="status-pill status-pill-orange" style="font-size:10.5px; padding:2px 8px;">Pending Total</span>';
+                    const photoUrl = typeof resolveMediaUrl === 'function' ? resolveMediaUrl(l.photo_url) : l.photo_url;
+                    const photoLink = photoUrl
+                        ? `<button type="button" onclick="openPhotoLightbox('${photoUrl}', '${escapeHtml(l.barangay_name || 'Stop')} (${Number(l.tons || l.amount_collected || 0).toFixed(2)} t)')" style="background:none; border:none; color:#15803d; font-size:11px; font-weight:700; cursor:pointer; text-decoration:underline;">Photo</button>`
+                        : '';
+                    return `
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:var(--surface);">
+                            <div style="min-width:0;">
+                                <div style="font-size:13px; font-weight:700; color:var(--text);">${escapeHtml(l.barangay_name || 'Route Stop')}</div>
+                                <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(dt)} &bull; ${escapeHtml(l.waste_type || 'Residual')}${l.notes ? ` &bull; ${escapeHtml(l.notes)}` : ''} ${photoLink}</div>
+                            </div>
+                            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
+                                <span class="weight-pill-subtle">${Number(l.tons ?? l.amount_collected ?? 0).toFixed(2)} t</span>
+                                ${badge}
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : '<div style="text-align:center; padding:18px; color:var(--text-muted); font-size:12.5px; background:var(--surface-alt); border-radius:9px;">No disposal entries recorded for this truck yet.</div>';
+
+            bodyEl.innerHTML = `
+                <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px;">
+                    <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:10px; padding:12px;">
+                        <div style="font-size:10.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Total Recorded</div>
+                        <div style="font-size:20px; font-weight:800; color:var(--green-800); margin-top:2px;">${totalTons} t</div>
+                        <div style="font-size:11px; color:var(--text-muted);">Finalized: ${finalizedTons} t</div>
+                    </div>
+                    <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:10px; padding:12px;">
+                        <div style="font-size:10.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Collected Today</div>
+                        <div style="font-size:20px; font-weight:800; color:var(--text); margin-top:2px;">${todayTons} t</div>
+                        <div style="font-size:11px; color:var(--text-muted);">${Number(truck.logs_count || 0)} total log(s)</div>
+                    </div>
+                    <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:10px; padding:12px;">
+                        <div style="font-size:10.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Current Location</div>
+                        <div style="font-size:13px; font-weight:800; color:#1d4ed8; margin-top:4px;">${escapeHtml(currentLoc)}</div>
+                        <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(truck.driver_name || 'Unassigned')}</div>
+                    </div>
+                </div>
+
+                ${pendingCount > 0 ? `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; flex-wrap:wrap;">
+                        <div>
+                            <div style="font-size:12.5px; font-weight:800; color:#92400e;">${pendingCount} Unfinalized Stop Log(s) (${pendingTons} t)</div>
+                            <div style="font-size:11.5px; color:#b45309;">Complete full collection to lock all entries and record the total amount collected.</div>
+                        </div>
+                        <button type="button" id="btn-complete-truck-collection" class="btn" onclick="completeTruckFullCollection(${truck.id})" style="width:auto; background:#15803d; color:#fff; padding:8px 14px; font-size:12px; font-weight:700;">
+                            Complete Full Collection
+                        </button>
+                    </div>
+                ` : ''}
+
+                <div>
+                    <div style="font-size:12px; font-weight:800; color:var(--text-muted); text-transform:uppercase; margin-bottom:8px;">Connected Route Disposal Entries</div>
+                    <div style="display:flex; flex-direction:column; gap:8px; max-height:260px; overflow-y:auto;">
+                        ${logsRowsHtml}
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
+                    <button type="button" class="btn" onclick="closeTruckDisposalModal()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); width:auto; padding:8px 16px;">Close</button>
+                </div>
             `;
-            document.getElementById('loc-modal-desc').textContent = `Assigned Sector: ${zone}. Live GPS heartbeat recorded via driver mobile telemetry.`;
-            document.getElementById('loc-coords-text').textContent = activeCoords;
-            const speedEl = document.getElementById('loc-speed-text');
-            if (speedEl) speedEl.textContent = `${speedVal} • Live Stream`;
-            document.getElementById('loc-time-text').textContent = `Last location heartbeat: ${updateTime || 'Just now'}`;
-            document.getElementById('loc-maps-link').href = `https://maps.google.com/?q=${nLat},${nLon}`;
-            modal.classList.add('active');
+
+            document.getElementById('truck-disposal-modal').classList.add('active');
         }
 
-        function closeLocationModal() {
-            document.getElementById('location-modal').classList.remove('active');
+        function closeTruckDisposalModal() {
+            document.getElementById('truck-disposal-modal')?.classList.remove('active');
         }
 
-        function copyCoordinates() {
-            navigator.clipboard.writeText(activeCoords).then(() => {
-                showToast('Coordinates copied to clipboard!', 'success');
-            }).catch(() => {
-                showToast('Coordinates: ' + activeCoords, 'info');
-            });
+        async function completeTruckFullCollection(truckId) {
+            const btn = document.getElementById('btn-complete-truck-collection');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Finalizing...';
+            }
+            try {
+                const res = await apiRequest(`/trucks/${truckId}/complete-collection`, 'POST', {});
+                if (res && res.success) {
+                    showToast(res.message || 'Full collection finalized and recorded as total.', 'success');
+                    closeTruckDisposalModal();
+                    await loadData();
+                } else {
+                    showToast(res?.message || 'Could not finalize collection.', 'error');
+                }
+            } catch (err) {
+                showToast('Error completing collection: ' + (err?.message || 'Request failed'), 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Complete Full Collection';
+                }
+            }
         }
 
         // Photo Lightbox Controls
@@ -1455,130 +1856,140 @@
         window.openPhotoLightbox = openPhotoLightbox;
         window.closePhotoLightbox = closePhotoLightbox;
 
-        // Data Fetching & Sync
-        async function loadData() {
-            // Preserve local DSS truck reallocations if saved
+        function populateFleetFormDropdowns() {
+            const drvSel = document.getElementById('driver_id');
+            if (drvSel && driverOptionsList.length > 0) {
+                const prevVal = drvSel.value;
+                drvSel.innerHTML = '<option value="">-- Unassigned / Pool Driver --</option>' +
+                    driverOptionsList.map(d => {
+                        const codeTag = d.employee_code ? ` (${d.employee_code})` : '';
+                        const zoneTag = d.assigned_zone ? ` • ${d.assigned_zone}` : '';
+                        return `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}${escapeHtml(codeTag)}${escapeHtml(zoneTag)}</option>`;
+                    }).join('');
+                if (prevVal) drvSel.value = prevVal;
+            }
+
+            const conSel = document.getElementById('contractor_id');
+            if (conSel && contractorOptionsList.length > 0) {
+                const prevVal = conSel.value;
+                conSel.innerHTML = '<option value="">CLENRO In-House City Fleet</option>' +
+                    contractorOptionsList.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.company_name)}${c.contractor_code ? ` (${escapeHtml(c.contractor_code)})` : ''}</option>`).join('');
+                if (prevVal) conSel.value = prevVal;
+            }
+        }
+
+        let isLoadingFleet = false;
+        let lastFleetFingerprint = '';
+
+        // Data Fetching & Sync (Non-overlapping, lite background polling, zero unnecessary DOM thrash)
+        async function loadData(options = {}) {
+            if (isLoadingFleet) return;
+            isLoadingFleet = true;
+
+            const isLitePoll = Boolean(
+                options && options.lite &&
+                driverOptionsList.length > 0 &&
+                contractorOptionsList.length > 0
+            );
+
             let savedLocal = [];
             try {
                 savedLocal = JSON.parse(localStorage.getItem('clenro_trucks_roster') || '[]');
             } catch (e) {}
 
+            let res = null;
             try {
-                let res = null;
-                try {
-                    res = await apiRequest(endpoint);
-                } catch (e) {
-                    res = await apiRequest('/public/trucks');
-                }
-                if (!res || !res.trucks) {
-                    res = await apiRequest('/public/trucks');
+                const targetUrl = isLitePoll ? `${endpoint}?lite=1` : endpoint;
+                res = await apiRequest(targetUrl, 'GET', null, { fresh: !isLitePoll });
+
+                if (!isLitePoll) {
+                    if (res && Array.isArray(res.driver_options) && res.driver_options.length > 0) {
+                        driverOptionsList = res.driver_options;
+                    }
+                    if (res && Array.isArray(res.contractor_options) && res.contractor_options.length > 0) {
+                        contractorOptionsList = res.contractor_options;
+                    }
+                    if (driverOptionsList.length === 0) {
+                        const empRes = await apiRequest('/employees?archived=0').catch(() => null);
+                        if (empRes && Array.isArray(empRes.employees)) {
+                            driverOptionsList = empRes.employees;
+                        }
+                    }
+                    if (contractorOptionsList.length === 0) {
+                        const conRes = await apiRequest('/contractors').catch(() => null);
+                        if (conRes && Array.isArray(conRes.data)) {
+                            contractorOptionsList = conRes.data;
+                        }
+                    }
+                    populateFleetFormDropdowns();
                 }
 
-                if (res && res.trucks && res.trucks.length > 0) {
+                if (res && Array.isArray(res.trucks)) {
+                    fleetTotalWeightCollected = typeof res.fleet_total_weight_collected === 'number'
+                        ? res.fleet_total_weight_collected
+                        : null;
+                    fleetTotalCollectionLogs = typeof res.fleet_collection_logs_count === 'number'
+                        ? res.fleet_collection_logs_count
+                        : null;
+
                     trucksList = res.trucks.map(t => {
                         const localItem = savedLocal.find(s => s.id === t.id || s.plate_number === t.plate_number);
                         return {
                             id: t.id,
                             truck_number: t.truck_number,
                             plate_number: t.plate_number,
+                            driver_id: t.driver_id || null,
+                            driver_obj: t.driver || null,
+                            driver_avatar_url: (typeof getEffectiveUserAvatar === 'function' && t.driver) ? getEffectiveUserAvatar(t.driver, 'driver') : (t.driver?.avatar_url || null),
+                            driver_employee_code: t.driver?.employee_code || '',
+                            driver_phone: t.driver?.phone || '',
+                            contractor_id: t.contractor_id || null,
                             truck_type: t.truck_type || (localItem && localItem.truck_type) || 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)',
-                            driver_name: (t.driver && t.driver.name) || (localItem && localItem.driver_name) || 'CLENRO Operator',
-                            contractor_name: (t.contractor && t.contractor.company_name) || (localItem && localItem.contractor_name) || 'CLENRO In-House',
-                            operating_zone: t.operating_zone || (localItem && localItem.operating_zone) || 'Poblacion Core',
+                            driver_name: (t.driver && t.driver.name) || 'Unassigned',
+                            contractor_name: (t.contractor && t.contractor.company_name) || 'CLENRO In-House City Fleet',
+                            operating_zone: t.operating_zone || (t.driver && t.driver.assigned_zone) || (localItem && localItem.operating_zone) || 'Poblacion Core',
+                            current_location: t.current_location || null,
+                            current_location_source: t.current_location_source || null,
+                            location_updated_at: t.location_updated_at || null,
                             status: t.status || 'available',
                             capacity: t.capacity || (localItem && localItem.capacity) || '12 m³',
-                            lat: t.latest_location ? t.latest_location.latitude : (localItem ? localItem.lat : 8.477610),
-                            lon: t.latest_location ? t.latest_location.longitude : (localItem ? localItem.lon : 124.648210),
-                            last_update: t.latest_location ? t.latest_location.recorded_at : (t.status_updated_at ? new Date(t.status_updated_at).toLocaleTimeString() : 'Just now'),
-                            total_weight: t.total_weight_collected || 0,
-                            logs_count: t.collection_logs_count || 0
+                            total_weight: Number(t.total_weight_collected || 0),
+                            finalized_weight: Number(t.finalized_weight_collected || 0),
+                            pending_weight: Number(t.pending_weight_collected || 0),
+                            pending_logs_count: Number(t.pending_logs_count || 0),
+                            today_weight: Number(t.today_weight_collected || 0),
+                            logs_count: Number(t.collection_logs_count || 0),
+                            last_collection_total_tons: t.last_collection_total_tons ?? null,
+                            last_collection_completed_at: t.last_collection_completed_at || null,
+                            latest_collection_log: t.latest_collection_log || null,
+                            recent_logs: Array.isArray(t.recent_logs) ? t.recent_logs : []
                         };
                     });
                     saveLocalTrucks();
                 } else if (savedLocal.length > 0) {
                     trucksList = savedLocal;
                 }
+
+                // Skip rebuilding table DOM & avatar <img> tags on unchanged background polls
+                const fingerprint = JSON.stringify([
+                    fleetTotalWeightCollected,
+                    fleetTotalCollectionLogs,
+                    trucksList.map(t => [t.id, t.status, t.current_location, t.location_updated_at, t.total_weight, t.logs_count, t.pending_logs_count, t.driver_name, t.driver_avatar_url, t.operating_zone])
+                ]);
+                if (!isLitePoll || fingerprint !== lastFleetFingerprint) {
+                    lastFleetFingerprint = fingerprint;
+                    filterAndRender();
+                    updateStats();
+                }
             } catch (error) {
-                if (savedLocal.length > 0) trucksList = savedLocal;
-            }
-
-            filterAndRender();
-            updateStats();
-            await loadWeightsData();
-        }
-
-        async function loadWeightsData() {
-            let apiLogs = [];
-            try {
-                let res = null;
-                try {
-                    res = await apiRequest('/driver/collection-logs');
-                } catch(e) {
-                    res = await apiRequest('/public/driver/collection-logs');
+                if (!isLitePoll) {
+                    trucksList = savedLocal.length > 0 ? savedLocal : DEFAULT_TRUCKS;
+                    filterAndRender();
+                    updateStats();
                 }
-                if (!res || !res.data) {
-                    res = await apiRequest('/public/driver/collection-logs');
-                }
-
-                if (res && Array.isArray(res.data)) {
-                    apiLogs = res.data;
-                }
-            } catch (err) {
-                apiLogs = [];
+            } finally {
+                isLoadingFleet = false;
             }
-
-            // Merge custom pickup logs from shared localStorage (clenro_custom_pickup_logs)
-            let customDssLogs = [];
-            try {
-                const rawCustom = JSON.parse(localStorage.getItem('clenro_custom_pickup_logs') || '[]');
-                customDssLogs = rawCustom.map(c => ({
-                    id: c.id,
-                    created_at: c.incident_date + 'T08:30:00',
-                    driver_name: (c.contractor_assigned || 'CLENRO Operator').split(' (')[0],
-                    truck: {
-                        plate_number: 'DSS-SYNC',
-                        truck_number: (c.contractor_assigned && c.contractor_assigned.includes('TRK-')) ? c.contractor_assigned.match(/TRK-\d+/)[0] : 'TRK-01'
-                    },
-                    barangay_name: c.location_zone,
-                    amount_collected: Number(c.estimated_tonnage),
-                    unit: 'tons',
-                    waste_type: c.location_zone.includes('Market') ? 'Commercial Market' : 'Urban Residual',
-                    is_finalized: true,
-                    notes: `Synced with CLENRO Historical DSS (${Number(c.waste_volume_m3).toFixed(1)} m³)`
-                }));
-            } catch (e) {}
-
-            if (!apiLogs.length && !customDssLogs.length) {
-                apiLogs = [
-                    {
-                        id: 501,
-                        created_at: new Date().toISOString(),
-                        driver_name: 'Danilo Ramos',
-                        truck: { plate_number: 'KAL-101', truck_number: 'TRK-01' },
-                        barangay_name: 'Cogon Market Zone',
-                        amount_collected: 7.10,
-                        unit: 'tons',
-                        waste_type: 'Commercial Market',
-                        is_finalized: true,
-                        notes: 'Night Compactor Haul · Verified at Landfill Weighbridge'
-                    },
-                    {
-                        id: 502,
-                        created_at: new Date(Date.now() - 3600000).toISOString(),
-                        driver_name: 'Rodrigo Villanueva',
-                        truck: { plate_number: 'KAL-104', truck_number: 'TRK-04' },
-                        barangay_name: 'Carmen Market Zone',
-                        amount_collected: 5.80,
-                        unit: 'tons',
-                        waste_type: 'Commercial Market',
-                        is_finalized: true,
-                        notes: 'Hooklift Bulk Bin Haul · Synced to DSS'
-                    }
-                ];
-            }
-
-            weightsList = [...customDssLogs, ...apiLogs];
-            renderWeightsTable(weightsList);
         }
 
         function openLogWeightModal() {
@@ -1590,7 +2001,7 @@
                 locSel.innerHTML = opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
             }
             if (trkSel) {
-                trkSel.innerHTML = trucksList.map(t => `<option value="${escapeHtml(t.truck_number)}|${escapeHtml(t.plate_number)}|${escapeHtml(t.driver_name || 'CLENRO Operator')}">${escapeHtml(t.truck_number)} · ${escapeHtml(t.plate_number)} (${escapeHtml(t.driver_name || 'Operator')})</option>`).join('');
+                trkSel.innerHTML = trucksList.map(t => `<option value="${escapeHtml(t.id)}|${escapeHtml(t.truck_number)}|${escapeHtml(t.plate_number)}|${escapeHtml(t.driver_name || 'CLENRO Operator')}">${escapeHtml(t.truck_number)} · ${escapeHtml(t.plate_number)} (${escapeHtml(t.driver_name || 'Operator')})</option>`).join('');
             }
             document.getElementById('log-weight-modal').classList.add('active');
         }
@@ -1599,41 +2010,80 @@
             document.getElementById('log-weight-modal').classList.remove('active');
         }
 
-        function handleSaveWeightLog(e) {
+        async function handleSaveWeightLog(e) {
             e.preventDefault();
             const loc = document.getElementById('weight-loc-select').value;
             const trkVal = document.getElementById('weight-truck-select').value;
-            const [trkNum, plateNum, drvName] = trkVal.split('|');
-            const tons = Number(document.getElementById('weight-tons-input').value || 4.5);
+            const [trkIdRaw, trkNum, plateNum, drvName] = trkVal.split('|');
+            const truckId = Number(trkIdRaw) || null;
+            const tons = Number(document.getElementById('weight-tons-input').value || 0);
+            const wasteType = document.getElementById('weight-type-select')?.value || (loc.includes('Market') ? 'Commercial Market' : 'Residual');
             const notes = document.getElementById('weight-notes-input').value.trim();
 
-            // Save to shared clenro_custom_pickup_logs so clenro-reports.html immediately receives it!
-            try {
-                const customLogs = JSON.parse(localStorage.getItem('clenro_custom_pickup_logs') || '[]');
-                customLogs.unshift({
-                    id: Date.now(),
-                    location_zone: loc,
-                    incident_date: new Date().toISOString().substring(0, 10),
-                    waste_volume_m3: Number((tons * 2.5).toFixed(2)),
-                    estimated_tonnage: Number(tons.toFixed(2)),
-                    contractor_assigned: `${drvName} (${trkNum} · ${plateNum})`
-                });
-                localStorage.setItem('clenro_custom_pickup_logs', JSON.stringify(customLogs));
-            } catch (err) {}
-
-            // Also increment truck's total_weight in trucksList
-            const tIdx = trucksList.findIndex(t => t.truck_number === trkNum);
-            if (tIdx !== -1) {
-                trucksList[tIdx].total_weight = Number(trucksList[tIdx].total_weight || 0) + tons;
-                trucksList[tIdx].operating_zone = loc;
-                saveLocalTrucks();
+            if (!tons || tons <= 0) {
+                if (typeof showToast === 'function') showToast('Please enter a valid positive weight in tons.', 'error');
+                return;
             }
 
+            const submitBtn = document.getElementById('save-weight-submit-btn');
+            const prevBtnText = submitBtn ? submitBtn.textContent : 'Save Weight';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Saving...';
+            }
+
+            let savedToDb = false;
+            try {
+                const endpointUrl = truckId ? `/trucks/${truckId}/weights` : '/trucks/weights';
+                const res = await apiRequest(endpointUrl, 'POST', {
+                    truck_id: truckId,
+                    truck_number: trkNum,
+                    plate_number: plateNum,
+                    location_zone: loc,
+                    amount_collected: Number(tons.toFixed(2)),
+                    unit: 'tons',
+                    waste_type: wasteType,
+                    notes: notes || `Weighbridge Disposal Haul (${trkNum} · ${plateNum})`,
+                });
+                if (res && res.success) {
+                    savedToDb = true;
+                }
+            } catch (err) {
+                console.warn('Could not persist disposal weight to API, falling back offline:', err);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = prevBtnText;
+                }
+            }
+
+            if (!savedToDb) {
+                try {
+                    const customLogs = JSON.parse(localStorage.getItem('clenro_custom_pickup_logs') || '[]');
+                    customLogs.unshift({
+                        id: Date.now(),
+                        _offline: true,
+                        location_zone: loc,
+                        incident_date: new Date().toISOString().substring(0, 10),
+                        waste_volume_m3: Number((tons * 2.5).toFixed(2)),
+                        estimated_tonnage: Number(tons.toFixed(2)),
+                        truck_plate: plateNum,
+                        contractor_assigned: `${drvName} (${trkNum} · ${plateNum})`,
+                    });
+                    localStorage.setItem('clenro_custom_pickup_logs', JSON.stringify(customLogs));
+                } catch (err) {}
+            }
+
+            document.getElementById('log-weight-form').reset();
             closeLogWeightModal();
-            switchOpsTab('weights');
-            loadData();
+            await loadData();
             if (typeof showToast === 'function') {
-                showToast(`Logged ${tons.toFixed(2)}t for ${loc} & synced to Historical DSS Report!`, 'success');
+                showToast(
+                    savedToDb
+                        ? `Saved ${tons.toFixed(2)}t for ${loc}. Truck total & current location updated.`
+                        : `Saved ${tons.toFixed(2)}t offline for ${loc}; will sync to CLENRO Historical Data.`,
+                    'success'
+                );
             }
         }
 
@@ -1643,13 +2093,10 @@
             const dec = params.get('decision') || '';
             if (!loc && !dec) return;
 
-            const banner = document.getElementById('dss-fleet-banner');
-            const titleEl = document.getElementById('dss-fleet-banner-title');
-            const descEl = document.getElementById('dss-fleet-banner-desc');
-            if (banner) banner.style.borderLeftColor = '#7c3aed';
-            if (titleEl) titleEl.textContent = `DSS Fleet Action: ${loc || 'Priority Zone'} — ${dec || 'Truck Reallocation'}`;
-            if (descEl) {
-                descEl.innerHTML = `Navigated from <strong>CLENRO Historical Pick-Up Decision Support</strong>. ${loc ? `Fleet roster updated/filtered for <strong>${escapeHtml(loc)}</strong>.` : ''}`;
+            const searchInput = document.getElementById('ops-search');
+            if (searchInput && loc) {
+                searchInput.value = loc;
+                handleOpsSearch();
             }
         }
 
@@ -1670,11 +2117,13 @@
             document.getElementById('form-modal').classList.add('active');
             document.getElementById('modal-title').innerHTML = `
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                Register Municipal Solid Waste Truck
+                Register Solid Waste Truck
             `;
             document.getElementById('data-form').reset();
             document.getElementById('item-id').value = '';
             document.getElementById('truck_number').value = generateAutoCode('TRK');
+            const curLocEl = document.getElementById('current_location_input');
+            if (curLocEl) curLocEl.value = '';
             updateCapacityHint();
         }
 
@@ -1685,14 +2134,19 @@
         function editItem(item) {
             closeAllActionMenus();
             openModal();
-            document.getElementById('modal-title').innerHTML = `Edit Vehicle: ${item.plate_number}`;
+            populateFleetFormDropdowns();
+            document.getElementById('modal-title').innerHTML = `Edit Truck: ${escapeHtml(item.plate_number)}`;
             document.getElementById('item-id').value = item.id;
             document.getElementById('truck_number').value = item.truck_number || generateAutoCode('TRK');
             document.getElementById('plate_number').value = item.plate_number || '';
             document.getElementById('truck_type').value = item.truck_type || 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)';
+            document.getElementById('driver_id').value = item.driver_id ? String(item.driver_id) : '';
+            document.getElementById('contractor_id').value = item.contractor_id ? String(item.contractor_id) : '';
             document.getElementById('status').value = item.status || 'available';
             document.getElementById('capacity_spec').value = item.capacity || '12 m³';
             document.getElementById('operating_zone').value = item.operating_zone || 'Cogon Market Commercial Zone';
+            const curLocEl = document.getElementById('current_location_input');
+            if (curLocEl) curLocEl.value = item.current_location || '';
         }
 
         function openStatusModal(id, currentStatus) {
@@ -1708,10 +2162,23 @@
 
         async function deleteItem(id) {
             closeAllActionMenus();
-            if (!confirm('Are you sure you want to decommission this vehicle unit?')) return;
+            const unit = trucksList.find(t => String(t.id) === String(id));
+            const confirmed = await showConfirmDialog({
+                badge: 'Monitor Truck',
+                variant: 'danger',
+                title: 'Decommission Truck',
+                message: 'Are you sure you want to decommission and remove this truck from active operations?',
+                details: unit ? [
+                    { label: 'Truck', value: `${unit.truck_number || ''} (${unit.plate_number || '-'})` },
+                    { label: 'Assigned Driver', value: unit.driver_name || 'Unassigned' }
+                ] : [],
+                confirmText: 'Decommission Truck',
+                cancelText: 'Cancel'
+            });
+            if (!confirmed) return;
             try {
                 await apiRequest(`${endpoint}/${id}`, 'DELETE');
-            } catch(e) {
+            } catch (e) {
                 console.log('Local delete applied.');
             }
             trucksList = trucksList.filter(t => t.id != id);
@@ -1731,46 +2198,61 @@
             const capacity = document.getElementById('capacity_spec').value;
             const status = document.getElementById('status').value;
             const zone = document.getElementById('operating_zone').value;
+            const currentLocationVal = (document.getElementById('current_location_input')?.value || '').trim();
 
             const driverSelect = document.getElementById('driver_id');
-            const driverName = driverSelect.selectedIndex > 0 ? driverSelect.options[driverSelect.selectedIndex].text.split(' (')[0] : 'CLENRO Operator';
+            const driverId = driverSelect && driverSelect.value ? Number(driverSelect.value) : null;
+            const driverName = driverId && driverSelect.selectedIndex > 0 ? driverSelect.options[driverSelect.selectedIndex].text.split(' (')[0].split(' •')[0] : 'Unassigned';
 
             const contractorSelect = document.getElementById('contractor_id');
-            const contractorName = contractorSelect.options[contractorSelect.selectedIndex].text;
+            const contractorId = contractorSelect && contractorSelect.value ? Number(contractorSelect.value) : null;
+            const contractorName = contractorId && contractorSelect.selectedIndex > 0 ? contractorSelect.options[contractorSelect.selectedIndex].text.split(' (')[0] : 'CLENRO In-House City Fleet';
 
             const payload = {
                 truck_number: truckNumber,
                 plate_number: plateNumber,
+                driver_id: driverId,
+                contractor_id: contractorId,
                 truck_type: truckType,
                 capacity: capacity,
-                driver_name: driverName,
-                contractor_name: contractorName,
                 operating_zone: zone,
+                current_location: currentLocationVal || null,
                 status: status,
-                lat: 8.477610,
-                lon: 124.648210,
-                last_update: 'Just now'
             };
 
+            let savedOk = false;
             try {
                 if (id) {
                     await apiRequest(`${endpoint}/${id}`, 'PUT', payload);
                 } else {
                     await apiRequest(endpoint, 'POST', payload);
                 }
+                savedOk = true;
             } catch (err) {
-                // Keep local state responsive
+                console.warn('Could not persist vehicle to API, updating local cache:', err);
             }
 
-            if (id) {
-                const idx = trucksList.findIndex(t => t.id == id);
-                if (idx !== -1) trucksList[idx] = { ...trucksList[idx], ...payload };
+            const localSnapshot = {
+                ...payload,
+                driver_name: driverName,
+                contractor_name: contractorName,
+                current_location_source: currentLocationVal ? 'driver_input' : null,
+                location_updated_at: currentLocationVal ? new Date().toISOString() : null
+            };
+
+            if (!savedOk) {
+                if (id) {
+                    const idx = trucksList.findIndex(t => t.id == id);
+                    if (idx !== -1) trucksList[idx] = { ...trucksList[idx], ...localSnapshot };
+                } else {
+                    localSnapshot.id = Date.now();
+                    trucksList.unshift(localSnapshot);
+                }
+                saveLocalTrucks();
             } else {
-                payload.id = Date.now();
-                trucksList.unshift(payload);
+                await loadData();
             }
 
-            saveLocalTrucks();
             closeModal();
             filterAndRender();
             updateStats();
@@ -1784,7 +2266,7 @@
 
             try {
                 await apiRequest(`${endpoint}/${id}/status`, 'PUT', { status: newStatus });
-            } catch(e) {
+            } catch (e) {
                 // Local fallback
             }
 
@@ -1797,11 +2279,190 @@
             showToast('Vehicle status updated.', 'success');
         });
 
+        /* =====================================================================
+           ASSIGN ROUTE SCHEDULE DISPATCH CONTROLS
+           ===================================================================== */
+        function appendManualScheduleStop() {
+            const picker = document.getElementById('manual-sched-brgy-picker');
+            const input = document.getElementById('manual-sched-stops');
+            if (!picker || !input || !picker.value) return;
+
+            const chosen = picker.value.trim();
+            const existing = input.value.split(',').map(s => s.trim()).filter(Boolean);
+            if (!existing.some(s => s.toLowerCase() === chosen.toLowerCase())) {
+                existing.push(chosen);
+                input.value = existing.join(', ');
+            }
+            picker.value = '';
+        }
+
+        async function populateTruckBarangayPicker(forceFresh = false) {
+            const brgyPicker = document.getElementById('manual-sched-brgy-picker');
+            if (!brgyPicker) return;
+            const spots = ['Cogon Public Market', 'Carmen Public Market'];
+            const seen = new Set(spots.map(s => s.toLowerCase()));
+            try {
+                const live = typeof fetchBarangaysCatalog === 'function'
+                    ? await fetchBarangaysCatalog(forceFresh)
+                    : ((await apiRequest('/barangays'))?.barangays || []);
+                if (Array.isArray(live) && live.length > 0) {
+                    live.forEach(b => {
+                        if (b && b.name && !seen.has(String(b.name).trim().toLowerCase())) {
+                            seen.add(String(b.name).trim().toLowerCase());
+                            spots.push(b.name);
+                        }
+                    });
+                } else {
+                    for (let b = 1; b <= 40; b++) spots.push(`Barangay ${b}`);
+                }
+            } catch (e) {
+                for (let b = 1; b <= 40; b++) spots.push(`Barangay ${b}`);
+            }
+            const prev = brgyPicker.value;
+            brgyPicker.innerHTML = '<option value="">-- Quick-add Barangay or Market --</option>' +
+                spots.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+            if (prev) brgyPicker.value = prev;
+        }
+
+        function quickAddNewBarangayInTrucks() {
+            if (typeof openQuickAddBarangayModal !== 'function') {
+                window.location.href = 'barangays.html';
+                return;
+            }
+            openQuickAddBarangayModal({
+                onCreated: async (created) => {
+                    await populateTruckBarangayPicker(true);
+                    const brgyPicker = document.getElementById('manual-sched-brgy-picker');
+                    if (brgyPicker && created && created.name) {
+                        brgyPicker.value = created.name;
+                    }
+                }
+            });
+        }
+
+        function openDeployScheduleModal(preselectedTruckId = null) {
+            closeAllActionMenus();
+            const manualTruckSel = document.getElementById('manual-sched-truck-id');
+            const brgyPicker = document.getElementById('manual-sched-brgy-picker');
+            const manualDateEl = document.getElementById('manual-sched-date');
+
+            const now = new Date();
+            const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+            const truckOptionsHtml = '<option value="">-- Select Truck --</option>' +
+                trucksList.map(t => {
+                    const st = formatStatusLabel(t.status);
+                    const sel = preselectedTruckId && String(t.id) === String(preselectedTruckId) ? 'selected' : '';
+                    return `<option value="${t.id}" ${sel}>${escapeHtml(t.truck_number)} (${escapeHtml(t.plate_number)}) — ${escapeHtml(t.driver_name || 'Unassigned')} [${escapeHtml(st)}]</option>`;
+                }).join('');
+
+            if (manualTruckSel) manualTruckSel.innerHTML = truckOptionsHtml;
+
+            if (brgyPicker) {
+                populateTruckBarangayPicker(true);
+            }
+            if (manualDateEl && !manualDateEl.value) {
+                manualDateEl.value = todayYmd;
+            }
+
+            document.getElementById('deploy-schedule-modal').classList.add('active');
+        }
+
+        function closeDeployScheduleModal() {
+            document.getElementById('deploy-schedule-modal')?.classList.remove('active');
+        }
+
+        async function handleManualScheduleSubmit(e) {
+            e.preventDefault();
+            const truckId = document.getElementById('manual-sched-truck-id').value;
+            const routeName = document.getElementById('manual-sched-route-name').value.trim();
+            const startLoc = document.getElementById('manual-sched-start-loc').value.trim();
+            const endLoc = document.getElementById('manual-sched-end-loc').value.trim();
+            const rawStopsText = document.getElementById('manual-sched-stops').value.trim();
+            const collectionDate = document.getElementById('manual-sched-date').value;
+            const startTime = document.getElementById('manual-sched-start-time').value;
+            const durationMins = Number(document.getElementById('manual-sched-duration').value || 120);
+            const notes = document.getElementById('manual-sched-notes').value.trim();
+            const deployNow = document.getElementById('manual-sched-now').checked;
+
+            const stopNames = rawStopsText.split(',').map(s => s.trim()).filter(Boolean);
+            if (!truckId || !routeName || stopNames.length === 0 || !collectionDate || !startTime) {
+                showToast('Please complete truck, schedule name, collection stops, date, and start time.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('manual-sched-submit-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Saving...';
+            }
+
+            try {
+                const truckObj = trucksList.find(t => String(t.id) === String(truckId)) || null;
+                const perStopMins = Math.max(10, Math.round(durationMins / stopNames.length));
+                const collectionStops = stopNames.map((name, idx) => ({
+                    stop_order: idx + 1,
+                    name,
+                    duration_minutes: perStopMins
+                }));
+
+                const routeRes = await apiRequest('/collection-routes', 'POST', {
+                    route_name: routeName,
+                    truck_id: Number(truckId),
+                    assigned_personnel_id: truckObj?.driver_id || undefined,
+                    start_location: startLoc || 'CLENRO Central Depot',
+                    end_location: endLoc || 'Pagalungan Sanitary Landfill Facility',
+                    collection_stops: collectionStops,
+                    collection_date: collectionDate,
+                    start_time: startTime,
+                    estimated_duration_minutes: durationMins,
+                    status: deployNow ? 'ongoing' : 'scheduled',
+                    notes: notes || `Manual Schedule (${routeName}) assigned via Monitor Truck`
+                });
+
+                if (routeRes && routeRes.success) {
+                    const zoneLabel = `${routeName}: ${stopNames.join(', ')}`.slice(0, 155);
+                    try {
+                        await apiRequest(`${endpoint}/${truckId}`, 'PUT', {
+                            operating_zone: zoneLabel,
+                            status: deployNow ? 'on_route' : (truckObj?.status || 'available')
+                        });
+                    } catch (err) {
+                        console.warn('Could not sync truck operating_zone after manual schedule:', err);
+                    }
+
+                    document.getElementById('manual-schedule-form').reset();
+                    document.getElementById('manual-sched-start-loc').value = 'CLENRO Central Depot';
+                    document.getElementById('manual-sched-end-loc').value = 'Pagalungan Sanitary Landfill Facility';
+                    document.getElementById('manual-sched-start-time').value = '07:00';
+                    document.getElementById('manual-sched-duration').value = '120';
+
+                    closeDeployScheduleModal();
+                    await loadData();
+                    showToast(`Manual schedule "${routeName}" created for ${truckObj ? truckObj.plate_number : 'selected truck'}!`, 'success');
+                } else {
+                    showToast(routeRes?.message || 'Could not save manual schedule.', 'error');
+                }
+            } catch (err) {
+                showToast('Manual schedule error: ' + (err?.message || 'Could not save manual schedule'), 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Save Schedule';
+                }
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
+            // Render immediately on load so records appear directly without needing any click
+            filterAndRender();
+            updateStats();
             loadData();
             handleIncomingDssTruckParams();
-            // Polling interval keeping live sync with mobile drivers
-            setInterval(loadData, 4000);
+            // Non-overlapping visibility-aware background sync (15s, skips hidden tabs & reference dropdowns)
+            if (typeof createSmartPoller === 'function') {
+                createSmartPoller(() => loadData({ lite: true }), 15000);
+            }
         });
     </script>
 </body>

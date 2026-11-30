@@ -26,8 +26,8 @@ export default function Grade() {
   const params = useLocalSearchParams();
 
   const vendorId = Number(params.vendor_id) || 1;
-  const vendorName = (params.vendor_name as string) || "KatokKalimpyo Fruit Stall";
-  const vendorCode = (params.vendor_code as string) || "2026012345";
+  const vendorName = (params.vendor_name as string) || "Cogon Fresh Fruit Stall";
+  const vendorCode = (params.vendor_code as string) || "VND-COG-001";
   const initialStatus = (params.status as string) || "pending";
 
   const [hygiene, setHygiene] = useState(4);
@@ -36,6 +36,7 @@ export default function Grade() {
   const [compliance, setCompliance] = useState(8.0);
   const [notes, setNotes] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
 
   // Existing evaluation and pending change state
   const [existingInspectionId, setExistingInspectionId] = useState<number | null>(null);
@@ -106,9 +107,11 @@ export default function Grade() {
             const result = await ImagePicker.launchCameraAsync({
               allowsEditing: true,
               quality: 0.7,
+              base64: true,
             });
             if (!result.canceled && result.assets?.[0]?.uri) {
               setPhotoUri(result.assets[0].uri);
+              setPhotoBase64(result.assets[0].base64 || null);
             }
           } catch (e) {
             console.error(e);
@@ -128,9 +131,11 @@ export default function Grade() {
               mediaTypes: ["images"],
               allowsEditing: true,
               quality: 0.7,
+              base64: true,
             });
             if (!result.canceled && result.assets?.[0]?.uri) {
               setPhotoUri(result.assets[0].uri);
+              setPhotoBase64(result.assets[0].base64 || null);
             }
           } catch (e) {
             console.error(e);
@@ -144,14 +149,24 @@ export default function Grade() {
   const submitReport = async () => {
     try {
       setLoading(true);
-      const inspectorIdStr = await AsyncStorage.getItem("userId");
-      const inspectorId = inspectorIdStr ? parseInt(inspectorIdStr, 10) : 4;
+      let inspectorIdStr = await AsyncStorage.getItem("userId");
+      if (!inspectorIdStr) {
+        const storedUserJson = await AsyncStorage.getItem("katokkalinis_user");
+        if (storedUserJson) {
+          try {
+            const u = JSON.parse(storedUserJson);
+            if (u?.id) inspectorIdStr = String(u.id);
+          } catch {}
+        }
+      }
+      const inspectorId = inspectorIdStr ? parseInt(inspectorIdStr, 10) : undefined;
 
       const hygieneNum = Math.min(100, Math.max(0, hygiene * 20));
       const conditionNum = Math.min(100, Math.max(0, condition * 20));
 
       const trimmedNotes = notes.trim();
       const sanitizedNotes = (!trimmedNotes || trimmedNotes.toLowerCase() === "write something") ? "" : trimmedNotes;
+      const photoPayload = photoBase64 ? `data:image/jpeg;base64,${photoBase64}` : undefined;
 
       const res = await submitInspection({
         vendor_id: vendorId,
@@ -161,6 +176,7 @@ export default function Grade() {
         condition_of_premises: conditionNum,
         notes: sanitizedNotes,
         status: "completed",
+        ...(photoPayload ? { photo: photoPayload } : {}),
       });
 
       if (res.success) {
@@ -239,6 +255,15 @@ export default function Grade() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {fetchingInitial && (
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 8, gap: 8 }}>
+            <ActivityIndicator size="small" color="#2E7D32" />
+            <Text style={{ fontSize: 12, color: "#5C7558", fontWeight: "600" }}>
+              Syncing latest evaluation record...
+            </Text>
+          </View>
+        )}
+
         {/* PENDING CHANGE WARNING BANNER */}
         {hasPendingChange && (
           <View style={styles.pendingAlertBanner}>
@@ -369,7 +394,10 @@ export default function Grade() {
               {!isLocked && (
                 <TouchableOpacity
                   style={styles.removePhotoBtn}
-                  onPress={() => setPhotoUri(null)}
+                  onPress={() => {
+                    setPhotoUri(null);
+                    setPhotoBase64(null);
+                  }}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <MaterialCommunityIcons name="close-circle" size={24} color="#D32F2F" />
@@ -401,7 +429,7 @@ export default function Grade() {
               style={styles.notesInput}
               multiline
               editable={!isLocked}
-              placeholder="Write something"
+              placeholder="Enter sanitation findings, bin segregation status, or corrective remarks..."
               placeholderTextColor="#9AA998"
               value={notes}
               onChangeText={setNotes}

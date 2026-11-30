@@ -108,6 +108,14 @@ class AttendanceController extends Controller
             'remarks' => 'nullable|string',
         ]);
 
+        $validator->after(function ($v) use ($request) {
+            if ($request->filled('time_in') && $request->filled('time_out')) {
+                if (substr((string) $request->time_out, 0, 5) < substr((string) $request->time_in, 0, 5)) {
+                    $v->errors()->add('time_out', 'Time out must be equal to or later than time in.');
+                }
+            }
+        });
+
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
@@ -206,6 +214,14 @@ class AttendanceController extends Controller
 
             'remarks' => 'nullable|string',
         ]);
+
+        $validator->after(function ($v) use ($request, $attendance) {
+            $tIn = $request->has('time_in') ? $request->time_in : $attendance->time_in;
+            $tOut = $request->has('time_out') ? $request->time_out : $attendance->time_out;
+            if (!empty($tIn) && !empty($tOut) && substr((string) $tOut, 0, 5) < substr((string) $tIn, 0, 5)) {
+                $v->errors()->add('time_out', 'Time out must be equal to or later than time in.');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json([
@@ -348,6 +364,9 @@ class AttendanceController extends Controller
         if (!$user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
         }
+        if (!$user->roles()->whereIn('name', ['driver', 'employee', 'inspector', 'contractor', 'admin', 'barangay_admin', 'super_admin'])->exists()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized. Attendance check-in is restricted to operational staff.'], 403);
+        }
 
         $today = now()->toDateString();
         $nowTime = now()->format('H:i:s');
@@ -382,6 +401,9 @@ class AttendanceController extends Controller
         $user = $request->user();
         if (!$user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+        if (!$user->roles()->whereIn('name', ['driver', 'employee', 'inspector', 'contractor', 'admin', 'barangay_admin', 'super_admin'])->exists()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized. Attendance check-in is restricted to operational staff.'], 403);
         }
 
         $today = now()->toDateString();

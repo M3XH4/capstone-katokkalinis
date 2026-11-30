@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -9,14 +9,17 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import InitialsAvatar from "../../components/InitialsAvatar";
 import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
 import { fetchInspectorStats } from "../../services/inspector";
+import { fetchScopedProfile, getCachedScopedProfile } from "../../services/profileStorage";
 
 export default function InspectorDashboard() {
   const router = useRouter();
   const [userName, setUserName] = useState("John Inspector");
-  const assignedArea = "Divi & Cogon Public Markets";
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const assignedArea = "Cogon & Carmen Public Markets";
   const [pendingCount, setPendingCount] = useState(0);
   const [completedToday, setCompletedToday] = useState(0);
 
@@ -27,16 +30,28 @@ export default function InspectorDashboard() {
     type: "info" as "truck" | "info" | "success" | "warning",
   });
 
-  useEffect(() => {
-    loadUserData();
-  }, []);
-
-  const loadUserData = async () => {
+  const loadUserData = useCallback(async () => {
     try {
-      const name = await AsyncStorage.getItem("userName");
-      if (name) setUserName(name);
+      const cached = await getCachedScopedProfile("inspector");
+      if (cached) {
+        if (cached.name) setUserName(cached.name);
+        setAvatarUri(cached.avatarUri ?? null);
+      } else {
+        const name = await AsyncStorage.getItem("userName");
+        if (name) setUserName(name);
+        setAvatarUri(null);
+      }
 
-      const statsRes = await fetchInspectorStats();
+      const [live, statsRes] = await Promise.all([
+        fetchScopedProfile("inspector"),
+        fetchInspectorStats(),
+      ]);
+
+      if (live.success && live.snapshot) {
+        if (live.snapshot.name) setUserName(live.snapshot.name);
+        setAvatarUri(live.snapshot.avatarUri ?? null);
+      }
+
       if (statsRes.success && statsRes.stats) {
         setPendingCount(statsRes.stats.pending_reviews);
         setCompletedToday(statsRes.stats.completed_today);
@@ -50,7 +65,13 @@ export default function InspectorDashboard() {
     } catch (e) {
       console.error(e);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUserData();
+    }, [loadUserData])
+  );
 
   return (
     <View style={styles.container}>
@@ -77,7 +98,12 @@ export default function InspectorDashboard() {
             <Text style={styles.greetingSub}>Official Sanitary Inspector</Text>
           </View>
           <View style={styles.avatarCircle}>
-            <MaterialCommunityIcons name="account-check" size={22} color="#2E7D32" />
+            <InitialsAvatar
+              name={userName}
+              avatarUri={avatarUri}
+              size={36}
+              style={{ borderRadius: 18 }}
+            />
           </View>
         </TouchableOpacity>
       </View>
@@ -171,8 +197,8 @@ export default function InspectorDashboard() {
                 pathname: "/inspector/grade",
                 params: {
                   vendor_id: 1,
-                  vendor_name: "KatokKalimpyo Fresh Fruits",
-                  vendor_code: "2026012345",
+                  vendor_name: "Cogon Fresh Fruit Stall",
+                  vendor_code: "VND-COG-001",
                 },
               } as any)
             }
@@ -181,8 +207,8 @@ export default function InspectorDashboard() {
               <MaterialCommunityIcons name="store" size={22} color="#2E7D32" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.vendorNameText}>KatokKalimpyo Fresh Fruits</Text>
-              <Text style={styles.vendorStallText}>Stall #12 • Divisoria Public Market</Text>
+              <Text style={styles.vendorNameText}>Cogon Fresh Fruit Stall</Text>
+              <Text style={styles.vendorStallText}>Stall #12 • Cogon Public Market</Text>
             </View>
             <View style={styles.actionBadge}>
               <Text style={styles.actionBadgeText}>Grade Now</Text>
@@ -197,8 +223,8 @@ export default function InspectorDashboard() {
                 pathname: "/inspector/grade",
                 params: {
                   vendor_id: 2,
-                  vendor_name: "KalimpyoKatok Vegetable Stand",
-                  vendor_code: "2026012346",
+                  vendor_name: "Aling Nena Sari-Sari Store",
+                  vendor_code: "VND-COG-002",
                 },
               } as any)
             }
@@ -207,8 +233,8 @@ export default function InspectorDashboard() {
               <MaterialCommunityIcons name="store" size={22} color="#1976D2" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.vendorNameText}>KalimpyoKatok Vegetable Stand</Text>
-              <Text style={styles.vendorStallText}>Stall #45 • Cogon Market Center</Text>
+              <Text style={styles.vendorNameText}>Aling Nena Sari-Sari Store</Text>
+              <Text style={styles.vendorStallText}>Stall #45 • Cogon Public Market</Text>
             </View>
             <View style={styles.actionBadge}>
               <Text style={styles.actionBadgeText}>Grade Now</Text>
@@ -222,7 +248,7 @@ export default function InspectorDashboard() {
         <TouchableOpacity
           style={styles.navItem}
           activeOpacity={0.8}
-          onPress={() => {}}
+          onPress={() => { }}
         >
           <MaterialCommunityIcons name="home" size={24} color="#2E7D32" />
           <Text style={[styles.navItemText, styles.navItemTextActive]}>Home</Text>

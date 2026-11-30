@@ -22,28 +22,37 @@ class SuperAdminMiddleware
         |--------------------------------------------------------------------------
         */
 
-        if (!$request->user()) {
+        $user = $request->user();
+
+        if (!$user) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthenticated.',
             ], 401);
         }
 
+        if ($user->is_archived) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This account has been archived.',
+            ], 403);
+        }
+
         /*
         |--------------------------------------------------------------------------
-        | CHECK SUPER ADMIN & ADMIN ROLE (CROSS-CONNECTED)
+        | STRICT SUPER ADMIN ONLY CHECK
         |--------------------------------------------------------------------------
         */
 
-        $hasAccess = $request->user()
+        $hasAccess = $user
             ->roles()
-            ->whereIn('name', ['super_admin', 'admin'])
+            ->where('name', 'super_admin')
             ->exists();
 
         if (!$hasAccess) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized. Administrative access required.',
+                'message' => 'Unauthorized. Super Administrator access required.',
             ], 403);
         }
 

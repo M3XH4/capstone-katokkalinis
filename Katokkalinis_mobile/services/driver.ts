@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiRequest } from "./api";
 
 export interface BarangayItem {
@@ -52,9 +53,11 @@ export interface CreateCollectionLogPayload {
   amount_collected: number;
   unit?: string;
   barangay_name: string;
+  current_location?: string;
   barangay_id?: number;
   waste_type?: string;
   truck_id?: number;
+  plate_number?: string;
   notes?: string;
   photo_url?: string;
 }
@@ -89,15 +92,7 @@ export async function getBarangays1to40(): Promise<BarangayItem[]> {
       return res.data;
     }
   } catch (err) {
-    console.warn("Falling back to public barangays endpoint...", err);
-    try {
-      const pubRes = await apiRequest("/public/barangays/1-to-40");
-      if (pubRes?.data && Array.isArray(pubRes.data)) {
-        return pubRes.data;
-      }
-    } catch (e2) {
-      console.error("Failed to load barangays from server", e2);
-    }
+    console.warn("Falling back to offline barangays list:", err);
   }
 
   // Local fallback if offline
@@ -141,9 +136,8 @@ export async function getDriverCollectionLogs(params?: {
     }
     return [];
   } catch (e) {
-    console.warn("Using public fallback for collection logs", e);
-    const pubRes = await apiRequest(`/public/driver/collection-logs${qs}`);
-    return pubRes?.data || [];
+    console.warn("Could not load driver collection logs:", e);
+    return [];
   }
 }
 
@@ -167,13 +161,8 @@ export async function submitCollectionLog(
       body: JSON.stringify(body),
     });
     return res;
-  } catch (err) {
-    console.warn("Retrying with public fallback for collection log submission...", err);
-    const pubRes = await apiRequest("/public/driver/collection-logs", {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-    return pubRes;
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Could not submit collection log." };
   }
 }
 
@@ -220,16 +209,7 @@ export async function updateDriverTruckStatus(
       body: JSON.stringify({ status, truck_id: truckId, plate_number: plateNumber }),
     });
     if (res?.success) return res;
-  } catch (e) {
-    console.warn("Using public fallback for driver truck status...", e);
-  }
-
-  try {
-    const res = await apiRequest("/public/driver/truck-status", {
-      method: "POST",
-      body: JSON.stringify({ status, truck_id: truckId, plate_number: plateNumber }),
-    });
-    return res;
+    return { success: false, message: res?.message || "Failed to update truck status." };
   } catch (err: any) {
     console.error("Failed to update truck status:", err);
     return { success: false, message: err?.message };
@@ -237,19 +217,87 @@ export async function updateDriverTruckStatus(
 }
 
 /**
+ * Directly update the truck's Current Location inputted by the driver.
+ * Syncs immediately with Web Monitor Truck and Analytics Current Route Location.
+ */
+export async function updateDriverCurrentLocation(
+  currentLocation: string,
+  truckId?: number,
+  plateNumber?: string
+): Promise<{
+  success: boolean;
+  message?: string;
+  current_location?: string;
+  location_updated_at?: string;
+  truck?: any;
+}> {
+  try {
+    const res = await apiRequest("/driver/current-location", {
+      method: "POST",
+      body: JSON.stringify({
+        current_location: currentLocation.trim(),
+        truck_id: truckId,
+        plate_number: plateNumber,
+      }),
+    });
+    if (res?.success) return res;
+    return { success: false, message: res?.message || "Failed to update current location." };
+  } catch (err: any) {
+    console.error("Failed to update driver current location:", err);
+    return { success: false, message: err?.message || "Failed to update current location." };
+  }
+}
+
+/**
+ * Complete full collection for the active truck:
+ * Finalizes all unfinalized disposal logs and records all logged waste as the total amount collected.
+ */
+export async function completeDriverFullCollection(params?: {
+  truckId?: number;
+  plateNumber?: string;
+  currentLocation?: string;
+  notes?: string;
+}): Promise<{
+  success: boolean;
+  message?: string;
+  finalized_count?: number;
+  recorded_run_tons?: number;
+  total_weight_collected?: number;
+  today_weight_collected?: number;
+  current_location?: string;
+  truck?: any;
+}> {
+  try {
+    const res = await apiRequest("/driver/complete-collection", {
+      method: "POST",
+      body: JSON.stringify({
+        truck_id: params?.truckId,
+        plate_number: params?.plateNumber,
+        current_location: params?.currentLocation,
+        notes: params?.notes,
+      }),
+    });
+    if (res?.success) return res;
+    return { success: false, message: res?.message || "Failed to complete full collection." };
+  } catch (err: any) {
+    console.error("Failed to complete full collection:", err);
+    return { success: false, message: err?.message || "Failed to complete full collection." };
+  }
+}
+
+/**
  * Fetch current real-time driver & truck fleet statuses from the server
  */
-export async function getDriverFleetStatus(): Promise<{ success: boolean; drivers?: any[]; message?: string }> {
+export async function getDriverFleetStatus(): Promise<{
+  success: boolean;
+  my_truck?: AssignedTruckInfo;
+  drivers?: AssignedTruckInfo[];
+  message?: string;
+}> {
   try {
     const res = await apiRequest("/driver/status");
     if (res?.success) return res;
-  } catch (e) {
-    console.warn("Using public fallback for driver status feed...", e);
-  }
-
-  try {
-    const pubRes = await apiRequest("/public/driver/status");
-    return pubRes;
+    return { success: false, message: res?.message };
   } catch (err: any) {
     return { success: false, message: err?.message };
   }
@@ -279,16 +327,7 @@ export async function recordTruckLocation(
       body: JSON.stringify(payload),
     });
     if (res?.success) return res;
-  } catch (e) {
-    console.warn("Retrying with public fallback for truck location ping...", e);
-  }
-
-  try {
-    const pubRes = await apiRequest("/public/driver/location", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    return pubRes;
+    return { success: false, message: res?.message };
   } catch (err: any) {
     console.error("Failed to record truck location:", err);
     return { success: false, message: err?.message };
@@ -309,15 +348,231 @@ export async function getTruckLiveTracking(): Promise<{
     const res = await apiRequest("/trucks/live-tracking");
     if (res?.success) return res;
   } catch (e) {
-    console.warn("Using public fallback for truck live tracking...", e);
+    console.warn("Could not fetch live truck tracking:", e);
+  }
+
+  return { success: false, trucks: [], routes: [] };
+}
+
+export interface AssignedTruckInfo {
+  truck_id?: number;
+  truck_number?: string;
+  plate_number?: string;
+  truck_type?: string;
+  capacity?: string;
+  operating_zone?: string;
+  current_location?: string | null;
+  current_location_source?: string | null;
+  location_updated_at?: string | null;
+  total_weight_collected?: number;
+  today_weight_collected?: number;
+  pending_logs_count?: number;
+  last_collection_total_tons?: number | null;
+  last_collection_completed_at?: string | null;
+  operating_status?: string;
+  contractor_id?: number;
+  contractor_name?: string;
+  driver_id?: number;
+  driver_name?: string;
+  driver_email?: string;
+  driver_employee_code?: string;
+  driver_phone?: string;
+  driver_status?: string;
+  status_label?: string;
+}
+
+const ASSIGNED_TRUCK_CACHE_KEY = "driver_assigned_truck";
+
+/**
+ * Resolve and cache the logged-in driver's assigned truck from Monitor Truck backend.
+ */
+export async function resolveMyAssignedTruck(): Promise<AssignedTruckInfo | null> {
+  try {
+    const fleetRes: any = await apiRequest("/driver/status");
+    const [storedId, storedEmail, storedName] = await Promise.all([
+      AsyncStorage.getItem("userId"),
+      AsyncStorage.getItem("userEmail"),
+      AsyncStorage.getItem("userName"),
+    ]);
+
+    const driversList: AssignedTruckInfo[] = Array.isArray(fleetRes?.drivers)
+      ? fleetRes.drivers
+      : [];
+
+    let matched: AssignedTruckInfo | null = null;
+    if (fleetRes?.my_truck && (!storedId || Number(fleetRes.my_truck.driver_id) === Number(storedId))) {
+      matched = fleetRes.my_truck;
+    }
+
+    if (!matched && driversList.length > 0) {
+      matched =
+        driversList.find((d) => storedId && Number(d.driver_id) === Number(storedId)) ||
+        driversList.find(
+          (d) =>
+            storedEmail &&
+            d.driver_email &&
+            d.driver_email.toLowerCase() === storedEmail.toLowerCase()
+        ) ||
+        driversList.find(
+          (d) =>
+            storedName &&
+            d.driver_name &&
+            d.driver_name.toLowerCase() === storedName.toLowerCase()
+        ) ||
+        fleetRes?.my_truck ||
+        null;
+    }
+
+    if (matched) {
+      await AsyncStorage.setItem(ASSIGNED_TRUCK_CACHE_KEY, JSON.stringify(matched));
+      if (matched.driver_name && matched.driver_name !== "Unassigned Driver") {
+        await AsyncStorage.setItem("userName", matched.driver_name);
+      }
+      return matched;
+    }
+  } catch (err) {
+    console.warn("Falling back to cached assigned truck:", err);
   }
 
   try {
-    const pubRes = await apiRequest("/public/trucks/live-tracking");
-    return pubRes;
+    const cached = await AsyncStorage.getItem(ASSIGNED_TRUCK_CACHE_KEY);
+    if (cached) {
+      return JSON.parse(cached);
+    }
+  } catch { }
+
+  return null;
+}
+
+export interface DriverRouteProgressPayload {
+  action:
+  | "start_route"
+  | "complete_stop"
+  | "record_waste"
+  | "report_issue"
+  | "delay_route"
+  | "complete_route"
+  | "update_status"
+  | "add_stop"
+  | "update_stop";
+  status?: "scheduled" | "ongoing" | "completed" | "delayed";
+  stop_order?: number;
+  stop_name?: string;
+  old_stop_name?: string;
+  new_stop_name?: string;
+  remove?: boolean;
+  duration_minutes?: number;
+  completed?: boolean;
+  waste_tonnage?: number;
+  waste_category?: string;
+  unit?: string;
+  issue_type?: string;
+  issue_description?: string;
+  mark_delayed?: boolean;
+  driver_id?: number;
+}
+
+export interface DriverManualRoutePayload {
+  route_name: string;
+  truck_id?: number;
+  assigned_personnel_id?: number;
+  start_location: string;
+  end_location: string;
+  collection_stops: (string | { name: string; duration_minutes?: number })[];
+  collection_date: string;
+  start_time: string;
+  estimated_duration_minutes?: number;
+  status?: "scheduled" | "ongoing" | "completed" | "delayed";
+  notes?: string;
+}
+
+/**
+ * Create a manual collection schedule route directly from the Driver mobile module
+ */
+export async function createDriverManualRoute(
+  payload: DriverManualRoutePayload
+): Promise<{ success: boolean; route?: any; message?: string }> {
+  try {
+    const res = await apiRequest("/driver/collection-routes", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (res?.success) return res;
+    return { success: false, message: res?.message || "Could not create manual schedule." };
   } catch (err: any) {
-    return { success: false, trucks: [], routes: [] };
+    return { success: false, message: err?.message || "Could not create manual schedule." };
   }
 }
+
+/**
+ * Edit an existing collection route's date, time, locations, district, or stops from Driver mobile module
+ */
+export async function updateDriverCollectionRoute(
+  routeId: number,
+  payload: Partial<DriverManualRoutePayload>
+): Promise<{ success: boolean; route?: any; message?: string }> {
+  try {
+    const res = await apiRequest(`/driver/collection-routes/${routeId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    if (res?.success) return res;
+    return { success: false, message: res?.message || "Could not update collection schedule." };
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Could not update collection schedule." };
+  }
+}
+
+/**
+ * Fetch website-created collection routes assigned to the authenticated driver
+ */
+export async function getDriverAssignedRoutes(params?: {
+  driverId?: number;
+  truckId?: number;
+  plateNumber?: string;
+}): Promise<any[]> {
+  const qsParts: string[] = [];
+  if (params?.driverId) qsParts.push(`driver_id=${encodeURIComponent(String(params.driverId))}`);
+  if (params?.truckId) qsParts.push(`truck_id=${encodeURIComponent(String(params.truckId))}`);
+  if (params?.plateNumber) qsParts.push(`plate_number=${encodeURIComponent(params.plateNumber)}`);
+  const qs = qsParts.length > 0 ? `?${qsParts.join("&")}` : "";
+
+  try {
+    const res = await apiRequest(`/collection-routes${qs}`);
+    if (res?.routes && Array.isArray(res.routes)) {
+      if (res.routes.length > 0 || !qs) return res.routes;
+    }
+    if (qs) {
+      const allRes = await apiRequest("/collection-routes");
+      if (allRes?.routes && Array.isArray(allRes.routes)) {
+        return allRes.routes;
+      }
+    }
+  } catch (e) {
+    console.warn("Could not fetch collection routes:", e);
+  }
+
+  return [];
+}
+
+/**
+ * Update driver collection route progress, stop completion, waste tonnage/category, or operational issues
+ */
+export async function updateDriverRouteProgress(
+  routeId: number,
+  payload: DriverRouteProgressPayload
+): Promise<{ success: boolean; route?: any; message?: string }> {
+  try {
+    const res = await apiRequest(`/collection-routes/${routeId}/progress`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (res?.success) return res;
+    return { success: false, message: res?.message || "Failed to update route progress." };
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Failed to update route progress." };
+  }
+}
+
 
 

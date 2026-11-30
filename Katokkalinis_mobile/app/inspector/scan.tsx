@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -15,7 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { fetchVendorByCodeOrId, verifyVendorQrToken } from "../../services/inspector";
+import { verifyVendorQrToken } from "../../services/inspector";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const QR_BOX_SIZE = Math.min(270, SCREEN_WIDTH * 0.72);
@@ -27,6 +27,13 @@ export default function Scan() {
   const [loading, setLoading] = useState(false);
   const [manualCode, setManualCode] = useState("");
   const [showManualInput, setShowManualInput] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setScanned(false);
+      setLoading(false);
+    }, [])
+  );
 
   const processVendorCode = async (rawCode: string) => {
     if (scanned || loading) return;
@@ -97,7 +104,11 @@ export default function Scan() {
   };
 
   const handleManualScan = () => {
-    const code = manualCode.trim() || "2026012345";
+    const code = manualCode.trim();
+    if (!code) {
+      Alert.alert("Code Required", "Please enter a valid vendor stall code or QR UID.");
+      return;
+    }
     processVendorCode(code);
   };
 
@@ -195,12 +206,12 @@ export default function Scan() {
           ) : (
             <TouchableOpacity
               style={styles.scanButton}
-              onPress={handleManualScan}
+              onPress={() => setShowManualInput(true)}
               disabled={loading}
               activeOpacity={0.85}
             >
               <Text style={styles.buttonText}>
-                {loading ? "Verifying..." : "Scan Demo QR Code"}
+                {loading ? "Verifying..." : "Enter Stall Code Manually"}
               </Text>
             </TouchableOpacity>
           )}

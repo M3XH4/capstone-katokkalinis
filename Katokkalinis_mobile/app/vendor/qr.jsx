@@ -3,10 +3,10 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
+import QRCode from "react-native-qrcode-svg";
 import {
-  Alert,
-  Image,
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,7 +17,7 @@ import InitialsAvatar from "../../components/InitialsAvatar";
 import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
 import VendorHotbar from "../../components/VendorHotbar";
-import { resolveMediaUrl } from "../../services/api";
+import { getCachedScopedProfile, persistSessionUser } from "../../services/profileStorage";
 import { fetchVendorEvaluation, fetchVendorStatus } from "../../services/vendor";
 
 export default function VendorQrScreen() {
@@ -25,16 +25,17 @@ export default function VendorQrScreen() {
 
   const [vendorName, setVendorName] = useState("Katok Vendor");
   const [vendorCode, setVendorCode] = useState("2026012345");
+  const [qrToken, setQrToken] = useState("");
   const [stallNumber, setStallNumber] = useState("Stall #12");
-  const [marketLocation, setMarketLocation] = useState("Divisoria Public Market");
+  const [marketLocation, setMarketLocation] = useState("Cogon Public Market");
   const [avatarUri, setAvatarUri] = useState(null);
 
   // Single Source of Truth Evaluation State
   const [evaluation, setEvaluation] = useState({
     id: null,
-    grade: "A",
-    total_score: 100,
-    valid_through: "Q2 2026",
+    grade: "N/A",
+    total_score: 0,
+    valid_through: "Current Quarter",
     updated_at: null,
   });
 
@@ -53,33 +54,39 @@ export default function VendorQrScreen() {
 
   const loadData = useCallback(async () => {
     try {
-      const storedName = await AsyncStorage.getItem("userName");
       const storedId = await AsyncStorage.getItem("userId");
-      const storedAvatar = await AsyncStorage.getItem("userAvatar");
-
-      if (storedName) setVendorName(storedName);
       if (storedId) setVendorCode(`2026${storedId.padStart(6, "0")}`);
-      if (storedAvatar) setAvatarUri(storedAvatar);
+
+      const cached = await getCachedScopedProfile("vendor");
+      if (cached) {
+        if (cached.name) setVendorName(cached.name);
+        setAvatarUri(cached.avatarUri ?? null);
+      } else {
+        const storedName = await AsyncStorage.getItem("userName");
+        if (storedName) setVendorName(storedName);
+        setAvatarUri(null);
+      }
 
       const statusRes = await fetchVendorStatus();
       if (statusRes?.success && statusRes.user) {
+        const snapshot = await persistSessionUser(statusRes.user, null, "vendor");
         if (statusRes.user.name) setVendorName(statusRes.user.name);
         if (statusRes.user.vendor?.vendor_code) {
           setVendorCode(statusRes.user.vendor.vendor_code);
+        }
+        if (statusRes.user.vendor?.qr_code) {
+          setQrToken(statusRes.user.vendor.qr_code);
+        } else if (statusRes.user.vendor?.vendor_code) {
+          setQrToken(statusRes.user.vendor.vendor_code);
         }
         if (statusRes.user.vendor?.stall_number) {
           setStallNumber(statusRes.user.vendor.stall_number);
         }
         if (statusRes.user.vendor?.market) {
-          setMarketLocation(statusRes.user.vendor.market);
+          const m = statusRes.user.vendor.market;
+          setMarketLocation(/divi/i.test(m) ? "Cogon Public Market" : m);
         }
-        if (statusRes.user.avatar || statusRes.user.avatar_url) {
-          const resolved = resolveMediaUrl(statusRes.user.avatar_url || statusRes.user.avatar);
-          if (resolved) {
-            setAvatarUri(resolved);
-            await AsyncStorage.setItem("userAvatar", resolved);
-          }
-        }
+        setAvatarUri(snapshot?.avatarUri ?? null);
       }
     } catch (error) {
       console.error("Vendor QR loadData error:", error);
@@ -106,7 +113,7 @@ export default function VendorQrScreen() {
           });
           try {
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          } catch {}
+          } catch { }
         }
 
         lastEvalRef.current = {
@@ -124,21 +131,18 @@ export default function VendorQrScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-    syncEvaluation();
-
-    const interval = setInterval(() => {
-      syncEvaluation(true);
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [loadData, syncEvaluation]);
-
   useFocusEffect(
     useCallback(() => {
       loadData();
-      syncEvaluation(true);
+      syncEvaluation();
+
+      const interval = setInterval(() => {
+        if (AppState.currentState === "active") {
+          syncEvaluation(true);
+        }
+      }, 30000);
+
+      return () => clearInterval(interval);
     }, [loadData, syncEvaluation])
   );
 
@@ -213,14 +217,11 @@ export default function VendorQrScreen() {
           </View>
 
           <View style={styles.qrMockContainer}>
-            <Image
-              source={{
-                uri: `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=8&data=${encodeURIComponent(
-                  vendorCode
-                )}`,
-              }}
-              style={styles.qrImage}
-              resizeMode="contain"
+            <QRCode
+              value={qrToken || vendorCode || "KATOK-2026001"}
+              size={220}
+              color="#0d3a1e"
+              backgroundColor="#ffffff"
             />
           </View>
 
@@ -228,10 +229,12 @@ export default function VendorQrScreen() {
           <Text style={styles.qrStallText}>{stallNumber}</Text>
           <Text style={styles.qrVendorSub}>{vendorName} • {marketLocation}</Text>
 
-          <View style={[styles.verifiedPill, { backgroundColor: evaluation.grade === 'A' ? '#E8F8EE' : '#FFF3E0' }]}>
+          <View style={[styles.verifiedPill, { backgroundColor: evaluation.grade === 'A' ? '#E8F8EE' : (evaluation.grade === 'N/A' ? '#ECEFF1' : '#FFF3E0') }]}>
             <MaterialCommunityIcons name="check-decagram" size={15} color={gradeColor} />
             <Text style={[styles.verifiedPillText, { color: gradeColor }]}>
-              Grade {evaluation.grade || "A"} Valid Stall Certificate ({evaluation.total_score ?? 100}%)
+              {evaluation.grade && evaluation.grade !== "N/A"
+                ? `Grade ${evaluation.grade} Valid Stall Certificate (${evaluation.total_score ?? 0}%)`
+                : "Pending Official Sanitation Audit"}
             </Text>
           </View>
         </View>

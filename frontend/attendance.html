@@ -3,9 +3,123 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Attendance - KatokKalinis</title>
+    <title>Attendance Roster - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
+        /* Compact, evenly aligned Attendance KPI cards & slim distribution strip */
+        .exec-command-center { gap: 12px !important; }
+        .exec-header-banner { padding: 13px 18px !important; margin-bottom: 0 !important; }
+        .exec-stats-grid { gap: 12px !important; margin-bottom: 0 !important; }
+        .exec-kpi-card {
+            padding: 13px 16px !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px !important;
+            transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .exec-kpi-card.kpi-clickable { cursor: pointer; }
+        .exec-kpi-card.kpi-clickable:hover {
+            border-color: var(--green-600);
+            transform: translateY(-1px);
+        }
+        .exec-kpi-card.kpi-active {
+            border-color: var(--green-600);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+        }
+        .exec-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .exec-kpi-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 11px !important;
+            letter-spacing: 0.45px;
+        }
+        .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 2px 0 !important;
+        }
+        .exec-kpi-val {
+            font-size: 25px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-card .exec-tag {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            padding-top: 8px !important;
+            margin-top: 0 !important;
+            font-size: 11.5px !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .exec-kpi-bottom span:last-child {
+            flex-shrink: 0;
+        }
+
+        /* Slim Single-Strip Attendance Distribution Bar */
+        .att-dist-strip {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 11px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .att-dist-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .att-dist-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+        }
+        .att-dist-legend {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+        .att-dist-legend .legend-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .att-dist-legend .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
         .filter-bar {
             display: flex;
             align-items: center;
@@ -114,7 +228,7 @@
         <!-- Main Content -->
         <main class="main-content">
             <header class="topbar">
-                <h2>Attendance</h2>
+                <h2>Attendance Roster</h2>
                 <div id="topbar-user"></div>
             </header>
             
@@ -148,9 +262,9 @@
                         </div>
                     </div>
 
-                    <!-- 4 Executive KPI Cards (Image 3 Template) -->
+                    <!-- 4 Aligned, Clickable Executive KPI Cards -->
                     <div class="exec-stats-grid">
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable kpi-active" id="att-card-all" onclick="setAttendanceKpiFilter('')" title="Show all attendance records">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">TOTAL LOGGED RECORDS</span>
                                 <div class="exec-icon-circle blue">
@@ -158,16 +272,16 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="att-kpi-total">15</span>
-                                <span class="exec-tag blue" id="att-kpi-rate-tag">100% Synced</span>
+                                <span class="exec-kpi-val" id="att-kpi-total">0</span>
+                                <span class="exec-tag blue" id="att-kpi-rate-tag">Synced</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Workforce Time Roster</span>
+                                <span>Workforce time roster</span>
                                 <span class="bold-blue">Live PST</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable" id="att-card-present" onclick="setAttendanceKpiFilter('present')" title="Filter present records">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">PRESENT ON-TIME</span>
                                 <div class="exec-icon-circle green">
@@ -175,16 +289,16 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="att-kpi-present">10</span>
-                                <span class="exec-tag green" id="att-kpi-present-pct">67% On-Time</span>
+                                <span class="exec-kpi-val" id="att-kpi-present">0</span>
+                                <span class="exec-tag green" id="att-kpi-present-pct">0% On-Time</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Checked in before shift cutoff</span>
+                                <span>Before shift cutoff</span>
                                 <span class="bold-green">Compliant</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable" id="att-card-late" onclick="setAttendanceKpiFilter('late')" title="Filter late arrivals">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">LATE ARRIVALS</span>
                                 <div class="exec-icon-circle amber">
@@ -192,16 +306,16 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="att-kpi-late">3</span>
-                                <span class="exec-tag amber" id="att-kpi-late-pct">20% Tardy</span>
+                                <span class="exec-kpi-val" id="att-kpi-late">0</span>
+                                <span class="exec-tag amber" id="att-kpi-late-pct">0% Tardy</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Logged past grace period</span>
+                                <span>Past grace period</span>
                                 <span class="bold-amber">Monitored</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable" id="att-card-absent" onclick="setAttendanceKpiFilter('absent')" title="Filter absent records">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label danger">ON LEAVE / ABSENT</span>
                                 <div class="exec-icon-circle red">
@@ -209,45 +323,36 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val danger" id="att-kpi-absent">2</span>
-                                <span class="exec-tag red" id="att-kpi-absent-pct">13% Off-Duty</span>
+                                <span class="exec-kpi-val danger" id="att-kpi-absent">0</span>
+                                <span class="exec-tag red" id="att-kpi-absent-pct">0% Off-Duty</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Approved leave or unexcused</span>
-                                <span class="bold-red">Requires Relief</span>
+                                <span>Leave or unexcused</span>
+                                <span class="bold-green" id="att-kpi-absent-note">All Clear</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Fast Visual Attendance Distribution Bar (Image 3 Analytics Style) -->
-                    <div class="analytics-chart-card">
-                        <div class="chart-card-header">
-                            <div class="chart-header-left">
-                                <div class="chart-header-icon drivers-icon">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
-                                </div>
-                                <div>
-                                    <h3>Attendance Status Distribution</h3>
-                                    <p class="chart-header-sub">Proportional breakdown across active shift records</p>
-                                </div>
+                    <!-- Slim Single-Strip Attendance Status Distribution -->
+                    <div class="att-dist-strip">
+                        <div class="att-dist-top">
+                            <div class="att-dist-title">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--green-700)" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+                                <span>Attendance Status Distribution</span>
+                                <span class="chart-badge badge-green" id="att-chart-summary-badge" style="font-size:11px; padding:2px 8px;">0% Attendance Rate</span>
                             </div>
-                            <span class="chart-badge badge-green" id="att-chart-summary-badge">87% Attendance Rate</span>
+                            <div class="att-dist-legend">
+                                <span class="legend-chip"><span class="legend-dot" style="background:#16a34a;"></span>Present: <strong id="att-leg-present" style="color:var(--text);">0</strong></span>
+                                <span class="legend-chip"><span class="legend-dot" style="background:#f59e0b;"></span>Late: <strong id="att-leg-late" style="color:var(--text);">0</strong></span>
+                                <span class="legend-chip"><span class="legend-dot" style="background:#0284c7;"></span>On Leave: <strong id="att-leg-leave" style="color:var(--text);">0</strong></span>
+                                <span class="legend-chip"><span class="legend-dot" style="background:#ef4444;"></span>Absent: <strong id="att-leg-absent" style="color:var(--text);">0</strong></span>
+                            </div>
                         </div>
-                        <div class="analytics-chart-body" style="padding: 12px 18px;">
-                            <div class="stacked-bar-wrap">
-                                <div class="stacked-bar-track" id="att-stacked-track">
-                                    <div class="stacked-bar-segment" id="att-seg-present" style="width: 67%; background: #16a34a;" title="Present"></div>
-                                    <div class="stacked-bar-segment" id="att-seg-late" style="width: 20%; background: #f59e0b;" title="Late"></div>
-                                    <div class="stacked-bar-segment" id="att-seg-leave" style="width: 7%; background: #0284c7;" title="On Leave"></div>
-                                    <div class="stacked-bar-segment" id="att-seg-absent" style="width: 6%; background: #ef4444;" title="Absent"></div>
-                                </div>
-                                <div class="stacked-bar-legend">
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#16a34a;"></span>Present: <strong id="att-leg-present">10</strong></span>
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#f59e0b;"></span>Late: <strong id="att-leg-late">3</strong></span>
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#0284c7;"></span>On Leave: <strong id="att-leg-leave">1</strong></span>
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#ef4444;"></span>Absent: <strong id="att-leg-absent">1</strong></span>
-                                </div>
-                            </div>
+                        <div class="stacked-bar-track" id="att-stacked-track" style="height: 8px; border-radius: 999px; overflow: hidden; display: flex; background: var(--border);">
+                            <div id="att-seg-present" style="width: 0%; background: #16a34a; transition: width 0.25s ease;" title="Present"></div>
+                            <div id="att-seg-late" style="width: 0%; background: #f59e0b; transition: width 0.25s ease;" title="Late"></div>
+                            <div id="att-seg-leave" style="width: 0%; background: #0284c7; transition: width 0.25s ease;" title="On Leave"></div>
+                            <div id="att-seg-absent" style="width: 0%; background: #ef4444; transition: width 0.25s ease;" title="Absent"></div>
                         </div>
                     </div>
 
@@ -258,16 +363,6 @@
                             <p style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0 0;" id="attendance-sync-status-desc">
                                 Real-time personnel logs &bull; Standard 12-hour normal time (PST) &bull; <span style="color:var(--green-700); font-weight:600;" id="live-sync-indicator">&#9679; Auto-synced live</span>
                             </p>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-secondary" onclick="quickSelfCheckInOut()" style="width: auto;">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                Quick Check-In / Out
-                            </button>
-                            <button type="button" class="btn" onclick="openModal()" style="width: auto;">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                Add Attendance
-                            </button>
                         </div>
                     </div>
 
@@ -563,26 +658,21 @@
     </div>
 
     <script src="js/app.js"></script>
-    <script src="js/attendance-seed.js"></script>
     <script>
         const endpoint = '/attendance';
         const STORAGE_CACHE = 'katok_attendance_cache';
         let rawAttendance = [];
 
-        // Synchronously hydrate immediately from cache or seed data so output is never hindered on load
+        // Hydrate from cached session records while fresh API sync runs
         try {
             const cached = localStorage.getItem(STORAGE_CACHE);
             if (cached) {
                 const parsed = JSON.parse(cached);
-                if (Array.isArray(parsed) && parsed.length > 0) {
+                if (Array.isArray(parsed)) {
                     rawAttendance = parsed;
                 }
             }
         } catch (e) {}
-
-        if ((!rawAttendance || rawAttendance.length === 0) && Array.isArray(window.KATOK_DEFAULT_ATTENDANCE)) {
-            rawAttendance = window.KATOK_DEFAULT_ATTENDANCE;
-        }
         let selectedRecordIds = new Set();
 
         // Storage keys for retaining pagination & filter state across reloads
@@ -712,20 +802,20 @@
             const s = (status || 'present').toLowerCase();
             switch (s) {
                 case 'present':
-                    return '<span class="pill pill-green">Present</span>';
+                    return '<span class="status-pill status-pill-green"><span class="status-pill-dot"></span>Present</span>';
                 case 'late':
-                    return '<span class="pill pill-orange">Late</span>';
+                    return '<span class="status-pill status-pill-orange"><span class="status-pill-dot"></span>Late</span>';
                 case 'absent':
-                    return '<span class="pill pill-red">Absent</span>';
+                    return '<span class="status-pill status-pill-red"><span class="status-pill-dot"></span>Absent</span>';
                 case 'on_leave':
-                    return '<span class="pill pill-blue">On Leave</span>';
+                    return '<span class="status-pill status-pill-blue"><span class="status-pill-dot"></span>On Leave</span>';
                 default:
-                    return `<span class="pill pill-gray">${escapeHtml(s)}</span>`;
+                    return `<span class="status-pill status-pill-gray"><span class="status-pill-dot"></span>${escapeHtml(s)}</span>`;
             }
         }
 
         function getRoleBadge(user) {
-            if (!user) return '<span class="exec-truck-status-pill" style="font-size: 11px; padding: 2px 8px; font-weight: 600; background: var(--surface-alt); color: var(--text-muted); border: 1px solid var(--border);">👤 User</span>';
+            if (!user) return '<span class="status-pill status-pill-gray"><span class="status-pill-dot"></span>User</span>';
             let roleName = '';
             if (Array.isArray(user.roles) && user.roles.length > 0) {
                 roleName = (user.roles[0].name || '').toLowerCase();
@@ -741,21 +831,21 @@
 
             switch (roleName) {
                 case 'driver':
-                    return '<span class="exec-truck-status-pill on-route" style="font-size: 11px; padding: 2px 8px; font-weight: 700; background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;">🚛 Driver</span>';
+                    return '<span class="status-pill status-pill-blue"><span class="status-pill-dot"></span>Driver</span>';
                 case 'employee':
                 case 'sweeper':
-                    return '<span class="exec-truck-status-pill" style="font-size: 11px; padding: 2px 8px; font-weight: 700; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;">🧹 Sweeper</span>';
+                    return '<span class="status-pill status-pill-green"><span class="status-pill-dot"></span>Sweeper</span>';
                 case 'inspector':
-                    return '<span class="exec-truck-status-pill" style="font-size: 11px; padding: 2px 8px; font-weight: 700; background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">🔍 Inspector</span>';
+                    return '<span class="status-pill status-pill-orange"><span class="status-pill-dot"></span>Inspector</span>';
                 case 'super_admin':
-                    return '<span class="exec-truck-status-pill" style="font-size: 11px; padding: 2px 8px; font-weight: 700; background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff;">🛡️ Super Admin</span>';
+                    return '<span class="status-pill status-pill-purple"><span class="status-pill-dot"></span>Super Admin</span>';
                 case 'admin':
                 case 'barangay_admin':
-                    return '<span class="exec-truck-status-pill" style="font-size: 11px; padding: 2px 8px; font-weight: 700; background: #e0e7ff; color: #4338ca; border: 1px solid #c7d2fe;">🏛️ Admin</span>';
+                    return '<span class="status-pill status-pill-blue"><span class="status-pill-dot"></span>Admin</span>';
                 case 'contractor':
-                    return '<span class="exec-truck-status-pill" style="font-size: 11px; padding: 2px 8px; font-weight: 700; background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa;">🏢 Contractor</span>';
+                    return '<span class="status-pill status-pill-orange"><span class="status-pill-dot"></span>Contractor</span>';
                 default:
-                    return '<span class="exec-truck-status-pill" style="font-size: 11px; padding: 2px 8px; font-weight: 600; background: var(--surface-alt); color: var(--text-muted); border: 1px solid var(--border);">👤 User</span>';
+                    return '<span class="status-pill status-pill-gray"><span class="status-pill-dot"></span>User</span>';
             }
         }
 
@@ -881,23 +971,23 @@
             };
 
             populateSelectEl(select, '-- Select Employee / User --');
-            populateSelectEl(editSelect, '-- Select Employee / User --');
         }
 
         async function loadData() {
             const indicator = document.getElementById('live-sync-indicator');
+            applyPipeline();
 
             // Directly fetch fresh live data from database API on page load / refresh
             try {
                 const res = await apiRequest(endpoint);
-                const serverRecords = (res && (res.attendance || res.data)) || [];
-                if (Array.isArray(serverRecords) && serverRecords.length > 0) {
+                const serverRecords = res && (res.attendance ?? res.data);
+                if (Array.isArray(serverRecords)) {
                     rawAttendance = serverRecords;
                     try {
                         localStorage.setItem(STORAGE_CACHE, JSON.stringify(serverRecords));
                     } catch (e) {}
-                    applyPipeline();
                 }
+                applyPipeline();
 
                 const now = new Date();
                 const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -924,6 +1014,13 @@
          * 6. Paginate (slice)
          * 7. Render (with checkbox state from selectedRecordIds)
          */
+        function setAttendanceKpiFilter(statusVal) {
+            const sel = document.getElementById('attendance-status-filter');
+            if (sel) sel.value = statusVal || '';
+            currentPage = 1;
+            applyPipeline();
+        }
+
         function applyPipeline() {
             const archiveFilterVal = (document.getElementById('status-filter')?.value || 'all').toLowerCase().trim();
             const attendanceStatusVal = (document.getElementById('attendance-status-filter')?.value || '').toLowerCase().trim();
@@ -1017,21 +1114,22 @@
 
             // 5.5 UPDATE KPI CARDS & DISTRIBUTION BAR
             const activeSource = rawAttendance.filter(r => !Boolean(r.is_archived || r.archived_at));
-            const totalCnt = activeSource.length || 1;
+            const totalActual = activeSource.length;
+            const totalCnt = totalActual || 1;
             const presentCnt = activeSource.filter(r => (r.status || '').toLowerCase() === 'present').length;
             const lateCnt = activeSource.filter(r => (r.status || '').toLowerCase() === 'late').length;
             const leaveCnt = activeSource.filter(r => (r.status || '').toLowerCase() === 'on_leave').length;
             const absentCnt = activeSource.filter(r => (r.status || '').toLowerCase() === 'absent').length;
             const offCnt = leaveCnt + absentCnt;
 
-            const pPct = Math.round((presentCnt / totalCnt) * 100);
-            const lPct = Math.round((lateCnt / totalCnt) * 100);
-            const lvPct = Math.round((leaveCnt / totalCnt) * 100);
-            const aPct = Math.max(0, 100 - pPct - lPct - lvPct);
-            const attRate = Math.round(((presentCnt + lateCnt) / totalCnt) * 100);
+            const pPct = totalActual > 0 ? Math.round((presentCnt / totalCnt) * 100) : 0;
+            const lPct = totalActual > 0 ? Math.round((lateCnt / totalCnt) * 100) : 0;
+            const lvPct = totalActual > 0 ? Math.round((leaveCnt / totalCnt) * 100) : 0;
+            const aPct = totalActual > 0 ? Math.max(0, 100 - pPct - lPct - lvPct) : 0;
+            const attRate = totalActual > 0 ? Math.round(((presentCnt + lateCnt) / totalCnt) * 100) : 0;
 
             const elTotal = document.getElementById('att-kpi-total');
-            if (elTotal) elTotal.textContent = activeSource.length;
+            if (elTotal) elTotal.textContent = totalActual;
             const elPres = document.getElementById('att-kpi-present');
             if (elPres) elPres.textContent = presentCnt;
             const elPresPct = document.getElementById('att-kpi-present-pct');
@@ -1043,9 +1141,20 @@
             const elAbs = document.getElementById('att-kpi-absent');
             if (elAbs) elAbs.textContent = offCnt;
             const elAbsPct = document.getElementById('att-kpi-absent-pct');
-            if (elAbsPct) elAbsPct.textContent = `${lvPct + aPct}% Off-Duty`;
+            if (elAbsPct) elAbsPct.textContent = `${totalActual > 0 ? Math.round((offCnt / totalCnt) * 100) : 0}% Off-Duty`;
+            const elAbsNote = document.getElementById('att-kpi-absent-note');
+            if (elAbsNote) {
+                elAbsNote.textContent = offCnt > 0 ? 'Needs Relief' : 'All Clear';
+                elAbsNote.className = offCnt > 0 ? 'bold-red' : 'bold-green';
+            }
             const elBadge = document.getElementById('att-chart-summary-badge');
             if (elBadge) elBadge.textContent = `${attRate}% Attendance Rate`;
+
+            // Highlight active KPI card matching current status filter
+            document.getElementById('att-card-all')?.classList.toggle('kpi-active', !attendanceStatusVal);
+            document.getElementById('att-card-present')?.classList.toggle('kpi-active', attendanceStatusVal === 'present');
+            document.getElementById('att-card-late')?.classList.toggle('kpi-active', attendanceStatusVal === 'late');
+            document.getElementById('att-card-absent')?.classList.toggle('kpi-active', attendanceStatusVal === 'absent' || attendanceStatusVal === 'on_leave');
 
             const segP = document.getElementById('att-seg-present');
             if (segP) segP.style.width = `${pPct}%`;
@@ -1102,11 +1211,16 @@
                                 <input type="checkbox" class="row-select-checkbox" data-id="${item.id}" ${isSelected ? 'checked' : ''} onchange="toggleRowSelection(${item.id}, event)" aria-label="Select record for ${escapeHtml(employeeName)}">
                             </td>
                             <td>
-                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                    <strong>${escapeHtml(employeeName)}</strong>
-                                    ${roleBadge}
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    ${typeof renderUserAvatarHtml === 'function' ? renderUserAvatarHtml(item.user || null, employeeName, { role: (item.user?.roles?.[0]?.name || 'driver'), size: 32 }) : ''}
+                                    <div>
+                                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                            <strong>${escapeHtml(employeeName)}</strong>
+                                            ${roleBadge}
+                                        </div>
+                                        ${employeeEmail}
+                                    </div>
                                 </div>
-                                ${employeeEmail}
                             </td>
                             <td>
                                 <div style="font-weight: 600; color: var(--text);">${formattedDate}</div>
@@ -1587,16 +1701,6 @@
             }
         }
 
-        function openStatusModal(id, currentStatus) {
-            document.getElementById('status-modal').classList.add('active');
-            document.getElementById('attendance-id').value = id;
-            document.getElementById('status-select').value = (currentStatus || 'present').toLowerCase();
-        }
-
-        function closeStatusModal() {
-            document.getElementById('status-modal').classList.remove('active');
-        }
-
         document.getElementById('data-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const userId = document.getElementById('user_id').value;
@@ -1626,30 +1730,8 @@
                 closeFormModal();
                 showToast('Attendance record saved successfully.', 'success');
                 await loadData();
-            } catch(err) {
-                console.warn('API save fallback used:', err);
-                const newRec = {
-                    id: Date.now(),
-                    user_id: userId,
-                    date: dateVal,
-                    time_in: timeInVal,
-                    time_out: timeOutVal,
-                    time_in_formatted: timeInVal ? formatStandardTime(timeInVal) : null,
-                    time_out_formatted: timeOutVal ? formatStandardTime(timeOutVal) : null,
-                    date_formatted: formatStandardDate(dateVal),
-                    status: statusVal,
-                    remarks: remarksVal,
-                    is_archived: false,
-                    archived_at: null,
-                    user: userObj
-                };
-                rawAttendance.unshift(newRec);
-                try {
-                    localStorage.setItem(STORAGE_CACHE, JSON.stringify(rawAttendance));
-                } catch(e) {}
-                applyPipeline();
-                closeFormModal();
-                showToast('Attendance record saved successfully.', 'success');
+            } catch (err) {
+                showToast('Error saving attendance record: ' + (err.message || 'Server validation failed'), 'error');
             }
         });
 
@@ -1671,39 +1753,8 @@
                 closeEditRecordModal();
                 showToast('Attendance record updated successfully with real-time sync.', 'success');
                 await loadData();
-            } catch(err) {
-                console.warn('API update fallback used:', err);
-                const recIdx = rawAttendance.findIndex(r => String(r.id) === String(id));
-                if (recIdx !== -1) {
-                    rawAttendance[recIdx] = {
-                        ...rawAttendance[recIdx],
-                        ...payload,
-                        time_in_formatted: payload.time_in ? formatStandardTime(payload.time_in) : null,
-                        time_out_formatted: payload.time_out ? formatStandardTime(payload.time_out) : null,
-                        date_formatted: formatStandardDate(payload.date)
-                    };
-                    try {
-                        localStorage.setItem(STORAGE_CACHE, JSON.stringify(rawAttendance));
-                    } catch(e) {}
-                    applyPipeline();
-                }
-                closeEditRecordModal();
-                showToast('Attendance record updated successfully.', 'success');
-            }
-        });
-
-        document.getElementById('status-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const id = document.getElementById('attendance-id').value;
-            const status = document.getElementById('status-select').value;
-
-            try {
-                await apiRequest(`${endpoint}/${id}/status`, 'PUT', { status });
-                closeStatusModal();
-                showToast('Status updated successfully.', 'success');
-                await loadData();
-            } catch(e) {
-                showToast('Error updating status: ' + e.message, 'error');
+            } catch (err) {
+                showToast('Error updating attendance record: ' + (err.message || 'Server validation failed'), 'error');
             }
         });
 
@@ -1711,7 +1762,10 @@
          * Quick Self Check-In / Check-Out
          */
         async function quickSelfCheckInOut() {
-            const user = typeof getUser === 'function' ? getUser() : null;
+            let user = typeof getCurrentStoredUser === 'function' ? getCurrentStoredUser() : (typeof getUser === 'function' ? getUser() : null);
+            if (!user) {
+                try { user = JSON.parse(localStorage.getItem('user') || 'null'); } catch (e) { user = null; }
+            }
             if (!user || !user.id) {
                 showToast('Please log in first to record attendance.', 'error');
                 return;
@@ -1721,7 +1775,18 @@
             const myTodayRecord = rawAttendance.find(r => r.user_id === user.id && (r.date || '').substring(0, 10) === todayStr);
 
             if (myTodayRecord && myTodayRecord.time_in && !myTodayRecord.time_out) {
-                const confirmOut = confirm(`You are currently checked in at ${formatStandardTime(myTodayRecord.time_in)}.\n\nRecord Check-Out now at ${formatStandardTime(getLocalTimeString())}?`);
+                const confirmOut = await showConfirmDialog({
+                    badge: 'Attendance Roster',
+                    variant: 'warning',
+                    title: 'Confirm Attendance Check-Out',
+                    message: 'Record your shift check-out time now?',
+                    details: [
+                        { label: 'Checked In At', value: formatStandardTime(myTodayRecord.time_in) },
+                        { label: 'Check-Out Time', value: formatStandardTime(getLocalTimeString()) }
+                    ],
+                    confirmText: 'Record Check-Out',
+                    cancelText: 'Cancel'
+                });
                 if (!confirmOut) return;
 
                 try {
@@ -1741,7 +1806,18 @@
             } else if (myTodayRecord && myTodayRecord.time_out) {
                 showToast(`You have already completed attendance for today (In: ${formatStandardTime(myTodayRecord.time_in)}, Out: ${formatStandardTime(myTodayRecord.time_out)}).`, 'info');
             } else {
-                const confirmIn = confirm(`Record Check-In now as ${user.name} for today (${formatStandardDate(todayStr)}) at ${formatStandardTime(getLocalTimeString())}?`);
+                const confirmIn = await showConfirmDialog({
+                    badge: 'Attendance Roster',
+                    variant: 'success',
+                    title: 'Confirm Attendance Check-In',
+                    message: `Record check-in now for ${user.name}?`,
+                    details: [
+                        { label: 'Date', value: formatStandardDate(todayStr) },
+                        { label: 'Check-In Time', value: formatStandardTime(getLocalTimeString()) }
+                    ],
+                    confirmText: 'Record Check-In',
+                    cancelText: 'Cancel'
+                });
                 if (!confirmIn) return;
 
                 try {
@@ -1781,8 +1857,8 @@
             isFetchingSilently = true;
             try {
                 const res = await apiRequest(endpoint);
-                const newRecords = (res && (res.attendance || res.data)) || [];
-                if (Array.isArray(newRecords) && newRecords.length > 0 && JSON.stringify(newRecords) !== JSON.stringify(rawAttendance)) {
+                const newRecords = res && (res.attendance ?? res.data);
+                if (Array.isArray(newRecords) && JSON.stringify(newRecords) !== JSON.stringify(rawAttendance)) {
                     rawAttendance = newRecords;
                     try {
                         localStorage.setItem(STORAGE_CACHE, JSON.stringify(newRecords));
@@ -1836,8 +1912,12 @@
             // Live sync with real-time backend
             loadData();
 
-            // Silent real-time background sync every 8 seconds
-            setInterval(fetchDataSilently, 8000);
+            // Non-overlapping visibility-aware background sync every 25 seconds
+            if (typeof createSmartPoller === 'function') {
+                createSmartPoller(fetchDataSilently, 25000);
+            } else {
+                setInterval(fetchDataSilently, 25000);
+            }
         }
 
         // ReadyState safe launcher so refresh immediately triggers without hanging

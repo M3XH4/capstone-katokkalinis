@@ -14,9 +14,6 @@ class ClenroPileupReportSeeder extends Seeder
      */
     public function run(): void
     {
-        // Clear previous records if table exists
-        ClenroPileupReport::truncate();
-
         $data = [
             // ==========================================
             // COGON MARKET SPECIAL COMMERCIAL ZONE
@@ -1968,7 +1965,10 @@ class ClenroPileupReportSeeder extends Seeder
         ];
 
         foreach ($data as $record) {
-            ClenroPileupReport::create($record);
+            ClenroPileupReport::updateOrCreate(
+                ['incident_code' => $record['incident_code']],
+                $record
+            );
         }
     }
 }

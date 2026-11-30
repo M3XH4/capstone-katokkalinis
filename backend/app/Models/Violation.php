@@ -19,6 +19,13 @@ class Violation extends Model
         'penalty',
         'corrective_action',
         'status',
+        'resolution_notes',
+        'resolved_by',
+        'resolved_at',
+    ];
+
+    protected $casts = [
+        'resolved_at' => 'datetime',
     ];
 
     public function vendor()

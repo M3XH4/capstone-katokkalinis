@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -24,6 +24,11 @@ const isSmall = SCREEN_WIDTH < 360;
 export default function Signup() {
   const router = useRouter();
 
+  const [signupRole, setSignupRole] = useState("resident");
+  const [businessName, setBusinessName] = useState("");
+  const [marketName, setMarketName] = useState("Cogon Public Market");
+  const [stallNumber, setStallNumber] = useState("");
+
   const [fullName, setFullName] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [contactTouched, setContactTouched] = useState(false);
@@ -39,6 +44,16 @@ export default function Signup() {
 
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    AsyncStorage.getItem("selectedRole")
+      .then((role) => {
+        if (role === "vendor") {
+          setSignupRole("vendor");
+        }
+      })
+      .catch(() => { });
+  }, []);
+
   // Phone Validation
   const phoneValidation = useMemo(() => {
     if (!contactNumber) {
@@ -49,8 +64,12 @@ export default function Signup() {
 
   // Overall form validity
   const isFormValid = useMemo(() => {
+    const vendorValid =
+      signupRole !== "vendor" ||
+      (businessName.trim().length > 0 && stallNumber.trim().length > 0);
     return (
       fullName.trim().length > 0 &&
+      vendorValid &&
       phoneValidation.isValid &&
       barangay.trim().length > 0 &&
       email.trim().includes("@") &&
@@ -58,7 +77,7 @@ export default function Signup() {
       password === confirmPassword &&
       agreeTerms
     );
-  }, [fullName, phoneValidation, barangay, email, password, confirmPassword, agreeTerms]);
+  }, [fullName, signupRole, businessName, stallNumber, phoneValidation, barangay, email, password, confirmPassword, agreeTerms]);
 
   const handleContactChange = (text) => {
     const sanitized = sanitizePhoneNumber(text);
@@ -115,10 +134,17 @@ export default function Signup() {
         email.trim(),
         password,
         confirmPassword,
-        "resident",
+        signupRole === "vendor" ? "vendor" : "resident",
         contactNumber.trim(),
         barangay.trim(),
-        barangayId
+        barangayId,
+        signupRole === "vendor"
+          ? {
+            business_name: businessName.trim(),
+            market: marketName,
+            stall_number: stallNumber.trim(),
+          }
+          : undefined
       );
 
       if (!result.success) {
@@ -137,7 +163,7 @@ export default function Signup() {
 
       Alert.alert(
         "Registration Successful",
-        "Your resident account has been created successfully. Please login to continue.",
+        `Your ${signupRole === "vendor" ? "market vendor" : "resident"} account has been created successfully. Please login to continue.`,
         [
           {
             text: "Login",
@@ -176,7 +202,9 @@ export default function Signup() {
         {/* Header Titles */}
         <View style={styles.header}>
           <Text style={styles.title}>Create Your Account</Text>
-          <Text style={styles.subtitle}>Register as a resident</Text>
+          <Text style={styles.subtitle}>
+            {signupRole === "vendor" ? "Register as a public market vendor" : "Register as a resident"}
+          </Text>
         </View>
 
         {/* Input Form Fields */}
@@ -191,13 +219,82 @@ export default function Signup() {
             />
             <TextInput
               style={styles.input}
-              placeholder="Full Name"
+              placeholder={signupRole === "vendor" ? "Owner Full Name" : "Full Name"}
               placeholderTextColor="#9AA998"
               value={fullName}
               onChangeText={setFullName}
               autoCapitalize="words"
             />
           </View>
+
+          {signupRole === "vendor" && (
+            <>
+              <View style={styles.inputBox}>
+                <MaterialCommunityIcons
+                  name="storefront-outline"
+                  size={20}
+                  color="#7A8D78"
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Stall / Business Name"
+                  placeholderTextColor="#9AA998"
+                  value={businessName}
+                  onChangeText={setBusinessName}
+                />
+              </View>
+
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                {["Cogon Public Market", "Carmen Public Market"].map((mkt) => {
+                  const active = marketName === mkt;
+                  return (
+                    <TouchableOpacity
+                      key={mkt}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 10,
+                        paddingHorizontal: 10,
+                        borderRadius: 12,
+                        borderWidth: 1.2,
+                        borderColor: active ? "#2E7D32" : "#DCE8D9",
+                        backgroundColor: active ? "#E8F8EE" : "#FFFFFF",
+                        alignItems: "center",
+                      }}
+                      onPress={() => setMarketName(mkt)}
+                      activeOpacity={0.85}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: "700",
+                          color: active ? "#2E7D32" : "#556E51",
+                        }}
+                      >
+                        {mkt.replace(" Public", "")}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.inputBox}>
+                <MaterialCommunityIcons
+                  name="pound"
+                  size={20}
+                  color="#7A8D78"
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Stall Number (e.g. Stall #18)"
+                  placeholderTextColor="#9AA998"
+                  value={stallNumber}
+                  onChangeText={setStallNumber}
+                />
+              </View>
+            </>
+          )}
 
           {/* 2. Contact Number (Strict Philippine Format) */}
           <View>

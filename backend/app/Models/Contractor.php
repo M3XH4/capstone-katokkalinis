@@ -15,18 +15,36 @@ class Contractor extends Model
     protected $fillable = [
         'contractor_code',
         'company_name',
+        'type',
+        'assigned_sector',
+        'fleet_size',
+        'sla_rate',
         'contact_person',
         'contact_number',
         'email',
         'address',
         'status',
+        'contract_expiry',
         'description',
+    ];
+
+    protected $casts = [
+        'fleet_size' => 'integer',
     ];
 
     public function contracts(): HasMany
     {
         return $this->hasMany(
             Contract::class,
+            'contractor_id',
+            'id'
+        );
+    }
+
+    public function trucks(): HasMany
+    {
+        return $this->hasMany(
+            Truck::class,
             'contractor_id',
             'id'
         );

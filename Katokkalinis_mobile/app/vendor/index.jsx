@@ -3,8 +3,9 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
+  AppState,
   Modal,
   ScrollView,
   StyleSheet,
@@ -16,31 +17,30 @@ import InitialsAvatar from "../../components/InitialsAvatar";
 import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
 import VendorHotbar from "../../components/VendorHotbar";
-import { resolveMediaUrl } from "../../services/api";
+import { getCachedScopedProfile, persistSessionUser } from "../../services/profileStorage";
 import { fetchVendorEvaluation, fetchVendorStatus } from "../../services/vendor";
 
 export default function VendorDashboard() {
   const router = useRouter();
 
   const [vendorName, setVendorName] = useState("Katok Vendor");
-  const [vendorCode, setVendorCode] = useState("2026012345");
   const [stallNumber, setStallNumber] = useState("Stall #12");
-  const [marketLocation, setMarketLocation] = useState("Divisoria Public Market");
+  const [marketLocation, setMarketLocation] = useState("Cogon Public Market");
   const [avatarUri, setAvatarUri] = useState(null);
 
   // Single Source of Truth Evaluation State
   const [evaluation, setEvaluation] = useState({
     id: null,
-    grade: "A",
-    total_score: 100,
-    hygiene_score: 100,
-    premises_score: 100,
-    pest_control_score: 100,
+    grade: "N/A",
+    total_score: 0,
+    hygiene_score: 0,
+    premises_score: 0,
+    pest_control_score: 0,
     violations_count: 0,
-    notes: "Excellent segregation and clean food preparation surface.",
-    inspected_at_formatted: "May 10, 2026",
-    inspector_name: "John Inspector",
-    valid_through: "Q2 2026",
+    notes: "",
+    inspected_at_formatted: "Pending Inspection",
+    inspector_name: "Unassigned",
+    valid_through: "Current Quarter",
     updated_at: null,
     has_pending_change: false,
   });
@@ -51,47 +51,41 @@ export default function VendorDashboard() {
     isFirst: true,
   });
 
-  // Modals for Quick Actions
-  const [gradesModalVisible, setGradesModalVisible] = useState(false);
+  // Modal for Quick Actions
   const [reportModalVisible, setReportModalVisible] = useState(false);
 
   // Top Banner Alert
   const [banner, setBanner] = useState({
-    visible: true,
-    title: "Sanitation Certificate Valid",
-    message: "Your stall is certified Grade A through end of quarter.",
-    type: "success",
+    visible: false,
+    title: "",
+    message: "",
+    type: "info",
   });
 
   const loadData = useCallback(async () => {
     try {
-      const storedName = await AsyncStorage.getItem("userName");
-      const storedId = await AsyncStorage.getItem("userId");
-      const storedAvatar = await AsyncStorage.getItem("userAvatar");
-
-      if (storedName) setVendorName(storedName);
-      if (storedId) setVendorCode(`2026${storedId.padStart(6, "0")}`);
-      if (storedAvatar) setAvatarUri(storedAvatar);
+      const cached = await getCachedScopedProfile("vendor");
+      if (cached) {
+        if (cached.name) setVendorName(cached.name);
+        setAvatarUri(cached.avatarUri ?? null);
+      } else {
+        const storedName = await AsyncStorage.getItem("userName");
+        if (storedName) setVendorName(storedName);
+        setAvatarUri(null);
+      }
 
       const statusRes = await fetchVendorStatus();
       if (statusRes?.success && statusRes.user) {
+        const snapshot = await persistSessionUser(statusRes.user, null, "vendor");
         if (statusRes.user.name) setVendorName(statusRes.user.name);
-        if (statusRes.user.vendor?.vendor_code) {
-          setVendorCode(statusRes.user.vendor.vendor_code);
-        }
         if (statusRes.user.vendor?.stall_number) {
           setStallNumber(statusRes.user.vendor.stall_number);
         }
         if (statusRes.user.vendor?.market) {
-          setMarketLocation(statusRes.user.vendor.market);
+          const m = statusRes.user.vendor.market;
+          setMarketLocation(/divi/i.test(m) ? "Cogon Public Market" : m);
         }
-        if (statusRes.user.avatar || statusRes.user.avatar_url) {
-          const resolved = resolveMediaUrl(statusRes.user.avatar_url || statusRes.user.avatar);
-          if (resolved) {
-            setAvatarUri(resolved);
-            await AsyncStorage.setItem("userAvatar", resolved);
-          }
-        }
+        setAvatarUri(snapshot?.avatarUri ?? null);
       }
     } catch (error) {
       console.error("Vendor loadData error:", error);
@@ -138,23 +132,19 @@ export default function VendorDashboard() {
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-    syncEvaluation();
-
-    // 1-second ultra-responsive heartbeat for instant real-time sync with admin approvals
-    const interval = setInterval(() => {
-      syncEvaluation(true);
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [loadData, syncEvaluation]);
-
-  // Re-sync avatar and evaluation whenever screen gains focus
+  // Focus-scoped polling & instant refresh when screen gains focus
   useFocusEffect(
     useCallback(() => {
       loadData();
-      syncEvaluation(true);
+      syncEvaluation();
+
+      const interval = setInterval(() => {
+        if (AppState.currentState === "active") {
+          syncEvaluation(true);
+        }
+      }, 30000);
+
+      return () => clearInterval(interval);
     }, [loadData, syncEvaluation])
   );
 
@@ -300,6 +290,44 @@ export default function VendorDashboard() {
           </TouchableOpacity>
         </View>
 
+        <View style={styles.quickActionsGrid}>
+          {/* Action 4: Inspection Notices & Market Advisories */}
+          <TouchableOpacity
+            style={styles.actionGridCard}
+            activeOpacity={0.85}
+            onPress={() => router.push("/notifications")}
+            accessibilityRole="button"
+            accessibilityLabel="Open Market Advisories and Notices"
+          >
+            <View style={[styles.actionIconBox, { backgroundColor: "#FFF8E1" }]}>
+              <MaterialCommunityIcons
+                name="bell-ring-outline"
+                size={24}
+                color="#F57F17"
+              />
+            </View>
+            <Text style={styles.actionLabel}>Notices</Text>
+          </TouchableOpacity>
+
+          {/* Action 5: Submit Market Sanitation Feedback */}
+          <TouchableOpacity
+            style={styles.actionGridCard}
+            activeOpacity={0.85}
+            onPress={() => router.push("/feedback")}
+            accessibilityRole="button"
+            accessibilityLabel="Submit Market Sanitation Feedback"
+          >
+            <View style={[styles.actionIconBox, { backgroundColor: "#F3E5F5" }]}>
+              <MaterialCommunityIcons
+                name="message-text-outline"
+                size={24}
+                color="#7B1FA2"
+              />
+            </View>
+            <Text style={styles.actionLabel}>Feedback</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* 4. MARKET DISPATCH & COLLECTION TIMING */}
         <View style={styles.card}>
           <Text style={styles.cardHeaderTitle}>Daily Commercial Waste Pickup</Text>
@@ -344,7 +372,7 @@ export default function VendorDashboard() {
         <View style={styles.card}>
           <Text style={styles.cardHeaderTitle}>Market Operational Hours</Text>
           <Text style={styles.infoParagraph}>
-            Divisoria Public Market operates daily from 04:00 AM to 08:00 PM. Municipal sanitation sweeps
+            Cogon & Carmen Public Markets operate daily from 04:00 AM to 08:00 PM. Municipal sanitation sweeps
             occur twice daily at 11:30 AM and 07:30 PM.
           </Text>
         </View>

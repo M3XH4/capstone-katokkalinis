@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Profiles - KatokKalinis</title>
+    <title>User Management - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
         .role-badge {
@@ -156,69 +156,144 @@
             gap: 6px;
         }
 
-        /* Interactive KPI Cards */
+        /* Compact, evenly aligned User Management KPI cards & card spacing */
+        .exec-command-center { gap: 12px !important; }
+        .exec-header-banner { padding: 13px 18px !important; margin-bottom: 0 !important; }
+        .exec-stats-grid { gap: 12px !important; margin-bottom: 0 !important; }
         .exec-kpi-card.interactive-kpi {
+            padding: 13px 16px !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px !important;
             cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
             user-select: none;
             position: relative;
         }
         .exec-kpi-card.interactive-kpi:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
             border-color: var(--green-600);
         }
         .exec-kpi-card.interactive-kpi.active-kpi-filter {
             border-color: #16a34a !important;
-            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.35), 0 4px 12px rgba(22, 163, 74, 0.12);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
         }
-        .interactive-kpi-hint {
-            font-size: 10.5px;
-            color: var(--text-muted);
-            margin-top: 4px;
+        .exec-kpi-top {
             display: flex;
             align-items: center;
-            gap: 4px;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .exec-kpi-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 11px !important;
+            letter-spacing: 0.45px;
+        }
+        .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 2px 0 !important;
+        }
+        .exec-kpi-val {
+            font-size: 25px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-card .exec-tag {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            padding-top: 8px !important;
+            margin-top: 0 !important;
+            font-size: 11.5px !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .exec-kpi-bottom span:last-child {
+            flex-shrink: 0;
+        }
+        .module-card {
+            padding: 15px 18px !important;
+            margin-bottom: 0 !important;
+        }
+        .module-card .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-bottom: 0 !important;
+            margin-bottom: 10px !important;
+            border-bottom: none !important;
+        }
+        body .content .card-header h3.users-section-title {
+            font-size: 16px !important;
+            font-weight: 700 !important;
+            line-height: 1.25;
+            margin: 0 !important;
         }
 
-        /* Quick Filter Chips Bar */
-        .role-chips-bar {
+        /* Quick Filter Chips Bar (Compact Single-Row Desktop Fit) */
+        body .content .role-chips-bar#role-chips-container {
             display: flex;
             align-items: center;
-            gap: 8px;
-            overflow-x: auto;
-            padding: 4px 0 12px;
-            margin-bottom: 14px;
-            scrollbar-width: thin;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding: 0;
+            margin: 0 0 10px 0;
         }
-        .role-chip-btn {
+        body .content .role-chips-bar#role-chips-container .role-chip-btn {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 6px 13px;
-            font-size: 12.5px;
+            gap: 5px;
+            padding: 5px 10px;
+            height: 30px;
+            font-size: 12px;
             font-weight: 600;
-            border-radius: 20px;
+            border-radius: 8px;
             border: 1px solid var(--border);
             background: var(--surface);
             color: var(--text-muted);
             cursor: pointer;
             white-space: nowrap;
-            transition: all 0.18s ease;
+            transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
         }
-        .role-chip-btn:hover {
+        body .content .role-chips-bar#role-chips-container .role-chip-btn svg {
+            width: 13px;
+            height: 13px;
+            flex-shrink: 0;
+            opacity: 0.85;
+        }
+        body .content .role-chips-bar#role-chips-container .role-chip-btn:hover {
             background: var(--surface-alt);
             color: var(--text);
-            border-color: #94a3b8;
-            transform: translateY(-1px);
+            border-color: var(--green-500);
         }
-        .role-chip-btn.active {
+        body .content .role-chips-bar#role-chips-container .role-chip-btn.active {
             background: #15803d;
             color: #ffffff;
             border-color: #15803d;
-            box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+            box-shadow: 0 1px 4px rgba(21, 128, 61, 0.22);
         }
-        [data-theme="dark"] .role-chip-btn.active {
+        body .content .role-chips-bar#role-chips-container .role-chip-btn.active svg {
+            opacity: 1;
+        }
+        [data-theme="dark"] body .content .role-chips-bar#role-chips-container .role-chip-btn.active {
             background: #22c55e;
             color: #052e16;
             border-color: #22c55e;
@@ -228,25 +303,73 @@
             align-items: center;
             justify-content: center;
             padding: 1px 6px;
-            font-size: 11px;
-            border-radius: 10px;
-            background: rgba(0, 0, 0, 0.08);
+            font-size: 10.5px;
+            line-height: 1.3;
+            border-radius: 999px;
+            background: rgba(15, 61, 32, 0.08);
+            color: inherit;
             font-weight: 700;
         }
-        .role-chip-btn.active .role-chip-count {
-            background: rgba(255, 255, 255, 0.25);
+        [data-theme="dark"] .role-chip-count {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        body .content .role-chips-bar#role-chips-container .role-chip-btn.active .role-chip-count {
+            background: rgba(255, 255, 255, 0.24);
             color: #ffffff;
         }
-        [data-theme="dark"] .role-chip-btn.active .role-chip-count {
+        [data-theme="dark"] body .content .role-chips-bar#role-chips-container .role-chip-btn.active .role-chip-count {
             background: rgba(0, 0, 0, 0.2);
             color: #052e16;
         }
 
-        /* Search Input with Clear Button */
+        /* Single-Row Filter & Search Toolbar (No Bottom Divider Line, No Stacked Selects) */
+        .users-filter-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: nowrap;
+            margin: 0 0 12px 0;
+            padding: 0;
+            border: none;
+        }
+        .users-filter-selects {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+        }
+        .users-filter-selects select {
+            width: 190px;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12.5px;
+            font-weight: 500;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .users-filter-selects select:focus {
+            border-color: var(--green-500);
+            box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.14);
+        }
+        .users-search-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            flex: 1 1 280px;
+            min-width: 0;
+        }
         .search-input-wrapper {
             position: relative;
-            flex: 1;
-            min-width: 260px;
+            flex: 1 1 240px;
+            max-width: 380px;
+            min-width: 180px;
             display: flex;
             align-items: center;
         }
@@ -258,18 +381,29 @@
         }
         .search-input-wrapper input {
             width: 100%;
-            padding-left: 36px !important;
-            padding-right: 32px !important;
+            height: 36px;
+            padding: 0 30px 0 34px !important;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12.5px;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .search-input-wrapper input:focus {
+            border-color: var(--green-500);
+            box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.14);
         }
         .search-clear-btn {
             position: absolute;
-            right: 8px;
+            right: 7px;
             background: transparent;
             border: none;
             color: var(--text-muted);
-            font-size: 16px;
+            font-size: 15px;
             cursor: pointer;
-            padding: 2px 6px;
+            padding: 2px 5px;
             border-radius: 4px;
             display: none;
             line-height: 1;
@@ -278,25 +412,38 @@
             color: var(--text);
             background: rgba(0, 0, 0, 0.05);
         }
-
-        .filter-bar {
-            display: flex;
+        .users-search-actions .btn-sm {
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 8px;
+            display: inline-flex;
             align-items: center;
-            gap: 10px;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
+            justify-content: center;
+            font-size: 12.5px;
+            font-weight: 600;
+            flex-shrink: 0;
+            width: auto;
         }
-        .filter-bar select, .filter-bar input {
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            background: var(--surface);
-            color: var(--text);
-            font-size: 13.5px;
+        .users-search-actions .btn-reset-icon {
+            width: 36px;
+            padding: 0;
         }
-        .filter-bar input {
-            min-width: 240px;
-            flex: 1;
+        @media (max-width: 960px) {
+            .users-filter-toolbar {
+                flex-wrap: wrap;
+            }
+            .users-filter-selects,
+            .users-search-actions {
+                width: 100%;
+                flex: 1 1 100%;
+            }
+            .users-filter-selects select {
+                flex: 1 1 160px;
+                width: auto;
+            }
+            .search-input-wrapper {
+                max-width: none;
+            }
         }
         .checkbox-list label {
             display: block;
@@ -308,26 +455,22 @@
             margin-right: 8px;
         }
 
-        /* Recently Edited Reminder Notification Banner */
+        /* Recently Edited Notification Banner (Clean Flat Border, No Thick Left Stripe) */
         .recently-edited-banner {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 14px;
-            background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
-            border: 1px solid #86efac;
-            border-left: 5px solid #16a34a;
+            gap: 12px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
             border-radius: 8px;
-            padding: 11px 16px;
-            margin-bottom: 16px;
-            box-shadow: 0 2px 8px rgba(22, 163, 74, 0.08);
-            animation: slideDownFade 0.28s ease-out;
+            padding: 9px 14px;
+            margin-bottom: 10px;
+            animation: slideDownFade 0.22s ease-out;
         }
         [data-theme="dark"] .recently-edited-banner {
-            background: linear-gradient(135deg, #0d2818 0%, #102e1c 100%);
+            background: rgba(22, 163, 74, 0.12);
             border-color: #1e5e34;
-            border-left-color: #22c55e;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
         }
         .recently-edited-main {
             display: flex;
@@ -527,7 +670,7 @@
         <!-- Main Content -->
         <main class="main-content">
             <header class="topbar">
-                <h2>All User Profiles</h2>
+                <h2>User Management</h2>
                 <div id="topbar-user"></div>
             </header>
             
@@ -561,28 +704,24 @@
                         </div>
                     </div>
 
-                    <!-- 4 Interactive Executive KPI Cards (Image 3 Style) -->
+                    <!-- 4 Aligned, Interactive Executive KPI Cards -->
                     <div class="exec-stats-grid">
-                        <div class="exec-kpi-card interactive-kpi" id="kpi-card-all" onclick="filterByKpiCard('all')" title="Click to view all user accounts">
+                        <div class="exec-kpi-card interactive-kpi active-kpi-filter" id="kpi-card-all" onclick="filterByKpiCard('all')" title="Click to view all user accounts">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">TOTAL REGISTERED USERS</span>
                                 <div class="exec-icon-circle green">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-total-users">24 Accounts</span>
-                                <span class="exec-tag green">100% Active</span>
+                                <span class="exec-kpi-val" id="stat-total-users">0</span>
+                                <span class="exec-tag green">Accounts</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>System Directory:</span>
-                                <span class="bold-dark">All Operational Roles</span>
-                            </div>
-                            <div class="interactive-kpi-hint">
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                Click to view all accounts
+                                <span>System directory</span>
+                                <span class="bold-dark">All Roles</span>
                             </div>
                         </div>
 
@@ -590,22 +729,18 @@
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">SUPER ADMINISTRATORS</span>
                                 <div class="exec-icon-circle blue">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-super-admins">2 Officers</span>
-                                <span class="exec-tag blue">Executive Level</span>
+                                <span class="exec-kpi-val" id="stat-super-admins">0</span>
+                                <span class="exec-tag blue">Executive</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Governance Clearance:</span>
-                                <span class="bold-green">Full Administrative Access</span>
-                            </div>
-                            <div class="interactive-kpi-hint">
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                Click to filter Super Admins
+                                <span>Governance clearance</span>
+                                <span class="bold-green">Full Access</span>
                             </div>
                         </div>
 
@@ -613,69 +748,49 @@
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">BARANGAY ADMINISTRATORS</span>
                                 <div class="exec-icon-circle purple">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-brgy-admins">2 Accounts</span>
+                                <span class="exec-kpi-val" id="stat-brgy-admins">0</span>
                                 <span class="exec-tag purple">Zone Command</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Urban Core Coverage:</span>
-                                <span class="bold-dark">Barangays 1&ndash;40</span>
-                            </div>
-                            <div class="interactive-kpi-hint">
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                Click to filter Barangay Admins
+                                <span>Urban core coverage</span>
+                                <span class="bold-dark">Brgy 1&ndash;40</span>
                             </div>
                         </div>
 
-                        <div class="exec-kpi-card interactive-kpi" id="kpi-card-ops" onclick="filterByKpiCard('operations')" title="Click to filter Frontline Operations & Fleet Staff">
+                        <div class="exec-kpi-card interactive-kpi" id="kpi-card-ops" onclick="filterByKpiCard('operations')" title="Click to filter Operations &amp; Fleet Crew">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">OPERATIONS &amp; FLEET CREW</span>
                                 <div class="exec-icon-circle amber">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle>
                                     </svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-security-status">12 Personnel</span>
-                                <span class="exec-tag amber">Drivers &amp; Sweepers</span>
+                                <span class="exec-kpi-val" id="stat-security-status">0</span>
+                                <span class="exec-tag amber">Field Crew</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Frontline Fleet Roster:</span>
-                                <span class="bold-green">Active In-House &amp; Haulers</span>
-                            </div>
-                            <div class="interactive-kpi-hint">
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                Click to filter Field &amp; Fleet Staff
+                                <span>Frontline roster</span>
+                                <span class="bold-green">Drivers &amp; Insp</span>
                             </div>
                         </div>
                     </div>
 
-                <div class="card">
-                    <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-                        <div>
-                            <h3 class="users-section-title" style="margin: 0; display: flex; align-items: center; gap: 8px;">
-                                User Accounts Directory
-                                <span class="exec-clenro-pill" id="user-count-pill" style="font-size: 11px; padding: 2px 8px;">22 Users</span>
-                            </h3>
-                            <p style="margin: 3px 0 0; font-size: 12.5px; color: var(--text-muted);">Manage personnel credentials, operational roles, and governance permissions</p>
+                    <div class="card module-card">
+                        <div class="card-header">
+                            <div class="card-header-left">
+                                <h3 class="users-section-title" style="margin: 0;">User Accounts Directory</h3>
+                                <span class="module-count-pill green" id="user-count-pill">0 Users</span>
+                            </div>
+                            <span style="font-size: 12.5px; color: var(--text-muted);">Manage personnel credentials, operational roles, and permissions</span>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-secondary" onclick="exportUsersToCSV()" style="width: auto; font-size: 12.5px; padding: 6px 12px;">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align: middle; margin-right: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                Export CSV
-                            </button>
-                            <button type="button" class="btn" onclick="openAddUserModal()" style="width: auto; font-size: 12.5px; padding: 6px 14px; background:#16a34a; border-color:#22c55e;">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle; margin-right: 4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                Add User
-                            </button>
-                        </div>
-                    </div>
 
                     <!-- Recently Edited Notification / Reminder Bar -->
                     <div id="recently-edited-banner" class="recently-edited-banner" style="display: none;" role="status">
@@ -711,25 +826,29 @@
                         <!-- Populated dynamically by renderRoleChips() -->
                     </div>
 
-                    <!-- Search, Status, and Role Filter Bar -->
-                    <div class="filter-bar" style="margin-bottom: 12px;">
-                        <select id="status-filter" aria-label="Filter by Status" onchange="onStatusFilterChange(this.value)">
-                            <option value="all" selected>All Account Statuses</option>
-                            <option value="active">Active Accounts Only</option>
-                            <option value="archived">Archived Accounts Only</option>
-                        </select>
-                        <select id="role-filter" aria-label="Filter by Role" onchange="onRoleFilterChange(this.value)">
-                            <option value="">All Operational Roles</option>
-                        </select>
-                        <div class="search-input-wrapper">
-                            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                            <input type="text" id="search-box" placeholder="Search by name, email, or role..." aria-label="Search users" oninput="handleSearchInput(this)">
-                            <button type="button" id="search-clear-btn" class="search-clear-btn" onclick="clearSearchInput()" aria-label="Clear search">&times;</button>
+                    <!-- Search, Status, and Role Filter Toolbar (Single Row, No Divider Line) -->
+                    <div class="users-filter-toolbar">
+                        <div class="users-filter-selects">
+                            <select id="status-filter" aria-label="Filter by Status" onchange="onStatusFilterChange(this.value)">
+                                <option value="all" selected>All Account Statuses</option>
+                                <option value="active">Active Accounts Only</option>
+                                <option value="archived">Archived Accounts Only</option>
+                            </select>
+                            <select id="role-filter" aria-label="Filter by Role" onchange="onRoleFilterChange(this.value)">
+                                <option value="">All Operational Roles</option>
+                            </select>
                         </div>
-                        <button type="button" class="btn" onclick="handleSearchClick()" style="width: auto; padding: 8px 16px;">Search</button>
-                        <button type="button" class="btn btn-secondary" onclick="resetAllFilters()" style="width: auto; padding: 8px 12px;" title="Reset all search & filters">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                        </button>
+                        <div class="users-search-actions">
+                            <div class="search-input-wrapper">
+                                <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                <input type="text" id="search-box" placeholder="Search by name, email, or role..." aria-label="Search users" oninput="handleSearchInput(this)">
+                                <button type="button" id="search-clear-btn" class="search-clear-btn" onclick="clearSearchInput()" aria-label="Clear search">&times;</button>
+                            </div>
+                            <button type="button" class="btn-sm btn-accept" onclick="handleSearchClick()">Search</button>
+                            <button type="button" class="btn-sm btn-outline-action btn-reset-icon" onclick="resetAllFilters()" title="Reset all search &amp; filters" aria-label="Reset filters">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Contextual Bulk Actions Bar -->
@@ -763,8 +882,8 @@
                     </div>
 
                     <!-- User Table (Sortable headers, rich avatars, role badges, checkbox selection) -->
-                    <div style="overflow-x: auto;">
-                        <table class="table" id="users-table">
+                    <div class="table-responsive">
+                        <table class="table module-table" id="users-table">
                             <thead>
                                 <tr>
                                     <th class="col-checkbox">
@@ -888,7 +1007,7 @@
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border); padding-top: 14px; margin-top: 10px;">
                     <button type="button" class="btn" style="width: auto; background: var(--surface-alt); color: var(--text); border: 1px solid var(--border);" onclick="closeAddUserModal()">Cancel</button>
-                    <button type="submit" class="btn" style="width: auto; background: #16a34a; border-color: #22c55e; color: #fff;">Create User Account</button>
+                    <button type="submit" id="btn-submit-add-user" class="btn" style="width: auto; background: #16a34a; border-color: #22c55e; color: #fff;">Create User Account</button>
                 </div>
             </form>
         </div>
@@ -921,7 +1040,7 @@
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border); padding-top: 14px;">
                 <button type="button" class="btn" style="width: auto; background: var(--surface-alt); color: var(--text); border: 1px solid var(--border);" onclick="closeQuickRoleModal()">Cancel</button>
-                <button type="button" class="btn" style="width: auto; background: #0284c7; color: #fff;" onclick="saveQuickRoleChange()">Update Role</button>
+                <button type="button" id="btn-save-quick-role" class="btn" style="width: auto; background: #0284c7; color: #fff;" onclick="saveQuickRoleChange()">Update Role</button>
             </div>
         </div>
     </div>
@@ -1403,7 +1522,7 @@
             { id: 21, name: "Aling Nena Store", email: "aling.nena@katokkalinis.com", phone: "0920-551-8390", address: "Barangay 2 Corner Store", created_at: "2026-10-04", roles: [{ id: 7, name: "vendor" }], role: "vendor" },
             { id: 22, name: "Elena Cruz", email: "elena.c@katokkalinis.com", phone: "0917-331-9022", address: "Barangay 1, Burgos St.", created_at: "2026-10-04", roles: [{ id: 8, name: "resident" }], role: "resident" },
             { id: 23, name: "Mark Santos", email: "mark.s@katokkalinis.com", phone: "0922-881-4410", address: "Barangay 2, Gaerlan St.", created_at: "2026-10-04", roles: [{ id: 8, name: "resident" }], role: "resident" },
-            { id: 24, name: "Liza Soberano", email: "liza.s@katokkalinis.com", phone: "0935-442-1099", address: "Barangay 3, Velez St.", created_at: "2026-10-04", roles: [{ id: 8, name: "resident" }], role: "resident" }
+            { id: 24, name: "Ana Villanueva", email: "ana.v@katokkalinis.com", phone: "0935-442-1099", address: "Barangay 3, Velez St.", created_at: "2026-10-04", roles: [{ id: 8, name: "resident" }], role: "resident" }
         ];
 
         async function loadData() {
@@ -1413,11 +1532,9 @@
                     tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 24px;">Loading users...</td></tr>';
                 }
 
-                const res = await apiRequest(endpoint).catch(() => null);
-                if (res && Array.isArray(res.users) && res.users.length > 0) {
+                const res = await apiRequest(endpoint);
+                if (res && Array.isArray(res.users)) {
                     rawUsers = res.users;
-                } else if (rawUsers.length === 0) {
-                    rawUsers = DEFAULT_SEEDED_USERS;
                 }
 
                 updateUserStats(rawUsers);
@@ -1462,10 +1579,10 @@
             const brgyEl = document.getElementById('stat-brgy-admins');
             const opsEl = document.getElementById('stat-security-status');
 
-            if (totalEl) totalEl.textContent = `${list.length} Accounts`;
-            if (superEl) superEl.textContent = `${supers > 0 ? supers : 2} Officers`;
-            if (brgyEl) brgyEl.textContent = `${brgys > 0 ? brgys : 2} Accounts`;
-            if (opsEl) opsEl.textContent = `${drivers + crew + insp} Personnel`;
+            if (totalEl) totalEl.textContent = String(list.length);
+            if (superEl) superEl.textContent = String(supers);
+            if (brgyEl) brgyEl.textContent = String(brgys);
+            if (opsEl) opsEl.textContent = String(drivers + crew + insp);
 
             const pill = document.getElementById('user-count-pill');
             if (pill) pill.textContent = `${list.length} Users`;
@@ -1493,22 +1610,23 @@
             const currentRole = (document.getElementById('role-filter')?.value || '').toLowerCase();
 
             const chips = [
-                { key: '', label: 'All Roles', count: counts.all, icon: '👥' },
-                { key: 'super_admin', label: 'Super Admin', count: counts.super_admin, icon: '🛡️' },
-                { key: 'barangay_admin', label: 'Barangay Admin', count: counts.barangay_admin, icon: '🏛️' },
-                { key: 'driver', label: 'Drivers', count: counts.driver, icon: '🚛' },
-                { key: 'employee', label: 'Field Crew', count: counts.employee, icon: '🧹' },
-                { key: 'inspector', label: 'Inspectors', count: counts.inspector, icon: '🔍' },
-                { key: 'contractor', label: 'Contractors', count: counts.contractor, icon: '🏢' },
-                { key: 'vendor', label: 'Vendors', count: counts.vendor, icon: '🏪' },
-                { key: 'resident', label: 'Residents', count: counts.resident, icon: '👤' },
+                { key: '', label: 'All Roles', count: counts.all, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
+                { key: 'super_admin', label: 'Super Admin', count: counts.super_admin, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' },
+                { key: 'barangay_admin', label: 'Barangay Admin', count: counts.barangay_admin, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
+                { key: 'driver', label: 'Drivers', count: counts.driver, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' },
+                { key: 'employee', label: 'Field Crew', count: counts.employee, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>' },
+                { key: 'inspector', label: 'Inspectors', count: counts.inspector, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' },
+                { key: 'contractor', label: 'Contractors', count: counts.contractor, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>' },
+                { key: 'vendor', label: 'Vendors', count: counts.vendor, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' },
+                { key: 'resident', label: 'Residents', count: counts.resident, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
             ];
 
             container.innerHTML = chips.map(c => {
                 const isActive = (c.key === currentRole) || (c.key === '' && !currentRole);
                 return `
                     <button type="button" class="role-chip-btn ${isActive ? 'active' : ''}" onclick="selectRoleChip('${c.key}')">
-                        <span>${c.icon} ${c.label}</span>
+                        ${c.svg}
+                        <span>${c.label}</span>
                         <span class="role-chip-count">${c.count}</span>
                     </button>
                 `;
@@ -1553,13 +1671,11 @@
         }
 
         function onStatusFilterChange(val) {
-            currentPage = 1;
-            applyPipeline();
+            onFilterChange();
         }
 
         function onRoleFilterChange(val) {
-            currentPage = 1;
-            applyPipeline();
+            onFilterChange();
         }
 
         let searchDebounceTimer = null;
@@ -1570,9 +1686,8 @@
             }
             clearTimeout(searchDebounceTimer);
             searchDebounceTimer = setTimeout(() => {
-                currentPage = 1;
-                applyPipeline();
-            }, 250);
+                onFilterChange();
+            }, 220);
         }
 
         function clearSearchInput() {
@@ -1611,14 +1726,16 @@
                 Boolean(u.is_archived || u.archived_at) ? 'Archived' : 'Active',
                 u.created_at ? u.created_at.substring(0, 10) : ''
             ]);
-            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-            const encodedUri = encodeURI(csvContent);
+            const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.setAttribute('href', encodedUri);
+            link.setAttribute('href', url);
             link.setAttribute('download', `katokkalinis_users_${new Date().toISOString().substring(0, 10)}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+            URL.revokeObjectURL(url);
             showToast('Exported users directory to CSV.', 'success');
         }
 
@@ -1748,8 +1865,13 @@
                             </td>
                             <td>
                                 <div class="user-identity-cell">
-                                    <div class="user-avatar-circle" style="${avatarStyle}" title="${escapeHtml(item.name)}">
-                                        ${initials}
+                                    <div class="user-avatar-circle" style="${avatarStyle}; overflow: hidden;" title="${escapeHtml(item.name)}">
+                                        ${(() => {
+                                            const activeRoleFilter = (document.getElementById('role-filter')?.value || '').trim().toLowerCase();
+                                            const avatarScope = activeRoleFilter || primaryRole;
+                                            const rowAvatar = typeof getEffectiveUserAvatar === 'function' ? getEffectiveUserAvatar(item, avatarScope) : (item.avatar_url || item.avatar);
+                                            return rowAvatar ? `<img src="${escapeHtml(rowAvatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(item.name)}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${escapeHtml(initials)}';">` : initials;
+                                        })()}
                                     </div>
                                     <div class="user-identity-details">
                                         <div class="user-name-title">
@@ -1801,7 +1923,7 @@
                                             </svg>
                                         </button>
                                     ` : `
-                                        <button type="button" class="action-icon-btn has-tooltip" data-tooltip="Edit Profile & Permissions" aria-label="Edit Profile" onclick='editItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
+                                        <button type="button" class="action-icon-btn has-tooltip" data-tooltip="Edit Profile & Permissions" aria-label="Edit Profile" onclick="editItemById(${item.id})">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                 <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
                                             </svg>
@@ -2024,19 +2146,9 @@
             onFilterChange();
         }
 
-        document.getElementById('search-box').addEventListener('input', () => {
-            onFilterChange();
-        });
-
-        document.getElementById('role-filter').addEventListener('change', () => {
-            onFilterChange();
-        });
-
-        const statusSelectEl = document.getElementById('status-filter');
-        if (statusSelectEl) {
-            statusSelectEl.addEventListener('change', () => {
-                onFilterChange();
-            });
+        function editItemById(id) {
+            const item = rawUsers.find(u => Number(u.id) === Number(id));
+            if (item) editItem(item);
         }
 
         /**
@@ -2412,6 +2524,11 @@
             const modal = document.getElementById('add-user-modal');
             const form = document.getElementById('add-user-form');
             if (form) form.reset();
+            const roleSel = document.getElementById('add-user-role');
+            if (roleSel && !isCurrentUserSuperAdmin()) {
+                const saOpt = roleSel.querySelector('option[value="super_admin"]');
+                if (saOpt) saOpt.remove();
+            }
             if (modal) modal.classList.add('active');
             setTimeout(() => {
                 document.getElementById('add-user-name')?.focus();

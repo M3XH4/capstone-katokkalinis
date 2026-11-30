@@ -3,99 +3,222 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vendors - KatokKalinis</title>
+    <title>Vendors &amp; Stalls - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
-        /* Scoped styles for Vendors & Market Compliance adhering to KatokKalinis system design */
+        /* Compact, evenly aligned spacing for Vendors & Stalls */
+        .exec-command-center { gap: 12px !important; }
+        .exec-header-banner { padding: 13px 18px !important; margin-bottom: 0 !important; }
+        .exec-stats-grid { gap: 12px !important; margin-bottom: 0 !important; }
+        .exec-kpi-card {
+            padding: 13px 16px !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px !important;
+            transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .exec-kpi-card.kpi-clickable { cursor: pointer; }
+        .exec-kpi-card.kpi-clickable:hover {
+            border-color: var(--green-600);
+            transform: translateY(-1px);
+        }
+        .exec-kpi-card.kpi-active {
+            border-color: var(--green-600);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+        }
+        .exec-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .exec-kpi-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 11px !important;
+            letter-spacing: 0.45px;
+        }
+        .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 2px 0 !important;
+        }
+        .exec-kpi-val {
+            font-size: 25px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-card .exec-tag {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            padding-top: 8px !important;
+            margin-top: 0 !important;
+            font-size: 11.5px !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
 
-        .vendor-tabs-bar {
+        /* Compact Vendor Status Strip */
+        .vendor-status-strip {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .vendor-status-strip-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .vendor-status-strip-title {
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-bottom: 20px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 12px;
-            flex-wrap: wrap;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
         }
-
-        .vendor-tab-btn {
+        .vendor-status-strip-legend {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+        .vendor-status-strip-legend .legend-chip {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            padding: 8px 16px;
+            gap: 5px;
+        }
+        .vendor-status-strip-legend .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .card {
+            padding: 15px 18px !important;
+            margin-bottom: 0 !important;
+        }
+        .card .card-header {
+            margin-bottom: 10px !important;
+            padding-bottom: 0 !important;
+            border-bottom: none !important;
+        }
+        .card .table th,
+        .card .table td {
+            padding: 9px 12px !important;
+        }
+
+        /* Single-Row Filter Bar */
+        .vendor-filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .vendor-search-wrap {
+            position: relative;
+            flex: 1 1 230px;
+            min-width: 200px;
+        }
+        .vendor-search-wrap input {
+            width: 100%;
+            height: 36px;
+            padding: 0 12px 0 33px !important;
+            font-size: 12.5px !important;
+            border-radius: 8px;
+        }
+        .vendor-search-wrap svg {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+        .vendor-filter-select {
+            height: 36px;
+            padding: 0 28px 0 10px !important;
+            font-size: 12px !important;
+            border-radius: 8px;
+            width: auto !important;
+            min-width: 138px;
+        }
+        .vendor-filter-reset {
+            height: 36px;
+            padding: 0 11px;
             border-radius: 8px;
             border: 1px solid var(--border);
             background: var(--surface);
             color: var(--text-muted);
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
             transition: all 0.15s ease;
         }
-
-        .vendor-tab-btn:hover {
-            color: var(--green-800);
-            border-color: var(--green-400);
-            background: var(--surface-alt);
+        .vendor-filter-reset:hover {
+            border-color: var(--green-600);
+            color: var(--green-700);
         }
 
-        .vendor-tab-btn.active {
-            background: var(--green-700);
-            color: #ffffff;
-            border-color: var(--green-700);
-            box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
-        }
-
-        .vendor-tab-badge {
+        /* Stall & Code Pills */
+        .stall-badge {
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            padding: 1px 7px;
-            border-radius: 10px;
-            font-size: 11px;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
             font-weight: 700;
-            background: rgba(0, 0, 0, 0.08);
-            color: inherit;
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+            white-space: nowrap;
         }
-
-        .vendor-tab-btn.active .vendor-tab-badge {
-            background: rgba(255, 255, 255, 0.25);
-            color: #ffffff;
-        }
-
-        /* Filter Row inside Cards */
-        .card-filter-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-bottom: 16px;
-            padding-bottom: 14px;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .card-filter-group {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .flagged-filter-checkbox {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12.5px;
+        .stall-badge-unassigned {
+            background: var(--surface-alt);
+            color: var(--text-muted);
+            border: 1px dashed var(--border);
             font-weight: 600;
-            color: var(--text);
-            cursor: pointer;
-            user-select: none;
         }
-
-        .flagged-filter-checkbox input {
-            width: auto;
-            accent-color: var(--green-600);
+        .vendor-code-tag {
+            display: inline-block;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            margin-left: 6px;
+            vertical-align: middle;
         }
 
         /* Status Pills */
@@ -110,130 +233,170 @@
             letter-spacing: 0.2px;
             white-space: nowrap;
         }
-
         .status-pill-dot {
             width: 6px;
             height: 6px;
             border-radius: 50%;
             flex-shrink: 0;
         }
-
-        .status-pill-green {
-            background: #DCFCE7;
-            color: #166534;
-            border: 1px solid #BBF7D0;
-        }
+        .status-pill-green { background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; }
         .status-pill-green .status-pill-dot { background: #16a34a; }
-
-        .status-pill-blue {
-            background: #EFF6FF;
-            color: #1E40AF;
-            border: 1px solid #BFDBFE;
-        }
+        .status-pill-blue { background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; }
         .status-pill-blue .status-pill-dot { background: #2563eb; }
-
-        .status-pill-orange {
-            background: #FFF7ED;
-            color: #9A3412;
-            border: 1px solid #FED7AA;
-        }
-        .status-pill-orange .status-pill-dot { background: #EA580C; }
-
-        .status-pill-red {
-            background: #FEF2F2;
-            color: #991B1B;
-            border: 1px solid #FECACA;
-        }
+        .status-pill-red { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
         .status-pill-red .status-pill-dot { background: #DC2626; }
-
-        .status-pill-gray {
-            background: #F3F4F6;
-            color: #374151;
-            border: 1px solid #D1D5DB;
-        }
+        .status-pill-gray { background: #F3F4F6; color: #374151; border: 1px solid #D1D5DB; }
         .status-pill-gray .status-pill-dot { background: #6B7280; }
 
-        /* Score Badge */
-        .score-pill {
+        /* Compact 2-Column Add/Edit Vendor Modal Form (Zero Scroll) */
+        .vendor-modal-card {
+            max-width: 620px !important;
+            padding: 20px 22px !important;
+        }
+        .vendor-modal-card .modal-header {
+            margin-bottom: 14px !important;
+            padding-bottom: 10px !important;
+        }
+        .vendor-form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 11px 14px;
+        }
+        .vendor-form-grid .form-group { margin-bottom: 0 !important; }
+        .vendor-form-grid .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: var(--text);
+        }
+        .vendor-form-grid .form-control {
+            padding: 8px 11px !important;
+            font-size: 13px !important;
+        }
+        .vendor-form-full { grid-column: 1 / -1; }
+        .vendor-code-row {
+            display: flex;
+            align-items: stretch;
+            gap: 6px;
+        }
+        .vendor-code-row input {
+            flex: 1;
+            min-width: 0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+        }
+        .vendor-code-gen-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 2px 8px;
-            border-radius: 5px;
-            font-size: 12px;
-            font-weight: 700;
-        }
-        .score-pill-high { background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; }
-        .score-pill-mid  { background: #FFF7ED; color: #9A3412; border: 1px solid #FED7AA; }
-        .score-pill-low  { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
-
-        /* Action Buttons */
-        .btn-sm {
-            padding: 5px 11px !important;
-            font-size: 11.5px !important;
-            border-radius: 6px !important;
-            width: auto !important;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            cursor: pointer;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .btn-accept {
-            background: #16a34a !important;
-            color: #ffffff !important;
-            border: none;
-        }
-        .btn-accept:hover {
-            background: #15803d !important;
-        }
-
-        .btn-reject {
-            background: #dc2626 !important;
-            color: #ffffff !important;
-            border: none;
-        }
-        .btn-reject:hover {
-            background: #b91c1c !important;
-        }
-
-        .btn-outline-action {
-            background: transparent !important;
-            border: 1px solid var(--border) !important;
-            color: var(--text) !important;
-        }
-        .btn-outline-action:hover {
-            border-color: var(--green-500) !important;
-            color: var(--green-800) !important;
-            background: var(--surface-alt) !important;
-        }
-
-        /* Document Chips */
-        .doc-chip {
-            display: inline-flex;
-            align-items: center;
             gap: 4px;
-            padding: 1px 6px;
-            border-radius: 4px;
-            background: var(--surface-alt);
+            padding: 0 10px;
+            border-radius: 8px;
             border: 1px solid var(--border);
-            font-size: 11px;
+            background: var(--surface-alt);
+            color: var(--green-800);
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .vendor-code-gen-btn:hover {
+            background: #dcfce7;
+            border-color: #86efac;
+        }
+
+        /* Combined Search + Dropdown Combobox for Barangay */
+        .brgy-combobox { position: relative; }
+        .brgy-combobox-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .brgy-combobox-search-icon {
+            position: absolute;
+            left: 10px;
             color: var(--text-muted);
-            font-weight: 500;
+            pointer-events: none;
+            display: inline-flex;
+        }
+        .brgy-combobox-input {
+            width: 100%;
+            padding: 8px 34px 8px 32px !important;
+            font-size: 13px !important;
+        }
+        .brgy-combobox-toggle {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .brgy-combobox-toggle:hover {
+            background: var(--surface-alt);
+            color: var(--text);
+        }
+        .brgy-combobox-menu {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            max-height: 195px;
+            overflow-y: auto;
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #cbd5e1);
+            border-radius: 10px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+            z-index: 60;
+            display: none;
+            padding: 4px;
+        }
+        .brgy-combobox.open .brgy-combobox-menu { display: block; }
+        .brgy-combobox-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 7px 10px;
+            border-radius: 7px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text);
+            cursor: pointer;
+            transition: background 0.12s ease;
+        }
+        .brgy-combobox-item:hover,
+        .brgy-combobox-item.selected {
+            background: #dcfce7;
+            color: #14532d;
+        }
+        .brgy-combobox-empty {
+            padding: 10px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
         }
 
         /* Dark Mode */
-        [data-theme="dark"] .vendor-tab-btn {
-            background: var(--surface);
-            border-color: var(--border);
-            color: var(--text);
+        [data-theme="dark"] .stall-badge {
+            background: rgba(37, 99, 235, 0.2);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.35);
         }
-        [data-theme="dark"] .vendor-tab-btn.active {
-            background: var(--green-600);
-            color: #ffffff;
-            border-color: var(--green-600);
+        [data-theme="dark"] .stall-badge-unassigned {
+            background: rgba(148, 163, 184, 0.12);
+            color: #94a3b8;
+            border-color: rgba(148, 163, 184, 0.28);
         }
         [data-theme="dark"] .status-pill-green {
             background: rgba(22, 163, 74, 0.18);
@@ -245,11 +408,6 @@
             border-color: rgba(37, 99, 235, 0.35);
             color: #60a5fa;
         }
-        [data-theme="dark"] .status-pill-orange {
-            background: rgba(234, 88, 12, 0.18);
-            border-color: rgba(234, 88, 12, 0.35);
-            color: #fb923c;
-        }
         [data-theme="dark"] .status-pill-red {
             background: rgba(220, 38, 38, 0.18);
             border-color: rgba(220, 38, 38, 0.35);
@@ -259,6 +417,19 @@
             background: rgba(156, 163, 175, 0.15);
             border-color: rgba(156, 163, 175, 0.25);
             color: #D1D5DB;
+        }
+        [data-theme="dark"] .brgy-combobox-item:hover,
+        [data-theme="dark"] .brgy-combobox-item.selected {
+            background: rgba(34, 197, 94, 0.2);
+            color: #86efac;
+        }
+        [data-theme="dark"] .vendor-code-gen-btn {
+            background: #1e293b;
+            color: #4ade80;
+            border-color: #334155;
+        }
+        @media (max-width: 640px) {
+            .vendor-form-grid { grid-template-columns: 1fr; }
         }
 
         @media print {
@@ -300,39 +471,42 @@
         <!-- Main Content -->
         <main class="main-content">
             <header class="topbar">
-                <h2>Vendors &amp; Market Compliance</h2>
+                <h2>Vendors &amp; Stalls</h2>
                 <div id="topbar-user"></div>
             </header>
-            
+
             <section class="content">
                 <div class="exec-command-center">
-                    <!-- Standard Executive Header Banner (Image 3 Template) -->
+                    <!-- Executive Header Banner -->
                     <div class="exec-header-banner">
                         <div class="exec-header-left">
                             <div class="exec-shield-icon">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
                                 </svg>
                             </div>
                             <div class="exec-header-title-wrap">
                                 <div class="exec-header-title-row">
-                                    <h2>Commercial Market &amp; Vendor Compliance</h2>
-                                    <span class="exec-clenro-pill">CLENRO MARKET AUDIT</span>
+                                    <h2>Public Market Vendors &amp; Stalls</h2>
+                                    <span class="exec-clenro-pill">CLENRO REGISTRY</span>
                                 </div>
-                                <p class="exec-header-subtitle">Public Markets Solid Waste Division &bull; Cagayan de Oro City</p>
+                                <p class="exec-header-subtitle">Registered Commercial Stallholders &amp; QR Permits &bull; Cagayan de Oro City</p>
                             </div>
                         </div>
-                        <div class="exec-header-right">
-                            <button type="button" class="exec-btn-brief" onclick="openModal()" style="background:#22c55e;border-color:#4ade80;color:#fff;">
+                        <div class="exec-header-right" style="display:flex; align-items:center; gap:8px;">
+                            <a href="inspections.html" class="exec-btn-brief" style="text-decoration:none; background:rgba(255,255,255,0.12); border-color:rgba(255,255,255,0.28); color:#fff;" title="Open Market Compliance & Reviews">
+                                Market Compliance &rarr;
+                            </a>
+                            <button type="button" class="exec-btn-brief" onclick="openModal()" style="background:#22c55e; border-color:#4ade80; color:#fff;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                                 Add Vendor
                             </button>
                         </div>
                     </div>
 
-                    <!-- 4 Executive KPI Cards (Image 3 Template) -->
+                    <!-- 4 Aligned, Live-Calculated Vendor KPI Cards -->
                     <div class="exec-stats-grid">
-                        <div class="exec-kpi-card">
+                        <div class="exec-kpi-card kpi-clickable kpi-active" id="kpi-vendor-all" onclick="resetVendorFilters()" title="Show all vendors and stalls">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">TOTAL MARKETS</span>
                                 <div class="exec-icon-circle green">
@@ -340,15 +514,16 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-markets">...</span>
+                                <span class="exec-kpi-val" id="stat-markets">0</span>
                                 <span class="exec-tag green">Commercial Hubs</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Registered commercial centers</span>
+                                <span>Public markets covered</span>
                                 <span class="bold-green">Active</span>
                             </div>
                         </div>
-                        <div class="exec-kpi-card">
+
+                        <div class="exec-kpi-card kpi-clickable" id="kpi-vendor-total" onclick="resetVendorFilters()" title="Show all registered vendors">
                             <div class="exec-kpi-top">
                                 <span class="exec-kpi-label">REGISTERED VENDORS</span>
                                 <div class="exec-icon-circle blue">
@@ -356,7 +531,7 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-vendors">...</span>
+                                <span class="exec-kpi-val" id="stat-vendors">0</span>
                                 <span class="exec-tag blue">QR Enrolled</span>
                             </div>
                             <div class="exec-kpi-bottom">
@@ -364,284 +539,210 @@
                                 <span class="bold-blue">Verified</span>
                             </div>
                         </div>
-                        <div class="exec-kpi-card">
+
+                        <div class="exec-kpi-card kpi-clickable" id="kpi-vendor-stalls" onclick="quickFilterVendorType('stalls')" title="Show assigned stalls only">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label">INSPECTIONS AUDITED</span>
+                                <span class="exec-kpi-label">ASSIGNED STALLS</span>
                                 <div class="exec-icon-circle green">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="20 6 9 17 4 12"/></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val" id="stat-inspections">...</span>
-                                <span class="exec-tag green">Graded</span>
+                                <span class="exec-kpi-val" id="stat-assigned-stalls">0</span>
+                                <span class="exec-tag green" id="stat-stall-pct">0% Assigned</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Compliance reports submitted</span>
-                                <span class="bold-green">Audited</span>
+                                <span>Vendors without stall</span>
+                                <span class="bold-dark" id="stat-unassigned-stalls">0 Unassigned</span>
                             </div>
                         </div>
-                        <div class="exec-kpi-card">
+
+                        <div class="exec-kpi-card kpi-clickable" id="kpi-vendor-active" onclick="quickFilterVendorStatus('active')" title="Show active vendors only">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label danger">PENDING REVIEWS</span>
+                                <span class="exec-kpi-label">ACTIVE STANDING</span>
                                 <div class="exec-icon-circle amber">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val danger" id="stat-pending">...</span>
-                                <span class="exec-tag amber">Queue</span>
+                                <span class="exec-kpi-val" id="stat-active-vendors">0</span>
+                                <span class="exec-tag green" id="stat-active-pct">0% Active</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Awaiting administrative decision</span>
-                                <span class="bold-amber">Review</span>
+                                <span>Inactive or suspended</span>
+                                <span class="bold-amber" id="stat-inactive-vendors">0 Hold</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Fast Visual Market Compliance Distribution Bar (Image 3 Template) -->
-                    <div class="analytics-chart-card">
-                        <div class="chart-card-header">
-                            <div class="chart-header-left">
-                                <div class="chart-header-icon market-icon">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                                </div>
-                                <div>
-                                    <h3>Market Sanitation Compliance Distribution</h3>
-                                    <p class="chart-header-sub">Proportion of compliant stalls vs pending and flagged inspections</p>
-                                </div>
+                    <!-- Slim Single-Strip Vendor Standing Distribution -->
+                    <div class="vendor-status-strip">
+                        <div class="vendor-status-strip-top">
+                            <div class="vendor-status-strip-title">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--green-700)" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                                <span>Vendor Registry Distribution</span>
+                                <span class="chart-badge badge-green" id="vendor-reg-badge" style="font-size:11px; padding:2px 8px;">0% Active</span>
                             </div>
-                            <span class="chart-badge badge-green" id="vendor-comp-badge">Sanitation Audit</span>
+                            <div class="vendor-status-strip-legend">
+                                <span class="legend-chip"><span class="legend-dot" style="background:#16a34a;"></span>Active: <strong id="ven-leg-active" style="color:var(--text);">0</strong></span>
+                                <span class="legend-chip"><span class="legend-dot" style="background:#94a3b8;"></span>Inactive: <strong id="ven-leg-inactive" style="color:var(--text);">0</strong></span>
+                                <span class="legend-chip"><span class="legend-dot" style="background:#ef4444;"></span>Suspended: <strong id="ven-leg-suspended" style="color:var(--text);">0</strong></span>
+                            </div>
                         </div>
-                        <div class="analytics-chart-body" style="padding: 12px 18px;">
-                            <div class="stacked-bar-wrap">
-                                <div class="stacked-bar-track">
-                                    <div class="stacked-bar-segment" id="ven-seg-pass" style="width: 70%; background: #16a34a;" title="Compliant / Passed"></div>
-                                    <div class="stacked-bar-segment" id="ven-seg-pend" style="width: 20%; background: #f59e0b;" title="Pending Review"></div>
-                                    <div class="stacked-bar-segment" id="ven-seg-fail" style="width: 10%; background: #ef4444;" title="Flagged / Failed"></div>
-                                </div>
-                                <div class="stacked-bar-legend">
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#16a34a;"></span>Compliant / Passed: <strong id="ven-leg-pass">0</strong></span>
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#f59e0b;"></span>Pending Review: <strong id="ven-leg-pend">0</strong></span>
-                                    <span class="legend-chip"><span class="legend-dot" style="background:#ef4444;"></span>Flagged / Failed: <strong id="ven-leg-fail">0</strong></span>
-                                </div>
-                            </div>
+                        <div class="stacked-bar-track" style="height: 8px; border-radius: 999px; overflow: hidden; display: flex; background: var(--border);">
+                            <div id="ven-seg-active" style="width: 0%; background: #16a34a; transition: width 0.25s ease;" title="Active"></div>
+                            <div id="ven-seg-inactive" style="width: 0%; background: #94a3b8; transition: width 0.25s ease;" title="Inactive"></div>
+                            <div id="ven-seg-suspended" style="width: 0%; background: #ef4444; transition: width 0.25s ease;" title="Suspended"></div>
                         </div>
                     </div>
 
-                <!-- Section Navigation Tabs -->
-                <div class="vendor-tabs-bar" role="tablist">
-                    <button type="button" class="vendor-tab-btn active" id="tab-all-btn" onclick="setVendorSection('all')">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3" y="3" width="7" height="7"></rect>
-                            <rect x="14" y="3" width="7" height="7"></rect>
-                            <rect x="14" y="14" width="7" height="7"></rect>
-                            <rect x="3" y="14" width="7" height="7"></rect>
-                        </svg>
-                        All Overview
-                    </button>
-                    <button type="button" class="vendor-tab-btn" id="tab-compliance-btn" onclick="setVendorSection('compliance')">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                            <line x1="16" y1="13" x2="8" y2="13"></line>
-                            <line x1="16" y1="17" x2="8" y2="17"></line>
-                        </svg>
-                        Market Compliance
-                        <span class="vendor-tab-badge" id="badge-compliance-count">0</span>
-                    </button>
-                    <button type="button" class="vendor-tab-btn" id="tab-records-btn" onclick="setVendorSection('records')">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                        </svg>
-                        Market Records &amp; Stalls
-                        <span class="vendor-tab-badge" id="badge-records-count">0</span>
-                    </button>
-                </div>
-
-                <!-- CARD 1: Market Compliance Inspections -->
-                <div class="card" id="card-compliance-section">
-                    <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <h3 style="margin: 0;">Market Compliance Inspections</h3>
-                            <span class="pill pill-green" id="compliance-total-badge" style="font-size: 11px;">0 audits</span>
+                    <!-- Unified All Vendors & Market Stalls Directory -->
+                    <div class="card" id="card-records-section">
+                        <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <h3 style="margin: 0;">All Vendors &amp; Market Stalls</h3>
+                                <span class="pill pill-green" id="records-total-badge" style="font-size: 11px;">0 vendors</span>
+                            </div>
+                            <span style="font-size: 12.5px; color: var(--text-muted);">Registered stallholders &amp; commercial vendors across CDO public markets</span>
                         </div>
-                        <div style="font-size: 12.5px; color: var(--text-muted);">
-                            Waste segregation and environmental sanitation audits
-                        </div>
-                    </div>
 
-                    <div class="card-filter-row">
-                        <div class="card-filter-group">
-                            <select id="inspection-filter-status" class="form-control" style="width: auto; min-width: 160px; padding: 6px 12px; font-size: 12.5px;" onchange="filterInspections()">
-                                <option value="all">All Reviews</option>
-                                <option value="pending" selected>Pending Reviews</option>
-                                <option value="decided">Decision History</option>
+                        <div class="vendor-filter-bar">
+                            <div class="vendor-search-wrap">
+                                <input type="text" id="vendor-search" class="form-control" placeholder="Search vendor, owner, stall #, code, or market..." oninput="filterVendorsAndStalls()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            </div>
+
+                            <select id="vendor-filter-type" class="form-control vendor-filter-select" onchange="filterVendorsAndStalls()" aria-label="Filter vendors and stalls">
+                                <option value="all">All Vendors &amp; Stalls</option>
+                                <option value="stalls">Assigned Stalls Only</option>
+                                <option value="vendors_only">Vendors Without Stall</option>
                             </select>
-                            <label class="flagged-filter-checkbox">
-                                <input type="checkbox" id="flagged-only" onchange="loadInspectionReviews()">
-                                Show Flagged Only (Score &le; <span id="flag-threshold-display">60</span>)
-                            </label>
-                        </div>
-                        <div class="card-filter-group">
-                            <input type="text" id="inspection-search" placeholder="Search market or owner..." style="padding: 6px 12px; font-size: 12.5px; border-radius: 6px; border: 1px solid var(--border);" oninput="filterInspections()">
-                        </div>
-                    </div>
 
-                    <div class="table-responsive">
-                        <table class="table" id="inspections-table">
-                            <thead>
-                                <tr>
-                                    <th style="width: 25%;">Market / Vendor</th>
-                                    <th style="width: 18%;">Assessment</th>
-                                    <th style="width: 14%;">Date</th>
-                                    <th style="width: 14%;">Inspector</th>
-                                    <th style="width: 10%;">Score</th>
-                                    <th style="width: 11%;">Status</th>
-                                    <th style="width: 8%; text-align: center;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="inspections-table-body">
-                                <tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">Loading inspection reports...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                            <select id="vendor-filter-market" class="form-control vendor-filter-select" onchange="filterVendorsAndStalls()" aria-label="Filter by market">
+                                <option value="all">All Markets</option>
+                            </select>
 
-                <!-- CARD 2: Market Records & Stalls -->
-                <div class="card" id="card-records-section">
-                    <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <h3 style="margin: 0;">Market Stalls &amp; Records</h3>
-                            <span class="pill pill-blue" id="records-total-badge" style="font-size: 11px;">0 markets</span>
-                        </div>
-                        <div>
-                            <button class="btn" type="button" onclick="openModal()" style="width: auto; display: inline-flex; align-items: center; gap: 6px;">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                                </svg>
-                                Add Vendor
+                            <select id="vendor-filter-status" class="form-control vendor-filter-select" onchange="filterVendorsAndStalls()" style="min-width: 120px;" aria-label="Filter by status">
+                                <option value="all">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                                <option value="suspended">Suspended</option>
+                            </select>
+
+                            <button type="button" id="btn-reset-vendor-filters" class="vendor-filter-reset" onclick="resetVendorFilters()" style="display: none;" title="Reset vendor filters">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                Reset
                             </button>
                         </div>
-                    </div>
 
-                    <div class="card-filter-row">
-                        <div class="card-filter-group">
-                            <span style="font-size: 13px; color: var(--text-muted);">Registered public and commercial markets across City Barangays</span>
-                        </div>
-                        <div class="card-filter-group">
-                            <input type="text" id="market-search" placeholder="Search market or location..." style="padding: 6px 12px; font-size: 12.5px; border-radius: 6px; border: 1px solid var(--border);" oninput="filterMarkets()">
+                        <div class="table-responsive">
+                            <table class="table" id="market-records-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 28%;">Vendor &amp; Business</th>
+                                        <th style="width: 13%;">Stall</th>
+                                        <th style="width: 23%;">Market &amp; Barangay</th>
+                                        <th style="width: 13%;">Contact</th>
+                                        <th style="width: 10%;">Status</th>
+                                        <th style="width: 13%; text-align: right;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="market-records-table-body">
+                                    <tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-muted);">Loading vendors and stalls...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
-
-                    <div class="table-responsive">
-                        <table class="table" id="market-records-table">
-                            <thead>
-                                <tr>
-                                    <th style="width: 28%;">Market Center</th>
-                                    <th style="width: 26%;">Location / Barangay</th>
-                                    <th style="width: 18%;">Registered Stalls</th>
-                                    <th style="width: 12%;">Status</th>
-                                    <th style="width: 16%; text-align: center;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="market-records-table-body">
-                                <tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted);">Loading market records...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
                 </div>
             </section>
         </main>
     </div>
 
-    <!-- Add/Edit Vendor Modal -->
+    <!-- Add/Edit Vendor Modal (Compact 2-Column Non-Scrolling Layout) -->
     <div id="form-modal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content vendor-modal-card">
             <div class="modal-header">
                 <h3 id="modal-title">Add Vendor</h3>
                 <span class="close-btn" onclick="closeModal()">&times;</span>
             </div>
             <form id="data-form">
                 <input type="hidden" id="item-id">
-                <div class="form-group">
-                    <label>Vendor Code</label>
-                    <input type="text" id="vendor_code" class="form-control" required placeholder="e.g. VND-001">
+                <div class="vendor-form-grid">
+                    <div class="form-group">
+                        <label for="vendor_code">Vendor Code <span style="font-weight:500; color:var(--green-700); font-size:11px;">(Auto-Generated)</span></label>
+                        <div class="vendor-code-row">
+                            <input type="text" id="vendor_code" class="form-control" required placeholder="Auto-generated key">
+                            <button type="button" class="vendor-code-gen-btn" id="btn-gen-vendor-code" onclick="regenerateVendorCodeInput()" title="Generate a new unique vendor key">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                                Key
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="status">Status</label>
+                        <select id="status" class="form-control">
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="suspended">Suspended</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="business_name">Business Name</label>
+                        <input type="text" id="business_name" class="form-control" required placeholder="e.g. Carmen Fruit Stand">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="owner_name">Owner Name</label>
+                        <input type="text" id="owner_name" class="form-control" required placeholder="e.g. Maria Santos">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="market-select">Market</label>
+                        <select id="market-select" class="form-control" onchange="handleMarketSelectChange()">
+                            <option value="">-- Select Public Market --</option>
+                        </select>
+                        <input type="text" id="market-custom" class="form-control" placeholder="Enter custom market name..." style="display:none; margin-top:6px;">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="stall_number">Stall Number</label>
+                        <input type="text" id="stall_number" class="form-control" placeholder="e.g. Stall #14">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="barangay-search-input">Barangay</label>
+                        <input type="hidden" id="barangay_id">
+                        <div class="brgy-combobox" id="barangay-combobox">
+                            <div class="brgy-combobox-input-wrap">
+                                <span class="brgy-combobox-search-icon">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                </span>
+                                <input type="text" id="barangay-search-input" class="form-control brgy-combobox-input" placeholder="Search or pick barangay..." autocomplete="off" onfocus="openBarangayDropdown()" oninput="filterBarangayCombobox(this.value)">
+                                <button type="button" class="brgy-combobox-toggle" aria-label="Toggle barangay list" onclick="toggleBarangayDropdown()">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </button>
+                            </div>
+                            <div class="brgy-combobox-menu" id="barangay-dropdown-menu"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contact_number">Contact Number</label>
+                        <input type="text" id="contact_number" class="form-control" placeholder="e.g. 0917-123-4567">
+                    </div>
+
+                    <div class="form-group vendor-form-full">
+                        <label for="address">Address / Section</label>
+                        <input type="text" id="address" class="form-control" placeholder="e.g. Carmen Market Section B">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Business Name</label>
-                    <input type="text" id="business_name" class="form-control" required placeholder="e.g. Carmen Fruit Stand">
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" class="btn" style="width:auto; background:var(--surface-alt); color:var(--text); border:1px solid var(--border); padding:9px 16px;" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn" style="width:auto; padding:9px 22px;">Save Vendor</button>
                 </div>
-                <div class="form-group">
-                    <label>Owner Name</label>
-                    <input type="text" id="owner_name" class="form-control" required placeholder="e.g. Maria Santos">
-                </div>
-                <div class="form-group">
-                    <label>Barangay</label>
-                    <select id="barangay_id" class="form-control">
-                        <option value="">-- Select Barangay --</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Market</label>
-                    <input type="text" id="market" class="form-control" placeholder="e.g. Carmen Public Market">
-                </div>
-                <div class="form-group">
-                    <label>Stall Number</label>
-                    <input type="text" id="stall_number" class="form-control" placeholder="e.g. Stall #14">
-                </div>
-                <div class="form-group">
-                    <label>Contact Number</label>
-                    <input type="text" id="contact_number" class="form-control" placeholder="e.g. 0917-123-4567">
-                </div>
-                <div class="form-group">
-                    <label>Address</label>
-                    <input type="text" id="address" class="form-control" placeholder="e.g. Carmen Market Section B">
-                </div>
-                <div class="form-group">
-                    <label>Status</label>
-                    <select id="status" class="form-control">
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="suspended">Suspended</option>
-                    </select>
-                </div>
-                <button type="submit" class="btn">Save Vendor</button>
             </form>
-        </div>
-    </div>
-
-    <!-- Member List Modal -->
-    <div id="members-modal" class="modal">
-        <div class="modal-content" style="max-width: 580px;">
-            <div class="modal-header">
-                <h3 id="members-modal-title">Market Vendor Stalls</h3>
-                <span class="close-btn" onclick="closeMembersModal()">&times;</span>
-            </div>
-            <div id="members-modal-body" style="max-height: 420px; overflow-y: auto; padding: 4px 0;">
-                <!-- Populated dynamically -->
-            </div>
-            <div style="margin-top: 18px; display: flex; justify-content: flex-end;">
-                <button type="button" class="btn" style="width: auto; background: var(--border); color: var(--text);" onclick="closeMembersModal()">Close</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Inspection Detail Modal -->
-    <div id="inspection-modal" class="modal">
-        <div class="modal-content" style="max-width: 540px;">
-            <div class="modal-header">
-                <h3 id="inspection-modal-title">Inspection Assessment Details</h3>
-                <span class="close-btn" onclick="closeInspectionModal()">&times;</span>
-            </div>
-            <div id="inspection-modal-body" style="display: flex; flex-direction: column; gap: 14px; margin-top: 10px;">
-                <!-- Populated dynamically -->
-            </div>
-            <div style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 8px;">
-                <button type="button" class="btn" style="width: auto; background: var(--border); color: var(--text);" onclick="closeInspectionModal()">Close</button>
-            </div>
         </div>
     </div>
 
@@ -654,7 +755,7 @@
             </div>
             <div id="vendor-qr-certificate-card" style="margin-top: 10px; background: #ffffff; border: 2px solid #16a34a; border-radius: 12px; padding: 22px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); text-align: center; color: #1e331b;">
                 <div style="font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #15803d; margin-bottom: 2px;">
-                    Republic of the Philippines · City of Cagayan de Oro
+                    Republic of the Philippines &middot; City of Cagayan de Oro
                 </div>
                 <div style="font-size: 13.5px; font-weight: 800; color: #0f3d20;">
                     CLENRO Public Market Sanitation Compliance Certificate
@@ -705,10 +806,9 @@
     <script>
         const endpoint = '/vendors';
         let barangays = [];
+        let barangaysLoaded = false;
         let allVendors = [];
-        let allInspections = [];
-        let groupedMarkets = [];
-        let flagThreshold = 60;
+        let currentQrVendor = null;
 
         function escapeHtml(str) {
             if (!str) return '';
@@ -720,180 +820,198 @@
                 .replace(/'/g, '&#39;');
         }
 
-        // Section Tabs Switching (All / Compliance / Records)
-        function setVendorSection(section) {
-            const btnAll = document.getElementById('tab-all-btn');
-            const btnComp = document.getElementById('tab-compliance-btn');
-            const btnRec = document.getElementById('tab-records-btn');
-            const cardComp = document.getElementById('card-compliance-section');
-            const cardRec = document.getElementById('card-records-section');
-
-            btnAll.classList.toggle('active', section === 'all');
-            btnComp.classList.toggle('active', section === 'compliance');
-            btnRec.classList.toggle('active', section === 'records');
-
-            if (section === 'all') {
-                cardComp.style.display = 'block';
-                cardRec.style.display = 'block';
-            } else if (section === 'compliance') {
-                cardComp.style.display = 'block';
-                cardRec.style.display = 'none';
-            } else if (section === 'records') {
-                cardComp.style.display = 'none';
-                cardRec.style.display = 'block';
-            }
-        }
-
-        // Status Pill Generator
         function getStatusPill(status, label) {
             return '<span class="status-pill status-pill-' + status + '"><span class="status-pill-dot"></span>' + escapeHtml(label) + '</span>';
         }
 
-        function getInspectionPill(item) {
-            if (item.decision === 'accepted') return getStatusPill('green', 'Passed');
-            if (item.decision === 'rejected') return getStatusPill('red', 'Failed');
-            const isFlagged = item.total_score <= flagThreshold;
-            if (item.status === 'reviewed') return getStatusPill('blue', 'Reviewed');
-            if (isFlagged) return getStatusPill('orange', 'Needs Review');
-            return getStatusPill('green', 'Compliant');
+        function getVendorStatusPill(status) {
+            const s = String(status || 'active').toLowerCase();
+            if (s === 'active') return getStatusPill('green', 'Active');
+            if (s === 'suspended') return getStatusPill('red', 'Suspended');
+            return getStatusPill('gray', 'Inactive');
         }
 
-        function getScorePill(score) {
-            if (score === null || score === undefined) return '<span class="score-pill score-pill-mid">N/A</span>';
-            const num = Number(score);
-            let cls = 'score-pill-high';
-            if (num <= flagThreshold) cls = 'score-pill-low';
-            else if (num < 80) cls = 'score-pill-mid';
-            return '<span class="score-pill ' + cls + '">' + num + '/100</span>';
-        }
-
-        // Load & Render Inspections (Market Compliance)
-        async function loadInspectionReviews() {
-            const tbody = document.getElementById('inspections-table-body');
-            const flaggedOnly = document.getElementById('flagged-only') ? document.getElementById('flagged-only').checked : false;
-            const qs = flaggedOnly ? '?flagged=1' : '';
-
+        // Single-Call Fast Load: Only fetches GET /api/vendors (barangays lazy-loaded on modal open)
+        async function loadData(forceFresh = false) {
+            const tbody = document.getElementById('market-records-table-body');
             try {
-                const res = await apiRequest('/inspections' + qs);
-                allInspections = res.inspections || [];
-                flagThreshold = res.flag_threshold ?? 60;
-                document.getElementById('flag-threshold-display').textContent = flagThreshold;
+                const reqOpts = forceFresh ? { fresh: true } : undefined;
+                const res = await apiRequest(endpoint, 'GET', null, reqOpts);
+                allVendors = res.vendors || [];
 
-                // Update Stats
-                const pending = allInspections.filter(i => !i.decision);
-                const failed = allInspections.filter(i => i.decision === 'rejected' || (Number(i.total_score) <= flagThreshold && !i.decision));
-                const passed = Math.max(0, allInspections.length - pending.length - allInspections.filter(i => i.decision === 'rejected').length);
-                document.getElementById('stat-inspections').textContent = allInspections.length;
-                document.getElementById('stat-pending').textContent = pending.length;
-
-                const totI = allInspections.length || 1;
-                const pPct = Math.round((passed / totI) * 100);
-                const pendPct = Math.round((pending.length / totI) * 100);
-                const fPct = Math.max(0, 100 - pPct - pendPct);
-                const segP = document.getElementById('ven-seg-pass');
-                if (segP) segP.style.width = `${pPct}%`;
-                const segPend = document.getElementById('ven-seg-pend');
-                if (segPend) segPend.style.width = `${pendPct}%`;
-                const segF = document.getElementById('ven-seg-fail');
-                if (segF) segF.style.width = `${fPct}%`;
-                const legP = document.getElementById('ven-leg-pass');
-                if (legP) legP.textContent = passed;
-                const legPend = document.getElementById('ven-leg-pend');
-                if (legPend) legPend.textContent = pending.length;
-                const legF = document.getElementById('ven-leg-fail');
-                if (legF) legF.textContent = failed.length;
-                const vBadge = document.getElementById('vendor-comp-badge');
-                if (vBadge) vBadge.textContent = `${pPct}% Compliant`;
-                document.getElementById('badge-compliance-count').textContent = allInspections.length;
-                document.getElementById('compliance-total-badge').textContent = allInspections.length + ' audits';
-
-                filterInspections();
+                updateVendorStats();
+                populateVendorMarketFilter();
+                filterVendorsAndStalls();
             } catch (error) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 24px; color: #dc2626;">Unable to load inspection reports: ' + escapeHtml(error.message) + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 24px; color: #dc2626;">Unable to load vendors and stalls: ' + escapeHtml(error.message) + '</td></tr>';
             }
         }
 
-        function filterInspections() {
-            const tbody = document.getElementById('inspections-table-body');
-            const statusFilter = document.getElementById('inspection-filter-status').value;
-            const search = (document.getElementById('inspection-search').value || '').toLowerCase().trim();
+        function updateVendorStats() {
+            const total = allVendors.length;
+            const distinctMarkets = new Set(allVendors.map(v => (v.market || '').trim()).filter(Boolean)).size;
+            const assignedStalls = allVendors.filter(v => Boolean((v.stall_number || '').trim())).length;
+            const unassignedStalls = total - assignedStalls;
+            const activeCount = allVendors.filter(v => String(v.status || 'active').toLowerCase() === 'active').length;
+            const suspendedCount = allVendors.filter(v => String(v.status || '').toLowerCase() === 'suspended').length;
+            const inactiveCount = Math.max(0, total - activeCount - suspendedCount);
+            const holdCount = inactiveCount + suspendedCount;
 
-            let filtered = allInspections.filter(item => {
-                const vendor = item.vendor || {};
-                const marketName = (vendor.market || vendor.business_name || '').toLowerCase();
-                const ownerName = (vendor.owner_name || '').toLowerCase();
-                const inspectorName = (item.inspector && item.inspector.name ? item.inspector.name : '').toLowerCase();
+            const pct = (n) => total > 0 ? Math.round((n / total) * 100) : 0;
+            const stallPct = pct(assignedStalls);
+            const activePct = pct(activeCount);
+            const inactivePct = pct(inactiveCount);
+            const suspendedPct = total > 0 ? Math.max(0, 100 - activePct - inactivePct) : 0;
 
-                if (search && !marketName.includes(search) && !ownerName.includes(search) && !inspectorName.includes(search)) {
-                    return false;
+            document.getElementById('stat-markets').textContent = distinctMarkets;
+            document.getElementById('stat-vendors').textContent = total;
+            document.getElementById('stat-assigned-stalls').textContent = assignedStalls;
+            document.getElementById('stat-stall-pct').textContent = `${stallPct}% Assigned`;
+            document.getElementById('stat-unassigned-stalls').textContent = `${unassignedStalls} Unassigned`;
+            document.getElementById('stat-active-vendors').textContent = activeCount;
+            document.getElementById('stat-active-pct').textContent = `${activePct}% Active`;
+            document.getElementById('stat-inactive-vendors').textContent = `${holdCount} Hold`;
+
+            document.getElementById('vendor-reg-badge').textContent = `${activePct}% Active`;
+            document.getElementById('ven-leg-active').textContent = activeCount;
+            document.getElementById('ven-leg-inactive').textContent = inactiveCount;
+            document.getElementById('ven-leg-suspended').textContent = suspendedCount;
+
+            document.getElementById('ven-seg-active').style.width = `${activePct}%`;
+            document.getElementById('ven-seg-inactive').style.width = `${inactivePct}%`;
+            document.getElementById('ven-seg-suspended').style.width = `${suspendedPct}%`;
+        }
+
+        function populateVendorMarketFilter() {
+            const sel = document.getElementById('vendor-filter-market');
+            if (!sel) return;
+            const prev = sel.value || 'all';
+            const marketNames = Array.from(
+                new Set(allVendors.map(v => (v.market || '').trim()).filter(Boolean))
+            ).sort((a, b) => a.localeCompare(b));
+
+            sel.innerHTML = '<option value="all">All Markets</option>' +
+                marketNames.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+
+            if (prev !== 'all' && marketNames.includes(prev)) {
+                sel.value = prev;
+            }
+        }
+
+        function quickFilterVendorType(type) {
+            const typeEl = document.getElementById('vendor-filter-type');
+            if (typeEl) typeEl.value = type;
+            filterVendorsAndStalls();
+        }
+
+        function quickFilterVendorStatus(status) {
+            const statusEl = document.getElementById('vendor-filter-status');
+            if (statusEl) statusEl.value = status;
+            filterVendorsAndStalls();
+        }
+
+        function resetVendorFilters() {
+            const searchEl = document.getElementById('vendor-search');
+            const typeEl = document.getElementById('vendor-filter-type');
+            const marketEl = document.getElementById('vendor-filter-market');
+            const statusEl = document.getElementById('vendor-filter-status');
+            if (searchEl) searchEl.value = '';
+            if (typeEl) typeEl.value = 'all';
+            if (marketEl) marketEl.value = 'all';
+            if (statusEl) statusEl.value = 'all';
+            filterVendorsAndStalls();
+        }
+
+        function filterVendorsAndStalls() {
+            const tbody = document.getElementById('market-records-table-body');
+            if (!tbody) return;
+
+            const search = (document.getElementById('vendor-search')?.value || '').toLowerCase().trim();
+            const typeFilter = document.getElementById('vendor-filter-type')?.value || 'all';
+            const marketFilter = document.getElementById('vendor-filter-market')?.value || 'all';
+            const statusFilter = document.getElementById('vendor-filter-status')?.value || 'all';
+
+            const filtered = allVendors.filter(v => {
+                const hasStall = Boolean((v.stall_number || '').trim());
+                if (typeFilter === 'stalls' && !hasStall) return false;
+                if (typeFilter === 'vendors_only' && hasStall) return false;
+
+                if (marketFilter !== 'all' && (v.market || '').trim() !== marketFilter) return false;
+                if (statusFilter !== 'all' && String(v.status || 'active').toLowerCase() !== statusFilter) return false;
+
+                if (search) {
+                    const brgyName = v.barangay ? v.barangay.name : '';
+                    const haystack = `${v.business_name || ''} ${v.owner_name || ''} ${v.stall_number || ''} ${v.vendor_code || ''} ${v.market || ''} ${brgyName} ${v.address || ''} ${v.contact_number || ''}`.toLowerCase();
+                    if (!haystack.includes(search)) return false;
                 }
-
-                if (statusFilter === 'pending') return !item.decision;
-                if (statusFilter === 'decided') return Boolean(item.decision);
                 return true;
             });
 
+            // Highlight matching KPI card
+            const hasActiveFilter = Boolean(search) || typeFilter !== 'all' || marketFilter !== 'all' || statusFilter !== 'all';
+            document.getElementById('kpi-vendor-all')?.classList.toggle('kpi-active', !hasActiveFilter);
+            document.getElementById('kpi-vendor-stalls')?.classList.toggle('kpi-active', typeFilter === 'stalls');
+            document.getElementById('kpi-vendor-active')?.classList.toggle('kpi-active', statusFilter === 'active');
+
+            const resetBtn = document.getElementById('btn-reset-vendor-filters');
+            if (resetBtn) resetBtn.style.display = hasActiveFilter ? 'inline-flex' : 'none';
+
+            const badge = document.getElementById('records-total-badge');
+            if (badge) {
+                badge.textContent = hasActiveFilter
+                    ? `${filtered.length} of ${allVendors.length} vendors`
+                    : `${allVendors.length} ${allVendors.length === 1 ? 'vendor' : 'vendors'}`;
+            }
+
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">No inspection reports found matching the criteria.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-muted);">No vendors or stalls found matching your filters.</td></tr>';
                 return;
             }
 
-            tbody.innerHTML = filtered.map(item => {
-                const vendor = item.vendor || {};
-                const marketName = vendor.market || vendor.business_name || 'Market Stall';
-                const ownerName = vendor.owner_name ? 'Owner: ' + vendor.owner_name : (vendor.business_name || '');
-                const dateStr = item.inspected_at ? item.inspected_at.substring(0, 10) : '-';
-                const inspectorName = item.inspector && item.inspector.name ? item.inspector.name : 'CLENRO Officer';
-                const pillHtml = getInspectionPill(item);
-                const scoreHtml = getScorePill(item.total_score);
-                const isDecided = Boolean(item.decision);
+            tbody.innerHTML = filtered.map(v => {
+                const businessName = v.business_name || 'Unnamed Stall';
+                const ownerName = v.owner_name || 'Unassigned Owner';
+                const marketName = (v.market || '').trim() || 'Unassigned Market';
+                const brgyName = v.barangay ? v.barangay.name : '';
+                const subLocation = [brgyName, (v.address || '').trim()].filter(Boolean).join(' · ') || 'Cagayan de Oro City';
+                const stallNum = (v.stall_number || '').trim();
+                const stallHtml = stallNum
+                    ? `<span class="stall-badge">${escapeHtml(stallNum)}</span>`
+                    : `<span class="stall-badge stall-badge-unassigned">No Stall</span>`;
+                const codeTag = v.vendor_code ? `<span class="vendor-code-tag">${escapeHtml(v.vendor_code)}</span>` : '';
 
                 return `
                     <tr>
                         <td>
-                            <div>
-                                <strong style="font-size: 13.5px; color: var(--text);">${escapeHtml(marketName)}</strong>
-                                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(ownerName)}</div>
+                            <div style="display: flex; align-items: center; gap: 9px;">
+                                ${typeof renderUserAvatarHtml === 'function' ? renderUserAvatarHtml(v.user || null, ownerName || businessName, { role: 'vendor', size: 32 }) : ''}
+                                <div style="min-width: 0;">
+                                    <div style="font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.3;">
+                                        ${escapeHtml(businessName)}${codeTag}
+                                    </div>
+                                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Owner: ${escapeHtml(ownerName)}</div>
+                                </div>
                             </div>
                         </td>
+                        <td>${stallHtml}</td>
                         <td>
-                            <div style="font-size: 12.5px; font-weight: 500; color: var(--text);">Quarterly Assessment</div>
-                            <div style="display: flex; gap: 4px; margin-top: 3px;">
-                                <span class="doc-chip">report.pdf</span>
-                                <span class="doc-chip">audit.pdf</span>
-                            </div>
+                            <div style="font-size: 12.5px; font-weight: 600; color: var(--text);">${escapeHtml(marketName)}</div>
+                            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(subLocation)}</div>
                         </td>
                         <td>
-                            <span style="font-size: 12.5px; color: var(--text);">${escapeHtml(dateStr)}</span>
+                            <span style="font-size: 12.5px; color: var(--text); white-space: nowrap;">${escapeHtml(v.contact_number || '-')}</span>
                         </td>
-                        <td>
-                            <span style="font-size: 12.5px; color: var(--text);">${escapeHtml(inspectorName)}</span>
-                        </td>
-                        <td>
-                            ${scoreHtml}
-                        </td>
-                        <td>
-                            ${pillHtml}
-                        </td>
-                        <td style="text-align: center;">
-                            <div style="display: inline-flex; align-items: center; gap: 5px;">
-                                ${!isDecided ? `
-                                    <button type="button" class="btn btn-sm btn-accept" onclick="decideInspection(${item.id}, 'accepted')" title="Accept Inspection">
-                                        Accept
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-reject" onclick="decideInspection(${item.id}, 'rejected')" title="Reject Inspection">
-                                        Reject
-                                    </button>
-                                ` : `
-                                    <span style="font-size: 11.5px; color: var(--text-muted); font-style: italic;">
-                                        Decided ${item.decided_at ? item.decided_at.substring(0, 10) : ''}
-                                    </span>
-                                `}
-                                <button type="button" class="action-icon-btn has-tooltip" data-tooltip="View Details" aria-label="View Details" onclick="showInspectionDetail(${item.id})">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                        <circle cx="12" cy="12" r="3"></circle>
-                                    </svg>
+                        <td>${getVendorStatusPill(v.status)}</td>
+                        <td style="text-align: right; white-space: nowrap;">
+                            <div class="kk-icon-actions">
+                                <button type="button" class="kk-icon-btn kk-icon-btn-qr has-tooltip" data-tooltip="Stall QR Certificate" title="Official Stall QR Certificate" aria-label="Official Stall QR Certificate" onclick="openVendorQrModal(${v.id})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><line x1="21" y1="14" x2="21" y2="21"/><line x1="14" y1="21" x2="21" y2="21"/></svg>
+                                </button>
+                                <button type="button" class="kk-icon-btn kk-icon-btn-edit has-tooltip" data-tooltip="Edit Vendor" title="Edit Vendor" aria-label="Edit Vendor" onclick="editVendorById(${v.id})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                </button>
+                                <button type="button" class="kk-icon-btn kk-icon-btn-delete has-tooltip" data-tooltip="Delete Vendor" title="Delete Vendor" aria-label="Delete Vendor" onclick="deleteItem(${v.id})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                                 </button>
                             </div>
                         </td>
@@ -902,228 +1020,12 @@
             }).join('');
         }
 
-        async function decideInspection(id, decision) {
-            if (!confirm('Are you sure you want to ' + decision + ' this inspection report?')) return;
-            try {
-                await apiRequest('/inspections/' + id + '/decision', 'PUT', { decision: decision });
-                loadInspectionReviews();
-                loadData();
-            } catch (error) {
-                alert('Unable to save decision: ' + error.message);
-            }
+        function editVendorById(vendorId) {
+            const vendor = allVendors.find(v => Number(v.id) === Number(vendorId));
+            if (vendor) editItem(vendor);
         }
 
-        function showInspectionDetail(id) {
-            const item = allInspections.find(i => i.id === id);
-            if (!item) return;
-
-            const vendor = item.vendor || {};
-            const marketName = vendor.market || vendor.business_name || 'Market Stall';
-            const inspectorName = item.inspector && item.inspector.name ? item.inspector.name : 'CLENRO Officer';
-            const dateStr = item.inspected_at ? item.inspected_at.substring(0, 10) : '-';
-            const pillHtml = getInspectionPill(item);
-            const scoreHtml = getScorePill(item.total_score);
-
-            const body = document.getElementById('inspection-modal-body');
-            body.innerHTML = `
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: var(--surface-alt); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
-                    <div>
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Market / Vendor</span>
-                        <div style="font-weight: 700; color: var(--text); font-size: 14px; margin-top: 2px;">${escapeHtml(marketName)}</div>
-                    </div>
-                    <div>
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Owner Name</span>
-                        <div style="font-weight: 600; color: var(--text); font-size: 13px; margin-top: 2px;">${escapeHtml(vendor.owner_name || '-')}</div>
-                    </div>
-                    <div>
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Inspector</span>
-                        <div style="font-weight: 600; color: var(--text); font-size: 13px; margin-top: 2px;">${escapeHtml(inspectorName)}</div>
-                    </div>
-                    <div>
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Date Inspected</span>
-                        <div style="font-weight: 600; color: var(--text); font-size: 13px; margin-top: 2px;">${escapeHtml(dateStr)}</div>
-                    </div>
-                    <div>
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Compliance Score</span>
-                        <div style="margin-top: 3px;">${scoreHtml}</div>
-                    </div>
-                    <div>
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Status</span>
-                        <div style="margin-top: 3px;">${pillHtml}</div>
-                    </div>
-                </div>
-                <div>
-                    <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Inspection Findings</span>
-                    <div style="margin-top: 4px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; color: var(--text); line-height: 1.5;">
-                        ${escapeHtml(item.notes || 'No specific findings recorded for this inspection assessment.')}
-                    </div>
-                </div>
-            `;
-
-            document.getElementById('inspection-modal-title').textContent = `Inspection #${item.id} · ${marketName}`;
-            document.getElementById('inspection-modal').classList.add('active');
-        }
-
-        function closeInspectionModal() {
-            document.getElementById('inspection-modal').classList.remove('active');
-        }
-
-        // Load & Render Market Records (Vendors)
-        async function loadData() {
-            const tbody = document.getElementById('market-records-table-body');
-            try {
-                const res = await apiRequest(endpoint);
-                allVendors = res.vendors || [];
-
-                // Group by market
-                const marketsMap = allVendors.reduce((result, vendor) => {
-                    const key = vendor.market || 'Unassigned Market';
-                    if (!result[key]) {
-                        result[key] = {
-                            name: key,
-                            location: vendor.address || (vendor.barangay ? vendor.barangay.name : 'Cagayan de Oro City'),
-                            members: []
-                        };
-                    }
-                    result[key].members.push(vendor);
-                    return result;
-                }, {});
-
-                groupedMarkets = Object.values(marketsMap);
-
-                // Update Stats
-                document.getElementById('stat-markets').textContent = groupedMarkets.length;
-                document.getElementById('stat-vendors').textContent = allVendors.length;
-                document.getElementById('badge-records-count').textContent = groupedMarkets.length;
-                document.getElementById('records-total-badge').textContent = groupedMarkets.length + ' markets';
-
-                filterMarkets();
-            } catch (error) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 24px; color: #dc2626;">Unable to load market records: ' + escapeHtml(error.message) + '</td></tr>';
-            }
-        }
-
-        function filterMarkets() {
-            const tbody = document.getElementById('market-records-table-body');
-            const search = (document.getElementById('market-search').value || '').toLowerCase().trim();
-
-            let filtered = groupedMarkets.filter(m => {
-                if (!search) return true;
-                return m.name.toLowerCase().includes(search) || m.location.toLowerCase().includes(search);
-            });
-
-            if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted);">No market records found.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = filtered.map((market, idx) => {
-                const activeCount = market.members.filter(m => m.status === 'active').length;
-                const statusPill = activeCount > 0 ? getStatusPill('green', 'Active') : getStatusPill('gray', 'Inactive');
-                const stallText = market.members.length + ' registered stall' + (market.members.length === 1 ? '' : 's');
-
-                return `
-                    <tr>
-                        <td>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--green-100); color: var(--green-800); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                                </div>
-                                <div>
-                                    <strong style="font-size: 13.5px; color: var(--text);">${escapeHtml(market.name)}</strong>
-                                    <div style="font-size: 11.5px; color: var(--text-muted);">${market.members.length} vendor accounts</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <div style="display: flex; align-items: center; gap: 5px;">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--green-600); flex-shrink: 0;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                                <span style="font-size: 13px;">${escapeHtml(market.location)}</span>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="pill pill-green" style="font-size: 11px; background: var(--green-100); color: var(--green-900); font-weight: 700;">${stallText}</span>
-                        </td>
-                        <td>
-                            ${statusPill}
-                        </td>
-                        <td style="text-align: center;">
-                            <div style="display: inline-flex; align-items: center; gap: 6px;">
-                                <button type="button" class="btn btn-sm btn-outline-action" onclick="showMarketMembersById(${idx})">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                                    Member List
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-action" onclick="showMarketDocs('${escapeHtml(market.name)}')">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                                    Documents
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function showMarketMembersById(idx) {
-            const market = groupedMarkets[idx];
-            if (!market) return;
-
-            const members = market.members || [];
-            const body = document.getElementById('members-modal-body');
-
-            if (!members.length) {
-                body.innerHTML = '<p style="padding: 16px; color: var(--text-muted); text-align: center;">No registered vendors found for this market.</p>';
-            } else {
-                body.innerHTML = `
-                    <div style="margin-bottom: 12px; font-size: 13px; color: var(--text-muted);">
-                        Showing ${members.length} registered stallholder${members.length === 1 ? '' : 's'} at <strong>${escapeHtml(market.name)}</strong>:
-                    </div>
-                    <table class="table" style="font-size: 12.5px;">
-                        <thead>
-                            <tr>
-                                <th>Stall / Code</th>
-                                <th>Business Name</th>
-                                <th>Owner Name</th>
-                                <th>Contact</th>
-                                <th>Status</th>
-                                <th style="text-align: center;">Official QR</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${members.map(m => `
-                                <tr>
-                                    <td><strong>${escapeHtml(m.stall_number || m.vendor_code || '-')}</strong></td>
-                                    <td>${escapeHtml(m.business_name || '-')}</td>
-                                    <td>${escapeHtml(m.owner_name || '-')}</td>
-                                    <td>${escapeHtml(m.contact_number || '-')}</td>
-                                    <td>${getStatusPill(m.status === 'active' ? 'green' : 'gray', m.status || 'Active')}</td>
-                                    <td style="text-align: center;">
-                                        <button type="button" class="btn btn-sm btn-outline-action" onclick="openVendorQrModal(${m.id})" style="padding: 4px 9px; font-size: 11.5px; font-weight: 700; color: var(--green-800); border-color: var(--green-500); background: var(--surface-alt);" title="View, Download, or Print Official Stall QR Certificate">
-                                            QR Badge
-                                        </button>
-                                    </td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                `;
-            }
-
-            document.getElementById('members-modal-title').textContent = `${escapeHtml(market.name)} · Vendor Stalls`;
-            document.getElementById('members-modal').classList.add('active');
-        }
-
-        function closeMembersModal() {
-            document.getElementById('members-modal').classList.remove('active');
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | VENDOR QR CERTIFICATE & PRINTING HANDLERS (Task 3)
-        |--------------------------------------------------------------------------
-        */
-        let currentQrVendor = null;
-
+        // Vendor QR Certificate Handlers
         function openVendorQrModal(vendorId) {
             const vendor = allVendors.find(v => Number(v.id) === Number(vendorId));
             if (!vendor) return;
@@ -1139,15 +1041,15 @@
             const qrToken = vendor.qr_code || `KK-QR-${vendor.id}-${vendor.vendor_code}`;
             document.getElementById('qr-token-display').textContent = qrToken;
 
-            // Render high-res QR code
             const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(qrToken)}`;
-            document.getElementById('vendor-qr-img').src = qrUrl;
+            const qrImg = document.getElementById('vendor-qr-img');
+            qrImg.onerror = function() {
+                qrImg.src = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="%23ffffff"/><rect x="20" y="20" width="60" height="60" fill="%230f3d20"/><rect x="30" y="30" width="40" height="40" fill="%23ffffff"/><rect x="40" y="40" width="20" height="20" fill="%230f3d20"/><rect x="160" y="20" width="60" height="60" fill="%230f3d20"/><rect x="170" y="30" width="40" height="40" fill="%23ffffff"/><rect x="180" y="40" width="20" height="20" fill="%230f3d20"/><rect x="20" y="160" width="60" height="60" fill="%230f3d20"/><rect x="30" y="170" width="40" height="40" fill="%23ffffff"/><rect x="40" y="180" width="20" height="20" fill="%230f3d20"/><text x="120" y="130" font-family="sans-serif" font-size="12" font-weight="bold" fill="%230f3d20" text-anchor="middle">OFFLINE QR TOKEN</text><text x="120" y="150" font-family="monospace" font-size="11" fill="%23666666" text-anchor="middle">${encodeURIComponent(qrToken)}</text></svg>`;
+            };
+            qrImg.src = qrUrl;
 
-            // Only Super Admin can regenerate token
             const regenBtn = document.getElementById('btn-regenerate-qr');
-            if (regenBtn) {
-                regenBtn.style.display = isSuperAdmin ? 'inline-block' : 'none';
-            }
+            if (regenBtn) regenBtn.style.display = isSuperAdmin ? 'inline-block' : 'none';
 
             document.getElementById('vendor-qr-modal').classList.add('active');
         }
@@ -1162,65 +1064,257 @@
 
         async function regenerateCurrentVendorQr() {
             if (!currentQrVendor) return;
-            if (!confirm(`Regenerate secure QR token for stall ${currentQrVendor.stall_number} (${currentQrVendor.business_name})? The previous physical QR token will be revoked.`)) return;
+            const confirmed = await showConfirmDialog({
+                badge: 'Vendor QR Security',
+                variant: 'warning',
+                title: 'Regenerate Secure QR Token',
+                message: 'The previous physical QR token will be immediately revoked and replaced with a new signed token.',
+                details: [
+                    { label: 'Business Name', value: currentQrVendor.business_name || '-' },
+                    { label: 'Stall Number', value: currentQrVendor.stall_number || '-' }
+                ],
+                confirmText: 'Regenerate Token',
+                cancelText: 'Cancel'
+            });
+            if (!confirmed) return;
 
             try {
                 const res = await apiRequest(`/vendors/${currentQrVendor.id}/regenerate-qr`, 'POST');
                 if (res && res.success && res.qr_code) {
                     currentQrVendor.qr_code = res.qr_code;
                     document.getElementById('qr-token-display').textContent = res.qr_code;
-                    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(res.qr_code)}`;
-                    document.getElementById('vendor-qr-img').src = qrUrl;
-                    alert('New secure QR token generated successfully.');
-                    await loadData();
+                    document.getElementById('vendor-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(res.qr_code)}`;
+                    if (typeof showToast === 'function') showToast('New secure QR token generated successfully.', 'success');
+                    await loadData(true);
                 }
             } catch (err) {
-                alert('Failed to regenerate QR: ' + err.message);
+                if (typeof showToast === 'function') showToast('Failed to regenerate QR: ' + err.message, 'error');
             }
         }
 
-        function showMarketDocs(marketName) {
-            alert('Sanitation and Market Compliance documentation repository for ' + marketName + ' is up to date.');
+        // Pre-configured CDO Public Markets
+        const PRESET_CDO_MARKETS = [
+            'Cogon Public Market',
+            'Carmen Public Market'
+        ];
+
+        function populateMarketSelect(selectedValue = '') {
+            const sel = document.getElementById('market-select');
+            const customInput = document.getElementById('market-custom');
+            if (!sel) return;
+
+            const existingMarkets = (allVendors || []).map(v => (v.market || '').trim()).filter(Boolean);
+            const merged = Array.from(new Set([...PRESET_CDO_MARKETS, ...existingMarkets]));
+
+            sel.innerHTML = '<option value="">-- Select Public Market --</option>' +
+                merged.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('') +
+                '<option value="__custom__">+ Other / Custom Market...</option>';
+
+            const cleanVal = (selectedValue || '').trim();
+            if (!cleanVal) {
+                sel.value = '';
+                if (customInput) { customInput.style.display = 'none'; customInput.value = ''; }
+            } else if (merged.includes(cleanVal)) {
+                sel.value = cleanVal;
+                if (customInput) { customInput.style.display = 'none'; customInput.value = ''; }
+            } else {
+                sel.value = '__custom__';
+                if (customInput) { customInput.style.display = 'block'; customInput.value = cleanVal; }
+            }
         }
 
-        // Load Barangays for Modal
-        async function loadBarangays() {
+        function handleMarketSelectChange() {
+            const sel = document.getElementById('market-select');
+            const customInput = document.getElementById('market-custom');
+            if (!sel || !customInput) return;
+            if (sel.value === '__custom__') {
+                customInput.style.display = 'block';
+                customInput.focus();
+            } else {
+                customInput.style.display = 'none';
+                customInput.value = '';
+            }
+        }
+
+        function getSelectedMarketValue() {
+            const sel = document.getElementById('market-select');
+            const customInput = document.getElementById('market-custom');
+            if (!sel) return '';
+            if (sel.value === '__custom__') return (customInput ? customInput.value : '').trim();
+            return (sel.value || '').trim();
+        }
+
+        // Auto-generate unique Vendor Code Key
+        function generateAutoVendorCode() {
+            const year = new Date().getFullYear();
+            const existingCodes = new Set((allVendors || []).map(v => String(v.vendor_code || '').trim().toUpperCase()));
+            let nextNum = (allVendors ? allVendors.length : 0) + 1;
+
+            for (let attempt = 0; attempt < 200; attempt++) {
+                const candidate = `VND-${year}-${String(nextNum + attempt).padStart(3, '0')}`;
+                if (!existingCodes.has(candidate)) return candidate;
+            }
+            return `VND-${year}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+        }
+
+        function regenerateVendorCodeInput() {
+            const input = document.getElementById('vendor_code');
+            if (!input) return;
+            const year = new Date().getFullYear();
+            const existingCodes = new Set((allVendors || []).map(v => String(v.vendor_code || '').trim().toUpperCase()));
+            let candidate = `VND-${year}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+            while (existingCodes.has(candidate) || candidate === input.value.trim().toUpperCase()) {
+                candidate = `VND-${year}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+            }
+            input.value = candidate;
+            if (typeof showToast === 'function') showToast(`Generated vendor key ${candidate}`, 'info', 1800);
+        }
+
+        // Lazy-Loaded Searchable Barangay Combobox
+        async function ensureBarangaysLoaded() {
+            if (barangaysLoaded && barangays.length) return;
             try {
                 const res = await apiRequest('/barangays');
-                barangays = res.barangays || [];
-                const select = document.getElementById('barangay_id');
-                barangays.forEach(b => {
-                    const opt = document.createElement('option');
-                    opt.value = b.id;
-                    opt.textContent = b.name;
-                    select.appendChild(opt);
-                });
+                barangays = (res && res.barangays) || [];
+                barangaysLoaded = true;
+                renderBarangayComboboxOptions('');
             } catch (error) {
                 console.error('Failed to load barangays', error);
             }
         }
 
+        function renderBarangayComboboxOptions(query = '') {
+            const menu = document.getElementById('barangay-dropdown-menu');
+            const hiddenId = document.getElementById('barangay_id')?.value || '';
+            if (!menu) return;
+
+            const q = String(query || '').trim().toLowerCase();
+            const rawQuery = String(query || '').trim();
+            const list = (barangays || []).filter(b => {
+                if (!q) return true;
+                return String(b.name || '').toLowerCase().includes(q) || String(b.code || '').toLowerCase().includes(q);
+            });
+            const hasExact = q && (barangays || []).some(b => String(b.name || '').trim().toLowerCase() === q);
+
+            const itemsHtml = list.map(b => {
+                const isSelected = String(b.id) === String(hiddenId);
+                return `<div class="brgy-combobox-item ${isSelected ? 'selected' : ''}" onclick="selectBarangayOption(${b.id}, '${escapeHtml(b.name).replace(/'/g, "\\'")}')">
+                    <span>${escapeHtml(b.name)}</span>
+                    ${isSelected ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                </div>`;
+            }).join('');
+
+            const quickAddHtml = (!hasExact)
+                ? `<div class="brgy-combobox-item" style="color:var(--green-700); font-weight:700; border-top:1px solid var(--border); background:rgba(22,163,74,0.05);" onclick="quickAddBarangayInVendor('${escapeHtml(rawQuery).replace(/'/g, "\\'")}')">
+                    <span>+ ${rawQuery ? `Add "${escapeHtml(rawQuery)}" as New Barangay` : 'Add New Barangay...'}</span>
+                   </div>`
+                : '';
+
+            if (!list.length && !quickAddHtml) {
+                menu.innerHTML = '<div class="brgy-combobox-empty">No matching barangay found</div>';
+                return;
+            }
+
+            menu.innerHTML = (itemsHtml || '<div class="brgy-combobox-empty">No matching barangay found</div>') + quickAddHtml;
+        }
+
+        function quickAddBarangayInVendor(initialName = '') {
+            closeBarangayDropdown();
+            if (typeof openQuickAddBarangayModal !== 'function') {
+                window.location.href = 'barangays.html';
+                return;
+            }
+            openQuickAddBarangayModal({
+                initialName,
+                onCreated: async (created) => {
+                    barangaysLoaded = false;
+                    await ensureBarangaysLoaded();
+                    if (created && created.id) {
+                        selectBarangayOption(created.id, created.name);
+                    }
+                }
+            });
+        }
+
+        async function openBarangayDropdown() {
+            await ensureBarangaysLoaded();
+            const wrap = document.getElementById('barangay-combobox');
+            if (!wrap) return;
+            wrap.classList.add('open');
+            renderBarangayComboboxOptions('');
+        }
+
+        function closeBarangayDropdown() {
+            document.getElementById('barangay-combobox')?.classList.remove('open');
+        }
+
+        function toggleBarangayDropdown() {
+            const wrap = document.getElementById('barangay-combobox');
+            if (!wrap) return;
+            if (wrap.classList.contains('open')) {
+                closeBarangayDropdown();
+            } else {
+                openBarangayDropdown();
+                document.getElementById('barangay-search-input')?.focus();
+            }
+        }
+
+        function filterBarangayCombobox(val) {
+            const wrap = document.getElementById('barangay-combobox');
+            if (wrap) wrap.classList.add('open');
+            const hidden = document.getElementById('barangay_id');
+            const exact = (barangays || []).find(b => String(b.name || '').toLowerCase() === String(val || '').trim().toLowerCase());
+            if (hidden) hidden.value = exact ? String(exact.id) : '';
+            renderBarangayComboboxOptions(val);
+        }
+
+        function selectBarangayOption(id, name) {
+            const hidden = document.getElementById('barangay_id');
+            const input = document.getElementById('barangay-search-input');
+            if (hidden) hidden.value = id ? String(id) : '';
+            if (input) input.value = name || '';
+            closeBarangayDropdown();
+        }
+
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('barangay-combobox');
+            if (wrap && !wrap.contains(e.target)) closeBarangayDropdown();
+        });
+
         // Add/Edit Vendor Modal Handlers
-        function openModal() {
+        async function openModal(isEdit = false) {
             document.getElementById('form-modal').classList.add('active');
-            document.getElementById('modal-title').textContent = 'Add Vendor';
+            document.getElementById('modal-title').textContent = isEdit ? 'Edit Vendor' : 'Add Vendor';
             document.getElementById('data-form').reset();
             document.getElementById('item-id').value = '';
+            document.getElementById('barangay_id').value = '';
+            const brgySearch = document.getElementById('barangay-search-input');
+            if (brgySearch) brgySearch.value = '';
+            closeBarangayDropdown();
+            populateMarketSelect('');
+
+            if (!isEdit) {
+                const codeInput = document.getElementById('vendor_code');
+                if (codeInput) codeInput.value = generateAutoVendorCode();
+            }
+            ensureBarangaysLoaded();
         }
 
         function closeModal() {
+            closeBarangayDropdown();
             document.getElementById('form-modal').classList.remove('active');
         }
 
-        function editItem(item) {
-            openModal();
-            document.getElementById('modal-title').textContent = 'Edit Vendor';
+        async function editItem(item) {
+            await openModal(true);
+            await ensureBarangaysLoaded();
             document.getElementById('item-id').value = item.id;
-            document.getElementById('vendor_code').value = item.vendor_code || '';
+            document.getElementById('vendor_code').value = item.vendor_code || generateAutoVendorCode();
             document.getElementById('business_name').value = item.business_name || '';
             document.getElementById('owner_name').value = item.owner_name || '';
-            document.getElementById('barangay_id').value = item.barangay_id || '';
-            document.getElementById('market').value = item.market || '';
+            const matchedBrgy = (barangays || []).find(b => Number(b.id) === Number(item.barangay_id));
+            selectBarangayOption(item.barangay_id || '', matchedBrgy ? matchedBrgy.name : (item.barangay?.name || ''));
+            populateMarketSelect(item.market || '');
             document.getElementById('stall_number').value = item.stall_number || '';
             document.getElementById('contact_number').value = item.contact_number || '';
             document.getElementById('address').value = item.address || '';
@@ -1228,12 +1322,26 @@
         }
 
         async function deleteItem(id) {
-            if (!confirm('Are you sure you want to delete this vendor?')) return;
+            const target = allVendors.find(v => Number(v.id) === Number(id));
+            const confirmed = await showConfirmDialog({
+                badge: 'Market Vendors',
+                variant: 'danger',
+                title: 'Delete Vendor Record',
+                message: 'Are you sure you want to permanently remove this vendor record? This action cannot be undone.',
+                details: target ? [
+                    { label: 'Business', value: target.business_name || '-' },
+                    { label: 'Market', value: target.market || '-' }
+                ] : [],
+                confirmText: 'Delete Vendor',
+                cancelText: 'Cancel'
+            });
+            if (!confirmed) return;
             try {
                 await apiRequest(`${endpoint}/${id}`, 'DELETE');
-                loadData();
+                if (typeof showToast === 'function') showToast('Vendor record deleted.', 'success');
+                loadData(true);
             } catch (e) {
-                alert('Error deleting: ' + e.message);
+                if (typeof showToast === 'function') showToast('Error deleting vendor: ' + e.message, 'error');
             }
         }
 
@@ -1241,14 +1349,14 @@
             e.preventDefault();
             const id = document.getElementById('item-id').value;
             const payload = {
-                vendor_code: document.getElementById('vendor_code').value,
-                business_name: document.getElementById('business_name').value,
-                owner_name: document.getElementById('owner_name').value,
+                vendor_code: document.getElementById('vendor_code').value.trim() || generateAutoVendorCode(),
+                business_name: document.getElementById('business_name').value.trim(),
+                owner_name: document.getElementById('owner_name').value.trim(),
                 barangay_id: document.getElementById('barangay_id').value || null,
-                market: document.getElementById('market').value,
-                stall_number: document.getElementById('stall_number').value,
-                contact_number: document.getElementById('contact_number').value,
-                address: document.getElementById('address').value,
+                market: getSelectedMarketValue(),
+                stall_number: document.getElementById('stall_number').value.trim(),
+                contact_number: document.getElementById('contact_number').value.trim(),
+                address: document.getElementById('address').value.trim(),
                 status: document.getElementById('status').value,
             };
 
@@ -1259,32 +1367,27 @@
                     await apiRequest(endpoint, 'POST', payload);
                 }
                 closeModal();
-                loadData();
+                if (typeof showToast === 'function') showToast(id ? 'Vendor updated successfully.' : 'Vendor added successfully.', 'success');
+                loadData(true);
             } catch (e) {
-                alert('Error saving vendor: ' + e.message);
+                if (typeof showToast === 'function') showToast('Error saving vendor: ' + e.message, 'error');
             }
         });
 
-        // Close modals on outside click and Escape key
         window.addEventListener('click', (e) => {
             if (e.target === document.getElementById('form-modal')) closeModal();
-            if (e.target === document.getElementById('members-modal')) closeMembersModal();
-            if (e.target === document.getElementById('inspection-modal')) closeInspectionModal();
+            if (e.target === document.getElementById('vendor-qr-modal')) closeVendorQrModal();
         });
 
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeModal();
-                closeMembersModal();
-                closeInspectionModal();
+                closeVendorQrModal();
             }
         });
 
-        // Init
         document.addEventListener('DOMContentLoaded', () => {
-            loadBarangays();
             loadData();
-            loadInspectionReviews();
         });
     </script>
 </body>

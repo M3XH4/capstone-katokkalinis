@@ -3,8 +3,9 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,31 +16,30 @@ import InitialsAvatar from "../../components/InitialsAvatar";
 import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
 import VendorHotbar from "../../components/VendorHotbar";
-import { resolveMediaUrl } from "../../services/api";
+import { getCachedScopedProfile, persistSessionUser } from "../../services/profileStorage";
 import { fetchVendorEvaluation, fetchVendorStatus } from "../../services/vendor";
 
 export default function VendorStatusScreen() {
   const router = useRouter();
 
   const [vendorName, setVendorName] = useState("Katok Vendor");
-  const [vendorCode, setVendorCode] = useState("2026012345");
   const [stallNumber, setStallNumber] = useState("Stall #12");
-  const [marketLocation, setMarketLocation] = useState("Divisoria Public Market");
+  const [marketLocation, setMarketLocation] = useState("Cogon Public Market");
   const [avatarUri, setAvatarUri] = useState(null);
 
   // Single Source of Truth Evaluation State
   const [evaluation, setEvaluation] = useState({
     id: null,
-    grade: "A",
-    total_score: 100,
-    hygiene_score: 100,
-    premises_score: 100,
-    pest_control_score: 100,
+    grade: "N/A",
+    total_score: 0,
+    hygiene_score: 0,
+    premises_score: 0,
+    pest_control_score: 0,
     violations_count: 0,
-    notes: "Excellent segregation and clean food preparation surface.",
-    inspected_at_formatted: "May 10, 2026",
-    inspector_name: "John Inspector",
-    valid_through: "Q2 2026",
+    notes: "",
+    inspected_at_formatted: "Pending Inspection",
+    inspector_name: "Unassigned",
+    valid_through: "Current Quarter",
     updated_at: null,
     has_pending_change: false,
   });
@@ -59,33 +59,28 @@ export default function VendorStatusScreen() {
 
   const loadData = useCallback(async () => {
     try {
-      const storedName = await AsyncStorage.getItem("userName");
-      const storedId = await AsyncStorage.getItem("userId");
-      const storedAvatar = await AsyncStorage.getItem("userAvatar");
-
-      if (storedName) setVendorName(storedName);
-      if (storedId) setVendorCode(`2026${storedId.padStart(6, "0")}`);
-      if (storedAvatar) setAvatarUri(storedAvatar);
+      const cached = await getCachedScopedProfile("vendor");
+      if (cached) {
+        if (cached.name) setVendorName(cached.name);
+        setAvatarUri(cached.avatarUri ?? null);
+      } else {
+        const storedName = await AsyncStorage.getItem("userName");
+        if (storedName) setVendorName(storedName);
+        setAvatarUri(null);
+      }
 
       const statusRes = await fetchVendorStatus();
       if (statusRes?.success && statusRes.user) {
+        const snapshot = await persistSessionUser(statusRes.user, null, "vendor");
         if (statusRes.user.name) setVendorName(statusRes.user.name);
-        if (statusRes.user.vendor?.vendor_code) {
-          setVendorCode(statusRes.user.vendor.vendor_code);
-        }
         if (statusRes.user.vendor?.stall_number) {
           setStallNumber(statusRes.user.vendor.stall_number);
         }
         if (statusRes.user.vendor?.market) {
-          setMarketLocation(statusRes.user.vendor.market);
+          const m = statusRes.user.vendor.market;
+          setMarketLocation(/divi/i.test(m) ? "Cogon Public Market" : m);
         }
-        if (statusRes.user.avatar || statusRes.user.avatar_url) {
-          const resolved = resolveMediaUrl(statusRes.user.avatar_url || statusRes.user.avatar);
-          if (resolved) {
-            setAvatarUri(resolved);
-            await AsyncStorage.setItem("userAvatar", resolved);
-          }
-        }
+        setAvatarUri(snapshot?.avatarUri ?? null);
       }
     } catch (error) {
       console.error("Vendor Status loadData error:", error);
@@ -130,21 +125,18 @@ export default function VendorStatusScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-    syncEvaluation();
-
-    const interval = setInterval(() => {
-      syncEvaluation(true);
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [loadData, syncEvaluation]);
-
   useFocusEffect(
     useCallback(() => {
       loadData();
-      syncEvaluation(true);
+      syncEvaluation();
+
+      const interval = setInterval(() => {
+        if (AppState.currentState === "active") {
+          syncEvaluation(true);
+        }
+      }, 30000);
+
+      return () => clearInterval(interval);
     }, [loadData, syncEvaluation])
   );
 
@@ -230,7 +222,11 @@ export default function VendorStatusScreen() {
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={styles.gradeStandingText}>
-                  {evaluation.total_score >= 75 ? "Certified Compliance" : "Remedial Attention"}
+                  {evaluation.grade === "N/A"
+                    ? "Pending Inspection"
+                    : evaluation.total_score >= 70
+                    ? "Certified Compliance"
+                    : "Remedial Attention"}
                 </Text>
                 <Text style={styles.gradeMetaText}>{marketLocation}</Text>
                 <Text style={styles.gradeDateText}>
@@ -320,7 +316,9 @@ export default function VendorStatusScreen() {
           <View style={styles.reportPassBox}>
             <MaterialCommunityIcons name="shield-check" size={18} color={gradeColor} />
             <Text style={[styles.reportPassText, { color: gradeColor }]}>
-              {evaluation.total_score >= 75
+              {evaluation.grade === "N/A"
+                ? "Awaiting initial municipal sanitation evaluation."
+                : evaluation.total_score >= 70
                 ? "All municipal environmental standards satisfied."
                 : "Notice: Remedial cleanup and compliance actions advised."}
             </Text>

@@ -10,12 +10,15 @@ use App\Models\CollectionLogAudit;
 use App\Models\Notification;
 use App\Models\Truck;
 use App\Models\User;
+use App\Services\CollectionDssSyncService;
+use App\Support\SafeImageUpload;
 use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CollectionLogController extends Controller
 {
@@ -33,10 +36,13 @@ class CollectionLogController extends Controller
         $validated = $request->validate([
             'amount_collected' => 'required|numeric|min:0.01',
             'unit' => 'nullable|string|in:tons,volume_cu_m,kg',
-            'barangay_name' => 'required|string|max:100',
+            'barangay_name' => 'required|string|max:160',
+            'current_location' => 'nullable|string|max:160',
             'barangay_id' => 'nullable|integer',
             'waste_type' => 'nullable|string|max:50',
             'truck_id' => 'nullable|integer',
+            'plate_number' => 'nullable|string|max:60',
+            'truck_number' => 'nullable|string|max:60',
             'notes' => 'nullable|string|max:1000',
             'photo' => 'nullable',
             'image' => 'nullable',
@@ -45,7 +51,13 @@ class CollectionLogController extends Controller
             'idempotency_key' => 'nullable|string|max:64',
         ]);
 
-        $user = $request->user() ?: User::whereHas('roles', fn ($q) => $q->where('name', 'driver'))->first() ?: User::first();
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
         $idempotencyKey = $validated['idempotency_key'] ?? (string) Str::uuid();
 
         // 1. Idempotency Check: if key already exists, return existing record
@@ -74,14 +86,16 @@ class CollectionLogController extends Controller
             }
         }
 
-        // 3. Resolve Truck ID: use specified truck or active truck assigned to this driver
+        // 3. Resolve Truck ID: use specified truck, plate/truck number, or active truck assigned to this driver
         $truckId = $validated['truck_id'] ?? null;
+        if (!$truckId && !empty($validated['plate_number'])) {
+            $truckId = Truck::where('plate_number', trim($validated['plate_number']))->value('id');
+        }
+        if (!$truckId && !empty($validated['truck_number'])) {
+            $truckId = Truck::where('truck_number', trim($validated['truck_number']))->value('id');
+        }
         if (!$truckId) {
             $driverTruck = Truck::where('driver_id', $user->id)->first();
-            if (!$driverTruck) {
-                // Fallback to active truck
-                $driverTruck = Truck::first();
-            }
             if ($driverTruck) {
                 $truckId = $driverTruck->id;
             }
@@ -129,12 +143,27 @@ class CollectionLogController extends Controller
                     'created_at' => $serverTimestamp,
                 ]);
 
+                // Connect real-time disposal log directly to the truck's Current Route Location
+                $effectiveLocation = trim((string) ($validated['current_location'] ?? ''));
+                if ($effectiveLocation === '') {
+                    $effectiveLocation = trim((string) $validated['barangay_name']);
+                }
+                if ($truckId && $effectiveLocation !== '') {
+                    $linkedTruck = Truck::find($truckId);
+                    if ($linkedTruck) {
+                        $linkedTruck->current_location = $effectiveLocation;
+                        $linkedTruck->current_location_source = 'disposal_log';
+                        $linkedTruck->location_updated_at = $serverTimestamp;
+                        $linkedTruck->save();
+                    }
+                }
+
                 // Log system activity if model exists
                 try {
                     ActivityLog::create([
                         'user_id' => $user->id,
-                        'action' => 'Submitted Collection Log',
-                        'description' => "Driver {$user->name} recorded {$log->amount_collected} {$log->unit} at {$log->barangay_name} with photo proof.",
+                        'action' => 'collection_log.created',
+                        'description' => "Driver {$user->name} recorded {$log->amount_collected} {$log->unit} at {$log->barangay_name}.",
                     ]);
                 } catch (\Throwable) {
                     // Silently ignore activity log if table schema differs
@@ -143,7 +172,18 @@ class CollectionLogController extends Controller
                 return $log;
             });
 
-            $collectionLog->load(['driver:id,name,email', 'truck:id,truck_number,plate_number', 'audits']);
+            try {
+                CollectionDssSyncService::syncCollectionLog($collectionLog, 'Mobile Driver Collection Log');
+            } catch (\Throwable) {
+                // Keep log save resilient even in minimal DB test tables
+            }
+
+            $collectionLog->load([
+                'driver:id,name,email,employee_code,phone',
+                'truck:id,truck_number,plate_number,truck_type,operating_zone',
+                'audits',
+                'pileupReport',
+            ]);
 
             return response()->json([
                 'success' => true,
@@ -178,14 +218,34 @@ class CollectionLogController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $isStaffOrAdmin = $user ? $user->roles()->whereIn('name', ['admin', 'super_admin', 'barangay_admin', 'inspector'])->exists() : true;
+        if ($user) {
+            $user->loadMissing('roles:id,name');
+            $isStaffOrAdmin = $user->roles->whereIn('name', ['admin', 'super_admin', 'barangay_admin', 'inspector'])->isNotEmpty();
+        } else {
+            $isStaffOrAdmin = true;
+        }
 
-        $query = CollectionLog::with(['driver:id,name,email', 'truck:id,truck_number,plate_number', 'audits'])
+        $query = CollectionLog::with([
+                'driver:id,name,email,employee_code,phone,avatar,role_avatars',
+                'driver.roles:id,name',
+                'truck:id,truck_number,plate_number,truck_type,operating_zone',
+                'audits',
+                'pileupReport:id,collection_log_id,incident_code,location_zone,estimated_tonnage,waste_volume_m3',
+            ])
             ->orderBy('id', 'desc');
 
         // Driver restriction: drivers can only view their own logs unless admin requested
         if ($user && (!$isStaffOrAdmin || $request->query('my_logs_only'))) {
             $query->where('driver_id', $user->id);
+        }
+
+        if ($request->filled('truck_id')) {
+            $query->where('truck_id', (int) $request->query('truck_id'));
+        }
+
+        if ($request->filled('plate_number')) {
+            $plateFilter = trim((string) $request->query('plate_number'));
+            $query->whereHas('truck', fn ($tq) => $tq->where('plate_number', $plateFilter));
         }
 
         if ($request->has('is_finalized') && $request->query('is_finalized') !== '') {
@@ -326,7 +386,17 @@ class CollectionLogController extends Controller
                 ]);
             });
 
-            $log->load(['driver:id,name,email', 'truck:id,truck_number,plate_number', 'audits']);
+            try {
+                CollectionDssSyncService::syncCollectionLog($log, 'Mobile Driver Collection Log');
+            } catch (\Throwable) {
+            }
+
+            $log->load([
+                'driver:id,name,email,employee_code,phone',
+                'truck:id,truck_number,plate_number,truck_type,operating_zone',
+                'audits',
+                'pileupReport',
+            ]);
 
             return response()->json([
                 'success' => true,
@@ -391,6 +461,28 @@ class CollectionLogController extends Controller
                     'created_at' => now(),
                 ]);
 
+                // Update linked truck's recorded full-collection total & latest route location
+                if ($log->truck_id) {
+                    $linkedTruck = Truck::find($log->truck_id);
+                    if ($linkedTruck) {
+                        $finalizedLogs = CollectionLog::where('truck_id', $linkedTruck->id)
+                            ->where('is_finalized', true)
+                            ->get(['amount_collected', 'unit']);
+                        $finalizedSum = $finalizedLogs->reduce(
+                            fn (float $c, CollectionLog $l) => $c + CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit),
+                            0.0
+                        );
+                        $linkedTruck->last_collection_total_tons = round($finalizedSum, 2);
+                        $linkedTruck->last_collection_completed_at = $log->finalized_at;
+                        if (!empty($log->barangay_name) && empty($linkedTruck->current_location)) {
+                            $linkedTruck->current_location = $log->barangay_name;
+                            $linkedTruck->current_location_source = 'disposal_log';
+                            $linkedTruck->location_updated_at = $log->finalized_at;
+                        }
+                        $linkedTruck->save();
+                    }
+                }
+
                 // Notify residents belonging to this matching barangay
                 $barangayId = $log->barangay_id;
                 $barangayName = $log->barangay_name;
@@ -418,13 +510,23 @@ class CollectionLogController extends Controller
                         'user_id' => $resident->id,
                         'title' => 'Waste Collection Completed',
                         'message' => "Waste collection in {$barangayName} has been completed by driver {$driverName}. Thank you for keeping our community clean!",
-                        'type' => 'truck',
+                        'type' => 'schedule',
                         'is_read' => false,
                     ]);
                 }
             });
 
-            $log->load(['driver:id,name,email', 'truck:id,truck_number,plate_number', 'audits']);
+            try {
+                CollectionDssSyncService::syncCollectionLog($log, 'Mobile Driver Collection Log');
+            } catch (\Throwable) {
+            }
+
+            $log->load([
+                'driver:id,name,email,employee_code,phone',
+                'truck:id,truck_number,plate_number,truck_type,operating_zone',
+                'audits',
+                'pileupReport',
+            ]);
 
             return response()->json([
                 'success' => true,
@@ -446,28 +548,46 @@ class CollectionLogController extends Controller
     }
 
     /**
-     * Returns Barangays 1 through 40 for Cagayan de Oro City
-     * with GPS coordinates, assigned truck routes (KAL-101 to KAL-104),
-     * and current collection status.
+     * Returns all active barangays in Cagayan de Oro City (Barangays 1-40 plus any added barangays)
+     * with GPS coordinates, assigned truck routes, and current collection status.
      */
     public function barangays1to40(): JsonResponse
     {
-        $barangays = Barangay::where('code', 'like', 'CDO-BRGY-%')
+        $barangays = Barangay::where('is_active', true)
             ->orderBy('id', 'asc')
-            ->get();
-
-        // Calculate today's collection stats per barangay from actual collection logs
-        $todayLogs = CollectionLog::whereDate('created_at', now()->toDateString())
-            ->select('barangay_name', DB::raw('SUM(amount_collected) as total_tons'), DB::raw('COUNT(*) as entries_count'))
-            ->groupBy('barangay_name')
             ->get()
-            ->keyBy('barangay_name');
+            ->unique(fn (Barangay $b) => mb_strtolower(trim($b->name)))
+            ->sort(function (Barangay $a, Barangay $b) {
+                $aPilot = preg_match('/^Barangay\s+(\d+)$/i', trim($a->name), $am) ? (int) $am[1] : null;
+                $bPilot = preg_match('/^Barangay\s+(\d+)$/i', trim($b->name), $bm) ? (int) $bm[1] : null;
+                if ($aPilot !== null && $bPilot !== null) {
+                    return $aPilot <=> $bPilot;
+                }
+                if ($aPilot !== null) {
+                    return -1;
+                }
+                if ($bPilot !== null) {
+                    return 1;
+                }
+                return strnatcasecmp($a->name, $b->name);
+            })
+            ->values();
 
-        $mapped = $barangays->map(function ($b, $index) use ($todayLogs) {
-            $num = $index + 1;
-            $routeNum = ceil($num / 10);
+        // Calculate today's collection stats per barangay with proper unit normalization to metric tons
+        $todayRawLogs = CollectionLog::whereDate('created_at', now()->toDateString())
+            ->get(['barangay_name', 'amount_collected', 'unit'])
+            ->groupBy('barangay_name');
+
+        $mapped = $barangays->map(function ($b, $index) use ($todayRawLogs) {
+            $isPilot = preg_match('/^Barangay\s+(\d+)$/i', trim($b->name), $m);
+            $num = $isPilot ? (int) $m[1] : ($index + 1);
+            $routeNum = $isPilot ? min(4, max(1, (int) ceil($num / 10))) : 1;
             $truckPlate = sprintf("KAL-%03d", 100 + $routeNum);
-            $logStats = $todayLogs->get($b->name);
+            $logsForBrgy = $todayRawLogs->get($b->name, collect());
+            $tonsSum = $logsForBrgy->reduce(
+                fn (float $c, CollectionLog $l) => $c + CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit),
+                0.0
+            );
 
             return [
                 'id' => $b->id,
@@ -475,14 +595,16 @@ class CollectionLogController extends Controller
                 'name' => $b->name,
                 'code' => $b->code,
                 'city' => $b->city,
-                'latitude' => (float) $b->latitude,
-                'longitude' => (float) $b->longitude,
+                'latitude' => (float) ($b->latitude ?? 8.4822),
+                'longitude' => (float) ($b->longitude ?? 124.6472),
                 'route_number' => $routeNum,
-                'route_name' => "Route #0{$routeNum} (Barangay " . (($routeNum - 1) * 10 + 1) . " - " . ($routeNum * 10) . ")",
+                'route_name' => $isPilot
+                    ? "Route #0{$routeNum} (Barangay " . (($routeNum - 1) * 10 + 1) . " - " . ($routeNum * 10) . ")"
+                    : ($b->description ?: 'Expanded CDO Barangay'),
                 'assigned_truck' => $truckPlate,
                 'description' => $b->description,
-                'today_collected_tons' => $logStats ? (float) $logStats->total_tons : 0.0,
-                'today_logs_count' => $logStats ? (int) $logStats->entries_count : 0,
+                'today_collected_tons' => round($tonsSum, 2),
+                'today_logs_count' => $logsForBrgy->count(),
             ];
         });
 
@@ -502,40 +624,34 @@ class CollectionLogController extends Controller
     }
 
     /**
-     * Process uploaded multipart photo or base64 image and return web-accessible URL.
+     * Process uploaded multipart photo or base64 image safely and return web-accessible URL.
+     *
+     * @throws ValidationException
      */
     private function processPhotoUpload(Request $request): ?string
     {
         if ($request->hasFile('photo')) {
-            $file = $request->file('photo');
-            $fileName = 'pickup_' . time() . '_' . uniqid() . '.' . ($file->getClientOriginalExtension() ?: 'jpg');
-            $path = $file->storeAs('pickups', $fileName, 'public');
-            return '/storage/' . $path;
+            return SafeImageUpload::storeUploadedFile($request->file('photo'), 'pickups', 'pickup', 'photo');
         }
 
         if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $fileName = 'pickup_' . time() . '_' . uniqid() . '.' . ($file->getClientOriginalExtension() ?: 'jpg');
-            $path = $file->storeAs('pickups', $fileName, 'public');
-            return '/storage/' . $path;
+            return SafeImageUpload::storeUploadedFile($request->file('image'), 'pickups', 'pickup', 'image');
         }
 
         $rawPhoto = $request->input('photo_url') ?? $request->input('image_url') ?? $request->input('photo') ?? $request->input('image');
-        if ($rawPhoto && is_string($rawPhoto)) {
-            if (preg_match('/^data:image\/(\w+);base64,/', $rawPhoto, $type)) {
-                $base64Data = substr($rawPhoto, strpos($rawPhoto, ',') + 1);
-                $ext = strtolower($type[1]);
-                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
-                    $ext = 'jpg';
-                }
-                $decoded = base64_decode($base64Data);
-                if ($decoded !== false) {
-                    $fileName = 'pickup_' . time() . '_' . uniqid() . '.' . $ext;
-                    \Illuminate\Support\Facades\Storage::disk('public')->put('pickups/' . $fileName, $decoded);
-                    return '/storage/pickups/' . $fileName;
-                }
+        if (is_string($rawPhoto) && trim($rawPhoto) !== '') {
+            if (str_starts_with(trim($rawPhoto), 'data:image/')) {
+                return SafeImageUpload::storeBase64Image($rawPhoto, 'pickups', 'pickup', 'photo');
             }
-            return $rawPhoto;
+
+            $sanitized = SafeImageUpload::sanitizeImageUrl($rawPhoto);
+            if ($sanitized === null) {
+                throw ValidationException::withMessages([
+                    'photo' => ['Photo must be a valid JPEG/PNG/WEBP image upload, base64 data URI, or HTTP(S) URL.'],
+                ]);
+            }
+
+            return $sanitized;
         }
 
         return null;

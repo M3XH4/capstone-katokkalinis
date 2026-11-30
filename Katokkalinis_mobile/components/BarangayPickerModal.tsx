@@ -1,16 +1,17 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   Modal,
   Platform,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { fetchBarangays } from "../services/resident";
 
 export interface BarangayItem {
   id: number;
@@ -24,7 +25,7 @@ export const BARANGAYS_1_TO_40: BarangayItem[] = Array.from({ length: 40 }, (_, 
 }));
 
 interface BarangayPickerModalProps {
-  selectedBarangay: string;
+  selectedBarangay: string | BarangayItem | null | undefined;
   onSelect: (barangay: BarangayItem) => void;
   label?: string;
   placeholder?: string;
@@ -41,14 +42,47 @@ export default function BarangayPickerModal({
 }: BarangayPickerModalProps) {
   const [modalVisible, setModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [barangayList, setBarangayList] = useState<BarangayItem[]>(BARANGAYS_1_TO_40);
+
+  useEffect(() => {
+    if (!modalVisible) return;
+    let active = true;
+    fetchBarangays()
+      .then((res: any) => {
+        if (!active) return;
+        if (res && Array.isArray(res.barangays)) {
+          setBarangayList(res.barangays.map((b: any) => ({ id: Number(b.id), name: String(b.name) })));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [modalVisible]);
+
+  const selectedBarangayLabel = useMemo(() => {
+    if (!selectedBarangay) return "";
+    if (typeof selectedBarangay === "string") return selectedBarangay;
+    if (typeof selectedBarangay === "object" && selectedBarangay.name) {
+      return String(selectedBarangay.name);
+    }
+    return "";
+  }, [selectedBarangay]);
+
+  const trimmedQuery = searchQuery.trim();
+  const hasExactMatch = useMemo(() => {
+    if (!trimmedQuery) return true;
+    const q = trimmedQuery.toLowerCase();
+    return barangayList.some((b) => b.name.toLowerCase() === q);
+  }, [barangayList, trimmedQuery]);
 
   const filteredBarangays = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return BARANGAYS_1_TO_40;
-    return BARANGAYS_1_TO_40.filter((b) =>
+    const query = trimmedQuery.toLowerCase();
+    if (!query) return barangayList;
+    return barangayList.filter((b) =>
       b.name.toLowerCase().includes(query) || String(b.id) === query
     );
-  }, [searchQuery]);
+  }, [barangayList, trimmedQuery]);
 
   const handleSelect = (item: BarangayItem) => {
     onSelect(item);
@@ -73,17 +107,17 @@ export default function BarangayPickerModal({
           <MaterialCommunityIcons
             name="map-marker-outline"
             size={20}
-            color={selectedBarangay ? "#2E7D32" : "#7A8D78"}
+            color={selectedBarangayLabel ? "#2E7D32" : "#7A8D78"}
             style={styles.triggerIcon}
           />
           <Text
             style={[
               styles.triggerText,
-              !selectedBarangay && styles.triggerPlaceholder,
+              !selectedBarangayLabel && styles.triggerPlaceholder,
             ]}
             numberOfLines={1}
           >
-            {selectedBarangay || placeholder}
+            {selectedBarangayLabel || placeholder}
           </Text>
         </View>
 
@@ -104,7 +138,7 @@ export default function BarangayPickerModal({
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <SafeAreaView style={styles.modalContainer}>
+          <SafeAreaView style={styles.modalContainer} edges={["bottom"]}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
               <View style={styles.modalDragHandle} />
@@ -114,7 +148,7 @@ export default function BarangayPickerModal({
                 </View>
                 <View>
                   <Text style={styles.modalTitle}>Select Barangay</Text>
-                  <Text style={styles.modalSubtitle}>Barangay 1 to Barangay 40</Text>
+                  <Text style={styles.modalSubtitle}>Search or type any CDO barangay</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.closeButton}
@@ -157,9 +191,9 @@ export default function BarangayPickerModal({
               contentContainerStyle={styles.listContent}
               renderItem={({ item }) => {
                 const isSelected =
-                  selectedBarangay === item.name ||
-                  selectedBarangay === `Barangay ${item.id}` ||
-                  selectedBarangay === String(item.id);
+                  selectedBarangayLabel === item.name ||
+                  selectedBarangayLabel === `Barangay ${item.id}` ||
+                  selectedBarangayLabel === String(item.id);
 
                 return (
                   <TouchableOpacity
@@ -212,6 +246,28 @@ export default function BarangayPickerModal({
                   </TouchableOpacity>
                 );
               }}
+              ListHeaderComponent={
+                trimmedQuery.length >= 2 && !hasExactMatch ? (
+                  <TouchableOpacity
+                    style={[styles.itemRow, { backgroundColor: "#F0FDF4", borderColor: "#86EFAC" }]}
+                    activeOpacity={0.75}
+                    onPress={() => handleSelect({ id: 0, name: trimmedQuery })}
+                  >
+                    <View style={styles.itemLeft}>
+                      <MaterialCommunityIcons name="plus-circle" size={22} color="#15803D" style={{ marginRight: 10 }} />
+                      <View>
+                        <Text style={[styles.itemName, { color: "#15803D" }]}>
+                          Use &quot;{trimmedQuery}&quot;
+                        </Text>
+                        <Text style={{ fontSize: 11, color: "#4D684A" }}>
+                          Add barangay outside 1–40
+                        </Text>
+                      </View>
+                    </View>
+                    <MaterialCommunityIcons name="chevron-right" size={18} color="#15803D" />
+                  </TouchableOpacity>
+                ) : null
+              }
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
                   <MaterialCommunityIcons
@@ -221,7 +277,7 @@ export default function BarangayPickerModal({
                   />
                   <Text style={styles.emptyTitle}>No Barangay Found</Text>
                   <Text style={styles.emptySubtitle}>
-                    Try typing a number between 1 and 40
+                    Type a barangay name above to use a custom barangay
                   </Text>
                 </View>
               }

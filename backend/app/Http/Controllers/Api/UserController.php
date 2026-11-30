@@ -55,9 +55,23 @@ class UserController extends Controller
             }
         }
 
+        $requestedRole = $request->filled('role') ? strtolower(trim((string) $request->role)) : null;
+
         $users = $query
             ->orderBy('id', 'desc')
-            ->get();
+            ->get()
+            ->map(function (User $u) use ($requestedRole) {
+                $arr = $u->toArray();
+                $scope = $requestedRole ?: strtolower((string) ($u->roles->first()?->name ?? ''));
+                if ($scope !== '') {
+                    $scopedAvatar = $u->getAvatarForRole($scope);
+                    $arr['avatar'] = $scopedAvatar;
+                    $arr['avatar_url'] = $u->resolveAvatarUrl($scopedAvatar);
+                }
+                $arr['role_avatars_urls'] = $u->getResolvedRoleAvatars();
+                return $arr;
+            })
+            ->values();
 
         return response()->json([
             'success' => true,
@@ -100,6 +114,21 @@ class UserController extends Controller
             ], 422);
         }
 
+        $isSuperAdmin = $this->isSuperAdmin($request->user());
+        $superAdminRole = Role::where('name', 'super_admin')->first();
+
+        if (!$isSuperAdmin) {
+            $requestedRoleIds = is_array($request->role_ids) ? array_map('intval', $request->role_ids) : [];
+            $requestedRoleName = strtolower(trim((string) $request->input('role', '')));
+            if (($superAdminRole && in_array((int) $superAdminRole->id, $requestedRoleIds, true))
+                || $requestedRoleName === 'super_admin') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Access Denied: Only Super Administrators can create Super Admin accounts.',
+                ], 403);
+            }
+        }
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
@@ -109,7 +138,7 @@ class UserController extends Controller
         ]);
 
         if ($request->has('role_ids') && is_array($request->role_ids)) {
-            $user->roles()->sync($request->role_ids);
+            $user->roles()->sync(array_map('intval', $request->role_ids));
         } elseif ($request->filled('role')) {
             $role = Role::where('name', $request->role)->first();
             if ($role) {
@@ -137,7 +166,7 @@ class UserController extends Controller
         ], 201);
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
         $user = User::with('roles')->find($id);
 
@@ -146,6 +175,13 @@ class UserController extends Controller
                 'success' => false,
                 'message' => 'User not found.',
             ], 404);
+        }
+
+        if ($this->isSuperAdmin($user) && !$this->isSuperAdmin($request->user())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Access Denied: Super Administrator profiles are restricted.',
+            ], 403);
         }
 
         return response()->json([
@@ -266,17 +302,18 @@ class UserController extends Controller
             ], 422);
         }
 
+        $normalizedRoleIds = array_map('intval', $request->role_ids);
         $superAdminRole = Role::where('name', 'super_admin')->first();
         if (!$this->isSuperAdmin($request->user())
             && $superAdminRole
-            && in_array($superAdminRole->id, $request->role_ids, true)) {
+            && in_array((int) $superAdminRole->id, $normalizedRoleIds, true)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Access Denied: Only Super Administrators can grant Super Admin privileges.',
             ], 403);
         }
 
-        $user->roles()->sync($request->role_ids);
+        $user->roles()->sync($normalizedRoleIds);
         $user->load('roles');
 
         ActivityLog::record(
@@ -327,6 +364,7 @@ class UserController extends Controller
         $name = $user->name;
         $email = $user->email;
 
+        $user->tokens()->delete();
         $user->roles()->detach();
         $user->delete();
 
@@ -401,6 +439,7 @@ class UserController extends Controller
             $name = $user->name;
             $email = $user->email;
 
+            $user->tokens()->delete();
             $user->roles()->detach();
             $user->delete();
 
@@ -461,6 +500,7 @@ class UserController extends Controller
         $user->is_archived = true;
         $user->archived_at = now();
         $user->save();
+        $user->tokens()->delete();
         $user->load('roles');
 
         ActivityLog::record(
@@ -578,6 +618,7 @@ class UserController extends Controller
             $user->is_archived = true;
             $user->archived_at = now();
             $user->save();
+            $user->tokens()->delete();
 
             $archivedNames[] = "{$user->name} ({$user->email})";
             $archivedCount++;
@@ -786,6 +827,12 @@ class UserController extends Controller
 
     private function isSuperAdmin(?User $user): bool
     {
-        return $user !== null && $user->roles()->where('name', 'super_admin')->exists();
+        if ($user === null) {
+            return false;
+        }
+        if ($user->relationLoaded('roles')) {
+            return $user->roles->contains('name', 'super_admin');
+        }
+        return $user->roles()->where('name', 'super_admin')->exists();
     }
 }

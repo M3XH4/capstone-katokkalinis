@@ -36,18 +36,23 @@ class UserSeeder extends Seeder
             roleName: 'admin'
         );
 
+        $brgy1Id = DB::table('barangays')->where('name', 'Barangay 1')->value('id');
+        $brgy2Id = DB::table('barangays')->where('name', 'Barangay 2')->value('id');
+
         $this->createUserWithRole(
             name: 'Barangay 1 Administrator',
             email: 'brgy1.admin@katokkalinis.com',
             password: 'Admin@123',
-            roleName: 'barangay_admin'
+            roleName: 'barangay_admin',
+            barangayId: $brgy1Id ? (int) $brgy1Id : null
         );
 
         $this->createUserWithRole(
             name: 'Barangay 2 Administrator',
             email: 'brgy2.admin@katokkalinis.com',
             password: 'Admin@123',
-            roleName: 'barangay_admin'
+            roleName: 'barangay_admin',
+            barangayId: $brgy2Id ? (int) $brgy2Id : null
         );
 
         /*
@@ -195,17 +200,17 @@ class UserSeeder extends Seeder
             }
 
             DB::table('vendors')->updateOrInsert(
-                ['vendor_code' => '2026012345'],
+                ['vendor_code' => 'VND-COG-001'],
                 [
                     'user_id' => $vendorUser->id,
                     'barangay_id' => $barangayId,
-                    'business_name' => 'KatokKalimpyo',
+                    'business_name' => 'Cogon Fresh Fruit Stall',
                     'owner_name' => 'Juan Dela Cruz',
-                    'market' => 'Divi Public Market',
+                    'market' => 'Cogon Public Market',
                     'stall_number' => 'Stall #12',
                     'contact_number' => '09467802940',
-                    'address' => 'Barangay 123, Divi',
-                    'qr_code' => '2026012345',
+                    'address' => 'Barangay 1, Cogon',
+                    'qr_code' => 'KK-QR-COG-1-12-8f92b7c4e019a3d42e617b8c',
                     'status' => 'active',
                     'updated_at' => now(),
                 ]
@@ -224,7 +229,8 @@ class UserSeeder extends Seeder
         string $name,
         string $email,
         string $password,
-        string $roleName
+        string $roleName,
+        ?int $barangayId = null
     ): void {
         /*
         |--------------------------------------------------------------------------
@@ -250,14 +256,19 @@ class UserSeeder extends Seeder
         |--------------------------------------------------------------------------
         */
 
+        $userAttrs = [
+            'name' => $name,
+            'password' => Hash::make($password),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+        if ($barangayId !== null) {
+            $userAttrs['barangay_id'] = $barangayId;
+        }
+
         DB::table('users')->updateOrInsert(
             ['email' => $email],
-            [
-                'name' => $name,
-                'password' => Hash::make($password),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
+            $userAttrs
         );
 
         /*

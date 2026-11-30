@@ -47,24 +47,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('attendances', function (Blueprint $table) {
-
-            $table->dropUnique(
-                'attendances_user_id_date_unique'
-            );
-
-            $table->dropForeign([
-                'user_id'
-            ]);
-
-            $table->dropColumn([
-                'user_id',
-                'date',
-                'time_in',
-                'time_out',
-                'status',
-                'remarks',
-            ]);
-        });
+        // Core attendance columns belong to 2026_08_21_085708_create_attendances_table;
+        // avoid destructively dropping them on rollback of this safety migration.
     }
 };
