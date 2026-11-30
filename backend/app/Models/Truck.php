@@ -17,7 +17,20 @@ class Truck extends Model
         'driver_id',
         'contractor_id',
         'truck_type',
+        'capacity',
+        'operating_zone',
+        'current_location',
+        'current_location_source',
+        'location_updated_at',
+        'last_collection_total_tons',
+        'last_collection_completed_at',
         'status',
+    ];
+
+    protected $casts = [
+        'location_updated_at' => 'datetime',
+        'last_collection_completed_at' => 'datetime',
+        'last_collection_total_tons' => 'float',
     ];
 
     /**
@@ -67,6 +80,18 @@ class Truck extends Model
     {
         return $this->hasMany(
             CollectionRoute::class,
+            'truck_id',
+            'id'
+        );
+    }
+
+    /**
+     * Disposal / waste collection logs recorded by this truck.
+     */
+    public function collectionLogs(): HasMany
+    {
+        return $this->hasMany(
+            CollectionLog::class,
             'truck_id',
             'id'
         );

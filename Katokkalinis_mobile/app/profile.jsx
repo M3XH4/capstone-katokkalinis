@@ -1,13 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -17,8 +16,19 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import InitialsAvatar from "../components/InitialsAvatar";
+import ResidentHotbar from "../components/ResidentHotbar";
+import VendorHotbar from "../components/VendorHotbar";
 import { apiRequest } from "../services/api";
 import { logoutUser } from "../services/auth";
+import {
+  fetchScopedProfile,
+  getCachedScopedProfile,
+  updateScopedProfile,
+  uploadScopedAvatar,
+} from "../services/profileStorage";
+import { fetchMyReportsCount } from "../services/resident";
+import { fetchVendorEvaluation } from "../services/vendor";
 import { sanitizePhoneNumber, validatePhilippinePhone } from "../utils/phoneValidation";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -26,23 +36,29 @@ const isSmall = SCREEN_WIDTH < 360;
 
 export default function Profile() {
   const router = useRouter();
+  const params = useLocalSearchParams();
 
   // User & role info
-  const [role, setRole] = useState("resident"); // "resident" | "vendor"
+  const initialRole = params?.role ? String(params.role) : "resident";
+  const [role, setRole] = useState(initialRole); // "resident" | "vendor"
   const [name, setName] = useState("Katok Resident");
   const [email, setEmail] = useState("resident@katokkalinis.com");
-  const [contactNumber, setContactNumber] = useState("09467802940");
-  const [address, setAddress] = useState("Barangay 12, Cagayan de Oro");
+  const [contactNumber, setContactNumber] = useState("");
+  const [address, setAddress] = useState("Cagayan de Oro City");
   const [avatarUri, setAvatarUri] = useState(null);
 
-  // Vendor specific fields
-  const [vendorId, setVendorId] = useState("VEN-2026012345");
-  const stallNumber = "Stall #14, Section B";
-  const marketLocation = "Divisoria Public Market";
-  const businessType = "Fresh Produce & Food Stall";
-  const sanitationScore = "8.5 / 10";
-  const complianceHistory = "Passed 4/4 Inspections";
-  const violations = "0 Recorded Violations";
+  // Role-aware account/vendor badge ID & vendor details
+  const [vendorId, setVendorId] = useState("RES-0001");
+  const [stallNumber, setStallNumber] = useState("Pending Stall Assignment");
+  const [marketLocation, setMarketLocation] = useState("Cogon Public Market");
+  const [businessType, setBusinessType] = useState("Fresh Produce & Food Stall");
+  const [sanitationScore, setSanitationScore] = useState("0.0");
+  const [complianceScore, setComplianceScore] = useState("0%");
+  const [complianceGrade, setComplianceGrade] = useState("N/A");
+  const [complianceHistory, setComplianceHistory] = useState("Pending Inspection");
+  const [violations, setViolations] = useState("0 Recorded Violations");
+  const [violationsCount, setViolationsCount] = useState(0);
+  const [recentInspection, setRecentInspection] = useState(null);
 
   // Modals state
   const [viewModalVisible, setViewModalVisible] = useState(false);
@@ -51,6 +67,9 @@ export default function Profile() {
   const [notifModalVisible, setNotifModalVisible] = useState(false);
   const [activityModalVisible, setActivityModalVisible] = useState(false);
   const [complianceModalVisible, setComplianceModalVisible] = useState(false);
+
+  // Reports count (starts at 0 for new accounts, updates when they post)
+  const [reportsCount, setReportsCount] = useState(0);
 
   // Edit form state
   const [editName, setEditName] = useState(name);
@@ -69,32 +88,150 @@ export default function Profile() {
   const [pushNotifs, setPushNotifs] = useState(true);
   const [inspectionAlerts, setInspectionAlerts] = useState(true);
 
-  useEffect(() => {
-    loadProfile();
-  }, []);
-
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     try {
       const storedRole = await AsyncStorage.getItem("userRole");
-      const storedName = await AsyncStorage.getItem("userName");
-      const storedEmail = await AsyncStorage.getItem("userEmail");
-      const storedId = await AsyncStorage.getItem("userId");
+      const effectiveRole = params?.role ? String(params.role) : (storedRole || "resident");
+      const moduleRole = effectiveRole === "vendor" ? "vendor" : "resident";
+      setRole(moduleRole);
 
-      if (storedRole) setRole(storedRole);
-      if (storedName) {
-        setName(storedName);
-        setEditName(storedName);
+      const storedId = await AsyncStorage.getItem("userId");
+      if (storedId) {
+        setVendorId(
+          moduleRole === "vendor"
+            ? `VEN-${String(storedId).padStart(4, "0")}`
+            : `RES-${String(storedId).padStart(4, "0")}`
+        );
       }
-      if (storedEmail) setEmail(storedEmail);
-      if (storedId) setVendorId(`VEN-${storedId}`);
 
       try {
-        const res = await apiRequest("/me", { method: "GET" });
-        if (res && res.user) {
-          if (res.user.name) setName(res.user.name);
+        const rawNotifPrefs = await AsyncStorage.getItem("@katok_notif_prefs_v1");
+        if (rawNotifPrefs) {
+          const parsedPrefs = JSON.parse(rawNotifPrefs);
+          if (typeof parsedPrefs.collectionAlerts === "boolean") setCollectionAlerts(parsedPrefs.collectionAlerts);
+          if (typeof parsedPrefs.pushNotifs === "boolean") setPushNotifs(parsedPrefs.pushNotifs);
+          if (typeof parsedPrefs.inspectionAlerts === "boolean") setInspectionAlerts(parsedPrefs.inspectionAlerts);
+        }
+      } catch { }
+
+      // Hydrate strictly from this user + moduleRole's cached snapshot (never another role's avatar)
+      const cached = await getCachedScopedProfile(moduleRole);
+      if (cached) {
+        if (cached.name) {
+          setName(cached.name);
+          setEditName(cached.name);
+        }
+        if (cached.email) setEmail(cached.email);
+        if (cached.phone) {
+          setContactNumber(cached.phone);
+          setEditContact(cached.phone);
+        }
+        if (cached.address) {
+          setAddress(cached.address);
+          setEditAddress(cached.address);
+        }
+        setAvatarUri(cached.avatarUri ?? null);
+      } else {
+        setAvatarUri(null);
+      }
+
+      // Load user report count (defaults to 0 for newly created accounts)
+      const cachedCountStr = await AsyncStorage.getItem("userReportsCount");
+      if (cachedCountStr !== null) {
+        setReportsCount(parseInt(cachedCountStr, 10) || 0);
+      } else {
+        setReportsCount(0);
+      }
+
+      // Sync live report count and scoped profile in parallel (eliminates sequential waterfall)
+      const [countSettled, profileSettled] = await Promise.allSettled([
+        fetchMyReportsCount(storedId),
+        fetchScopedProfile(moduleRole),
+      ]);
+
+      if (countSettled.status === "fulfilled") {
+        setReportsCount(countSettled.value);
+        AsyncStorage.setItem("userReportsCount", String(countSettled.value)).catch(() => { });
+      } else {
+        console.warn("Could not sync live report count:", countSettled.reason);
+      }
+
+      try {
+        const res = profileSettled.status === "fulfilled" ? profileSettled.value : null;
+        if (res && res.success && res.user) {
+          const detectedRole = params?.role
+            ? moduleRole
+            : res.user.vendor
+              ? "vendor"
+              : (res.user.roles?.[0]?.name || moduleRole);
+          const finalRole = detectedRole === "vendor" ? "vendor" : "resident";
+          setRole(finalRole);
+          await AsyncStorage.setItem("userRole", finalRole);
+
+          if (res.user.name) {
+            setName(res.user.name);
+            setEditName(res.user.name);
+          }
           if (res.user.email) setEmail(res.user.email);
-          if (res.user.contact_number) setContactNumber(res.user.contact_number);
-          if (res.user.address) setAddress(res.user.address);
+          const livePhone = res.user.contact_number || res.user.phone || "";
+          if (livePhone) {
+            setContactNumber(livePhone);
+            setEditContact(livePhone);
+          }
+          const liveAddr = res.user.address || res.user.barangay?.name || "";
+          if (liveAddr) {
+            setAddress(liveAddr);
+            setEditAddress(liveAddr);
+          }
+          // Strictly set role-scoped avatar (or null if this role has no picture in DB)
+          setAvatarUri(res.snapshot?.avatarUri ?? null);
+          if (finalRole !== "vendor" && res.user.id) {
+            setVendorId(`RES-${String(res.user.id).padStart(4, "0")}`);
+          }
+
+          if (res.user.vendor) {
+            const v = res.user.vendor;
+            if (v.stall_number) setStallNumber(v.stall_number);
+            if (v.market) {
+              setMarketLocation(/divi/i.test(v.market) ? "Cogon Public Market" : v.market);
+            }
+            if (v.business_name) setBusinessType(v.business_name);
+            if (v.vendor_code) {
+              const rawCode = String(v.vendor_code).trim();
+              setVendorId(/^(VEN|VND)-/i.test(rawCode) ? rawCode : `VEN-${rawCode}`);
+            }
+
+            const sScore = v.sanitation_score !== null && v.sanitation_score !== undefined
+              ? Number(v.sanitation_score).toFixed(1)
+              : "0.0";
+            const cScore = (v.compliance_score !== null && v.compliance_score !== undefined)
+              ? `${v.compliance_score}%`
+              : "0%";
+            const cGrade = v.compliance_grade ? `Grade ${v.compliance_grade.replace(/^Grade\s*/i, "")}` : "N/A";
+            const vCount = v.violations_count ?? 0;
+
+            setSanitationScore(sScore);
+            setComplianceScore(cScore);
+            setComplianceGrade(cGrade);
+            setViolationsCount(vCount);
+            setViolations(`${vCount} Recorded Violation${vCount === 1 ? "" : "s"}`);
+
+            try {
+              const evalRes = await fetchVendorEvaluation(v.id);
+              if (evalRes && evalRes.success && evalRes.evaluation) {
+                const ev = evalRes.evaluation;
+                if (ev.total_score !== undefined && ev.total_score !== null) {
+                  setComplianceScore(`${ev.total_score}%`);
+                  setSanitationScore((ev.total_score / 10).toFixed(1));
+                  setComplianceGrade(`Grade ${ev.grade}`);
+                }
+                setComplianceHistory(`Status: ${ev.status ? ev.status.toUpperCase() : 'COMPLETED'} (${ev.valid_through || 'Current Quarter'})`);
+                setRecentInspection(ev);
+              }
+            } catch (err) {
+              console.warn("Could not load vendor evaluation details:", err);
+            }
+          }
         }
       } catch {
         // Offline default fallback
@@ -102,7 +239,14 @@ export default function Profile() {
     } catch (e) {
       console.error(e);
     }
-  };
+  }, [params?.role]);
+
+  // Load on initial mount and refresh when returning to this screen (no duplicate mount call)
+  useFocusEffect(
+    useCallback(() => {
+      loadProfile();
+    }, [loadProfile])
+  );
 
   const handleSaveProfile = async () => {
     if (!editName.trim()) {
@@ -120,22 +264,19 @@ export default function Profile() {
 
     try {
       setSavingProfile(true);
-      const res = await apiRequest("/profile", {
-        method: "PUT",
-        body: JSON.stringify({
-          name: editName.trim(),
-          email: email.trim(),
-          contact_number: editContact.trim(),
-          address: editAddress.trim(),
-        }),
+      const moduleRole = role === "vendor" ? "vendor" : "resident";
+      const res = await updateScopedProfile(moduleRole, {
+        name: editName.trim(),
+        email: email.trim(),
+        contact_number: editContact.trim(),
+        address: editAddress.trim(),
       });
 
       if (res && res.success) {
         setName(editName.trim());
         setContactNumber(editContact.trim());
         setAddress(editAddress.trim());
-        await AsyncStorage.setItem("userName", editName.trim());
-        Alert.alert("Success", "Profile updated successfully.");
+        Alert.alert("Success", "Profile updated and saved to the database.");
         setEditModalVisible(false);
       } else {
         Alert.alert("Error", res?.message || "Could not update profile.");
@@ -190,8 +331,34 @@ export default function Profile() {
     }
   };
 
+  const uploadAvatar = async (asset) => {
+    const previousAvatar = avatarUri;
+    const moduleRole = role === "vendor" ? "vendor" : "resident";
+    try {
+      if (asset === "remove") {
+        setAvatarUri(null);
+      } else if (asset?.uri) {
+        setAvatarUri(asset.uri);
+      }
+
+      const res = await uploadScopedAvatar(moduleRole, asset);
+
+      if (res && res.success) {
+        setAvatarUri(res.avatarUri ?? null);
+        Alert.alert("Success", res.message || "Profile photo saved permanently to database.");
+      } else {
+        setAvatarUri(previousAvatar);
+        Alert.alert("Upload Failed", res?.message || "Could not save profile photo to the database.");
+      }
+    } catch (err) {
+      console.warn("Avatar upload error:", err);
+      setAvatarUri(previousAvatar);
+      Alert.alert("Upload Error", "Unable to save profile photo. Please check your connection and try again.");
+    }
+  };
+
   const handlePickAvatar = () => {
-    Alert.alert("Profile Photo", "Choose photo source:", [
+    const actions = [
       {
         text: "Take Photo",
         onPress: async () => {
@@ -204,12 +371,11 @@ export default function Profile() {
             const result = await ImagePicker.launchCameraAsync({
               allowsEditing: true,
               aspect: [1, 1],
-              quality: 0.8,
+              quality: 0.7,
+              base64: true,
             });
             if (!result.canceled && result.assets?.[0]?.uri) {
-              const uri = result.assets[0].uri;
-              setAvatarUri(uri);
-              await AsyncStorage.setItem("userAvatar", uri);
+              await uploadAvatar(result.assets[0]);
             }
           } catch (e) {
             console.error("Camera error:", e);
@@ -229,20 +395,31 @@ export default function Profile() {
               mediaTypes: ["images"],
               allowsEditing: true,
               aspect: [1, 1],
-              quality: 0.8,
+              quality: 0.7,
+              base64: true,
             });
             if (!result.canceled && result.assets?.[0]?.uri) {
-              const uri = result.assets[0].uri;
-              setAvatarUri(uri);
-              await AsyncStorage.setItem("userAvatar", uri);
+              await uploadAvatar(result.assets[0]);
             }
           } catch (e) {
             console.error("Gallery error:", e);
           }
         },
       },
-      { text: "Cancel", style: "cancel" },
-    ]);
+    ];
+
+    if (avatarUri) {
+      actions.push({
+        text: "Remove Photo",
+        style: "destructive",
+        onPress: async () => {
+          await uploadAvatar("remove");
+        },
+      });
+    }
+
+    actions.push({ text: "Cancel", style: "cancel" });
+    Alert.alert("Profile Photo", "Choose photo source:", actions);
   };
 
   const handleLogout = () => {
@@ -284,11 +461,12 @@ export default function Profile() {
         {/* PROFILE CARD */}
         <View style={styles.profileCard}>
           <View style={styles.avatarContainer}>
-            {avatarUri ? (
-              <Image source={{ uri: avatarUri }} style={styles.avatarPhoto} />
-            ) : (
-              <Ionicons name="person-circle" size={86} color="#2E7D32" />
-            )}
+            <InitialsAvatar
+              name={name}
+              avatarUri={avatarUri}
+              size={86}
+              style={styles.avatarPhoto}
+            />
             <TouchableOpacity
               style={styles.cameraBadge}
               onPress={handlePickAvatar}
@@ -322,30 +500,34 @@ export default function Profile() {
           {role === "vendor" ? (
             <View style={styles.statsContainer}>
               <View style={styles.statItem}>
-                <Text style={styles.statNumber}>8.5</Text>
+                <Text style={styles.statNumber}>{sanitationScore}</Text>
                 <Text style={styles.statLabel}>Sanitation Score</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={[styles.statNumber, { color: "#4CAF50" }]}>100%</Text>
-                <Text style={styles.statLabel}>Compliance</Text>
+                <Text style={[styles.statNumber, { color: parseInt(complianceScore, 10) >= 85 ? "#2E7D32" : (parseInt(complianceScore, 10) >= 70 ? "#1976D2" : "#DC2626") }]}>
+                  {complianceScore}
+                </Text>
+                <Text style={styles.statLabel}>Compliance ({complianceGrade})</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={[styles.statNumber, { color: "#2E7D32" }]}>0</Text>
+                <Text style={[styles.statNumber, { color: violationsCount > 0 ? "#DC2626" : "#2E7D32" }]}>
+                  {violationsCount}
+                </Text>
                 <Text style={styles.statLabel}>Violations</Text>
               </View>
             </View>
           ) : (
             <View style={styles.statsContainer}>
               <View style={styles.statItem}>
-                <Text style={styles.statNumber}>18</Text>
-                <Text style={styles.statLabel}>Collections</Text>
+                <Text style={[styles.statNumber, { color: "#2E7D32" }]}>{reportsCount}</Text>
+                <Text style={styles.statLabel}>Reports Submitted</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={[styles.statNumber, { color: "#4CAF50" }]}>5</Text>
-                <Text style={styles.statLabel}>Reports</Text>
+                <Text style={[styles.statNumber, { color: "#1E331B" }]}>Active</Text>
+                <Text style={styles.statLabel}>Account Status</Text>
               </View>
             </View>
           )}
@@ -559,7 +741,13 @@ export default function Profile() {
               <Text style={styles.modalSectionHeader}>Current Ratings</Text>
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Sanitation Score / Grade</Text>
-                <Text style={[styles.infoValue, { color: "#4CAF50", fontWeight: "700" }]}>{sanitationScore}</Text>
+                <Text style={[styles.infoValue, { color: "#2E7D32", fontWeight: "700" }]}>
+                  {sanitationScore} / 10 ({complianceGrade})
+                </Text>
+              </View>
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Compliance Score</Text>
+                <Text style={styles.infoValue}>{complianceScore}</Text>
               </View>
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Compliance History</Text>
@@ -567,18 +755,35 @@ export default function Profile() {
               </View>
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Violations Record</Text>
-                <Text style={[styles.infoValue, { color: "#2E7D32" }]}>{violations}</Text>
+                <Text style={[styles.infoValue, { color: violationsCount > 0 ? "#DC2626" : "#2E7D32" }]}>
+                  {violations}
+                </Text>
               </View>
 
-              <Text style={styles.modalSectionHeader}>Recent Inspection History</Text>
-              <View style={styles.activityCard}>
-                <Ionicons name="checkmark-circle-outline" size={22} color="#4CAF50" />
-                <View style={{ marginLeft: 10, flex: 1 }}>
-                  <Text style={styles.activityTitle}>Official Inspection Passed</Text>
-                  <Text style={styles.activitySub}>Score: 8/10 • Grade: Good Sanitation</Text>
-                  <Text style={styles.activityDate}>April 30, 2026</Text>
+              <Text style={styles.modalSectionHeader}>Recent Inspection Assessment</Text>
+              {recentInspection ? (
+                <View style={styles.activityCard}>
+                  <Ionicons name="checkmark-circle-outline" size={22} color="#2E7D32" />
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text style={styles.activityTitle}>Official Inspection ({recentInspection.grade ? `Grade ${recentInspection.grade}` : 'Certified'})</Text>
+                    <Text style={styles.activitySub}>Score: {recentInspection.total_score}% • Inspector: {recentInspection.inspector_name || 'Assigned Officer'}</Text>
+                    <Text style={styles.activityDate}>{recentInspection.inspected_at_formatted || 'Recently Inspected'}</Text>
+                    {recentInspection.notes ? (
+                      <Text style={{ fontSize: 11, color: "#666", marginTop: 4, fontStyle: "italic" }}>
+                        &ldquo;{recentInspection.notes}&rdquo;
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
+              ) : (
+                <View style={[styles.activityCard, { opacity: 0.8 }]}>
+                  <Ionicons name="information-circle-outline" size={22} color="#7A8D78" />
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text style={styles.activityTitle}>Pending Official Inspection</Text>
+                    <Text style={styles.activitySub}>An inspector will conduct an assessment on your stall.</Text>
+                  </View>
+                </View>
+              )}
             </ScrollView>
 
             <TouchableOpacity style={styles.modalCloseButton} onPress={() => setComplianceModalVisible(false)}>
@@ -769,7 +974,18 @@ export default function Profile() {
               />
             </View>
 
-            <TouchableOpacity style={styles.modalCloseButton} onPress={() => setNotifModalVisible(false)}>
+            <TouchableOpacity
+              style={styles.modalCloseButton}
+              onPress={async () => {
+                try {
+                  await AsyncStorage.setItem(
+                    "@katok_notif_prefs_v1",
+                    JSON.stringify({ collectionAlerts, pushNotifs, inspectionAlerts })
+                  );
+                } catch { }
+                setNotifModalVisible(false);
+              }}
+            >
               <Text style={styles.modalCloseText}>Save Preferences</Text>
             </TouchableOpacity>
           </View>
@@ -790,14 +1006,37 @@ export default function Profile() {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-              <View style={styles.activityCard}>
-                <Ionicons name="trash-outline" size={22} color="#4CAF50" />
-                <View style={{ marginLeft: 10, flex: 1 }}>
-                  <Text style={styles.activityTitle}>Waste Collected on Schedule</Text>
-                  <Text style={styles.activitySub}>Driver completed collection at Barangay 123</Text>
-                  <Text style={styles.activityDate}>Today, 08:30 AM</Text>
+              {role === "vendor" ? (
+                <View style={styles.activityCard}>
+                  <Ionicons name="shield-checkmark-outline" size={22} color="#2E7D32" />
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text style={styles.activityTitle}>
+                      {recentInspection ? `Latest Stall Evaluation (${complianceGrade})` : "Stall Registration Active"}
+                    </Text>
+                    <Text style={styles.activitySub}>
+                      {stallNumber} • {marketLocation} ({violations})
+                    </Text>
+                    <Text style={styles.activityDate}>
+                      {recentInspection?.inspected_at_formatted || complianceHistory}
+                    </Text>
+                  </View>
                 </View>
-              </View>
+              ) : (
+                <View style={styles.activityCard}>
+                  <Ionicons name="document-text-outline" size={22} color="#2E7D32" />
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text style={styles.activityTitle}>
+                      {reportsCount > 0
+                        ? `${reportsCount} Community Sanitation Report${reportsCount === 1 ? "" : "s"} Submitted`
+                        : "Account Active & Verified"}
+                    </Text>
+                    <Text style={styles.activitySub}>
+                      Registered Sector: {address || "Cagayan de Oro City"}
+                    </Text>
+                    <Text style={styles.activityDate}>Synced with CLENRO Resident Portal</Text>
+                  </View>
+                </View>
+              )}
             </ScrollView>
 
             <TouchableOpacity style={styles.modalCloseButton} onPress={() => setActivityModalVisible(false)}>
@@ -808,55 +1047,11 @@ export default function Profile() {
       </Modal>
 
       {/* BOTTOM NAVIGATION */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => router.replace(role === "vendor" ? "/vendor" : "/dashboard")}
-        >
-          <Ionicons
-            name="home-outline"
-            size={22}
-            color="rgba(255, 255, 255, 0.85)"
-          />
-          <Text style={styles.navText}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => router.push(role === "vendor" ? "/vendor" : "/report")}
-        >
-          <Ionicons
-            name={role === "vendor" ? "qr-code-outline" : "document-text-outline"}
-            size={22}
-            color="rgba(255, 255, 255, 0.85)"
-          />
-          <Text style={styles.navText}>{role === "vendor" ? "QR" : "Report"}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => router.push(role === "vendor" ? "/profile" : "/schedule")}
-        >
-          <Ionicons
-            name={role === "vendor" ? "shield-checkmark-outline" : "calendar-outline"}
-            size={22}
-            color="rgba(255, 255, 255, 0.85)"
-          />
-          <Text style={styles.navText}>{role === "vendor" ? "Status" : "Schedule"}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => {}}
-        >
-          <Ionicons
-            name="person"
-            size={24}
-            color="#FFFFFF"
-          />
-          <Text style={[styles.navText, { fontWeight: "800" }]}>Profile</Text>
-        </TouchableOpacity>
-      </View>
+      {role === "vendor" ? (
+        <VendorHotbar activeTab="profile" />
+      ) : (
+        <ResidentHotbar activeTab="profile" />
+      )}
     </View>
   );
 }
@@ -1238,20 +1433,31 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 65,
-    backgroundColor: "#7ED957",
+    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
+    borderTopWidth: 1,
+    borderTopColor: "#EEF5ED",
+    paddingBottom: 4,
   },
 
   navItem: {
     alignItems: "center",
+    justifyContent: "center",
+    flex: 1,
     paddingVertical: 4,
   },
 
-  navText: {
-    color: "#FFFFFF",
-    fontSize: 10,
+  navItemText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#7A8D78",
     marginTop: 2,
+  },
+
+  navItemTextActive: {
+    color: "#2E7D32",
+    fontWeight: "800",
   },
 });

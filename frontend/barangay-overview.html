@@ -6,24 +6,458 @@
     <title>Barangay Overview - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
-        .two-col {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
+        /* Barangay Overview Executive Command Spacing & 3x2 KPI Grid */
+        .exec-command-center {
+            display: flex;
+            flex-direction: column;
+            gap: 12px !important;
         }
-        @media (max-width: 900px) {
-            .two-col { grid-template-columns: 1fr; }
+
+        .exec-header-banner {
+            padding: 13px 18px !important;
+            margin: 0 !important;
         }
-        .list-item {
+
+        .bo-kpi-grid {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 12px !important;
+            margin: 0 !important;
+        }
+
+        @media (max-width: 1024px) {
+            .bo-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .bo-kpi-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+
+        .bo-kpi-grid .exec-kpi-card {
+            padding: 14px 16px !important;
+            border-radius: 12px !important;
+            margin: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            min-width: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-top {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            margin: 0 !important;
+        }
+
+        .bo-kpi-grid .exec-kpi-label {
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.55px !important;
+            line-height: 1.2 !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bo-kpi-grid .exec-icon-circle {
+            width: 30px !important;
+            height: 30px !important;
+            flex-shrink: 0 !important;
+        }
+
+        .bo-kpi-grid .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 0 !important;
+            min-width: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-val {
+            font-size: 25px !important;
+            font-weight: 800 !important;
+            line-height: 1.1 !important;
+            letter-spacing: -0.6px !important;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .bo-kpi-grid .exec-tag {
+            font-size: 11px !important;
+            padding: 3px 9px !important;
+            line-height: 1.2 !important;
+            white-space: nowrap !important;
+            flex-shrink: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+            padding-top: 8px !important;
+            margin-top: 2px !important;
+            border-top: 1px solid var(--border) !important;
+            font-size: 12px !important;
+            line-height: 1.3 !important;
+            white-space: nowrap;
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom > span:first-child {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--text-muted);
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom > span:last-child {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        /* Lightweight Metric Cards */
+        .card.overview-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 14px 16px;
+            margin-bottom: 0;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .card.overview-card:hover {
+            border-color: rgba(34, 197, 94, 0.3);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+        }
+
+        .card.overview-card .card-header {
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px 0;
-            border-bottom: 1px solid var(--border);
-            font-size: 14px;
+            flex-wrap: wrap;
+            gap: 8px;
         }
-        .list-item:last-child { border-bottom: none; }
-        .list-item .meta { color: var(--text-muted); font-size: 12px; }
+
+        .card.overview-card .card-header h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--green-900);
+            margin: 0;
+        }
+
+        .overview-stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 14px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+
+        .overview-stat-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 197, 94, 0.35);
+        }
+
+        .overview-stat-num {
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--text);
+            margin: 2px 0;
+            line-height: 1.15;
+            letter-spacing: -0.5px;
+        }
+
+        .overview-stat-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        .overview-stat-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Responsive Layout Columns */
+        .two-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 12px;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+
+        @media (max-width: 768px) {
+            .two-col,
+            .three-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Compact action buttons */
+        .overview-panel-btn {
+            width: auto;
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            text-decoration: none;
+            background: var(--surface-alt);
+            color: var(--green-800);
+            border: 1px solid var(--border);
+            transition: all 0.15s ease;
+        }
+
+        .overview-panel-btn:hover {
+            background: var(--green-600);
+            color: #ffffff;
+            border-color: var(--green-600);
+        }
+
+        /* Thumbnail preview */
+        .issue-thumb {
+            width: 36px;
+            height: 36px;
+            border-radius: 7px;
+            object-fit: cover;
+            border: 1px solid var(--border);
+            flex-shrink: 0;
+            transition: transform 0.15s ease;
+        }
+
+        .issue-thumb:hover {
+            transform: scale(1.08);
+        }
+
+        .issue-thumb-fallback {
+            width: 36px;
+            height: 36px;
+            border-radius: 7px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 16px;
+            color: var(--text-muted);
+        }
+
+        .overview-section-header {
+            margin: 2px 0 -2px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .overview-section-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .overview-section-desc {
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .scannable-item {
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .scannable-item:last-child {
+            border-bottom: none;
+        }
+
+        .scannable-title {
+            font-size: 13.5px;
+            font-weight: 600;
+            margin-bottom: 2px;
+            color: var(--text);
+        }
+
+        .scannable-row {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .compliance-simple-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            margin: 6px 0 10px;
+            gap: 8px;
+        }
+
+        .compliance-card-simple {
+            padding: 8px 6px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid var(--border);
+            background: var(--surface-alt);
+        }
+
+        .compliance-card-simple .c-num {
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .compliance-card-simple .c-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            margin-top: 3px;
+        }
+
+        .compliance-card-simple .c-hint {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 1px;
+        }
+
+        .compliance-card-simple.status-good {
+            border-color: #bbf7d0;
+            background: #f0fdf4;
+            color: #15803d;
+        }
+
+        .compliance-card-simple.status-warn {
+            border-color: #fde68a;
+            background: #fefce8;
+            color: #b45309;
+        }
+
+        .compliance-card-simple.status-bad {
+            border-color: #fecaca;
+            background: #fef2f2;
+            color: #b91c1c;
+        }
+
+        [data-theme="dark"] .compliance-card-simple.status-good {
+            background: #10331b;
+            border-color: #194d28;
+            color: #86efac;
+        }
+
+        [data-theme="dark"] .compliance-card-simple.status-warn {
+            background: #36260a;
+            border-color: #523b10;
+            color: #fde047;
+        }
+
+        [data-theme="dark"] .compliance-card-simple.status-bad {
+            background: #381212;
+            border-color: #591d1d;
+            color: #fca5a5;
+        }
+
+        .progress-simple-box {
+            padding: 4px 0;
+        }
+
+        .progress-summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+        }
+
+        .progress-big-stat {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .progress-big-number {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.5px;
+        }
+
+        .progress-big-pct {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--green-700);
+        }
+
+        .progress-pct-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+
+        .progress-container {
+            margin: 6px 0 10px;
+        }
+
+        .progress-track {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #22c55e, #15803d);
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.4s ease;
+        }
+
+        .progress-plain-sentence {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
+        }
     </style>
 </head>
 <body>
@@ -33,53 +467,306 @@
             <div class="sidebar-header">KatokKalinis</div>
             <div class="sidebar-role" id="sidebar-role"></div>
             <nav class="sidebar-nav" id="sidebar-nav"></nav>
-            <div class="sidebar-footer">
-                
-            </div>
+            <div class="sidebar-footer"></div>
         </aside>
 
         <main class="main-content">
-            <header class="topbar">
-                <h2>Barangay Overview</h2>
-                <div id="topbar-user"></div>
+            <!-- Minimal, clean topbar header -->
+            <header class="topbar" style="padding: 12px 24px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <h2 id="overview-title" style="margin: 0; font-size: 20px; font-weight: 800; color: var(--green-900);">Barangay Overview</h2>
+                </div>
+
+                <div class="topbar-right-area">
+                    <div id="topbar-user" class="topbar-user-greeting">Welcome, System Administrator (Barangay Admin)</div>
+                </div>
             </header>
 
-            <section class="content">
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <h3>Total Residents</h3>
-                        <div class="value" id="stat-residents">...</div>
+            <section class="content" style="padding: 14px 24px;">
+                <div class="exec-command-center">
+
+                    <!-- Top Executive Header Banner (Barangay Admin) -->
+                    <div class="exec-header-banner">
+                        <div class="exec-header-left">
+                            <div class="exec-shield-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+                                </svg>
+                            </div>
+                            <div class="exec-header-title-wrap">
+                                <div class="exec-header-title-row">
+                                    <h2 id="exec-barangay-title">Barangay Operations Command</h2>
+                                    <span class="exec-clenro-pill">Barangay Admin</span>
+                                </div>
+                                <p class="exec-header-subtitle">Field Operations &bull; City Environment &amp; Natural Resources Office &bull; Cagayan de Oro City</p>
+                            </div>
+                        </div>
+
+                        <div class="exec-header-right">
+                            <button type="button" class="exec-btn-brief" onclick="triggerManualRefresh()" title="Refresh Field Telemetry">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                                </svg>
+                                Live Refresh
+                            </button>
+                            <div class="exec-sa-badge" title="Barangay Administrator">BA</div>
+                        </div>
                     </div>
-                    <div class="stat-card">
-                        <h3>Registered Vendors</h3>
-                        <div class="value" id="stat-vendors">...</div>
+
+                    <!-- SECTION 1: Key Numbers at a Glance (Balanced 3x2 KPI Grid) -->
+                    <div class="exec-kpi-grid bo-kpi-grid">
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">TOTAL RESIDENTS</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-residents">0</span>
+                                <span class="exec-tag green">Verified</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-residents-sub">Registered mobile accounts</span>
+                                <span class="bold-green">Active</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">REGISTERED VENDORS</span>
+                                <div class="exec-icon-circle blue">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-vendors">0</span>
+                                <span class="exec-tag blue">Public Markets</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-vendors-sub">Active market stalls</span>
+                                <span class="bold-blue">Monitored</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">FIELD PERSONNEL</span>
+                                <div class="exec-icon-circle purple">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-personnel">0</span>
+                                <span class="exec-tag purple">On Roster</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-personnel-sub">Drivers &bull; Inspectors</span>
+                                <span class="bold-dark">Deployed</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">WEEKLY COLLECTIONS</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="20 6 9 17 4 12"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-collections">0</span>
+                                <span class="exec-tag green">7-Day Window</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-collections-sub">Routes completed</span>
+                                <span class="bold-green">On Schedule</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">AVG. COLLECTION TIME</span>
+                                <div class="exec-icon-circle amber">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-avg-time">—</span>
+                                <span class="exec-tag subtle">Route SLA</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-avg-time-sub">Average time per route</span>
+                                <span class="bold-dark">Optimal</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" id="stat-pending-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label danger" id="stat-pending-label">PENDING REPORTS</span>
+                                <div class="exec-icon-circle red" id="stat-pending-icon">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val danger" id="stat-pending-reports">0</span>
+                                <span class="exec-tag red" id="stat-pending-tag">Action Needed</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-pending-reports-sub">Awaiting admin review</span>
+                                <span class="bold-red" id="stat-pending-status">Review Queue</span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="stat-card">
-                        <h3>Weekly Collections</h3>
-                        <div class="value" id="stat-collections">...</div>
+
+                <!-- SECTION 2: Operations & Activity (Unified Single Header) -->
+                <div class="overview-section-header">
+                    <div class="overview-section-title">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                        </svg>
+                        Operations &amp; Activity
                     </div>
-                    <div class="stat-card">
-                        <h3>Avg. Collection Time</h3>
-                        <div class="value" id="stat-avg-time">...</div>
+                    <span class="overview-section-desc">Real-time route progress, compliance audits, and community reports</span>
+                </div>
+
+                <!-- Continuous Layout: Operations Row 1 (Progress & Compliance) -->
+                <div class="two-col">
+                    <!-- Today's Collection Progress Panel -->
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
+                        <div class="card-header">
+                            <div>
+                                <h3>Today's Collection Progress</h3>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Completed vs. scheduled collection stops for today</p>
+                            </div>
+                            <span id="today-progress-badge">
+                                <span class="status-pill status-pill-blue">
+                                    <span class="status-pill-dot"></span>
+                                    In Progress
+                                </span>
+                            </span>
+                        </div>
+
+                        <div class="progress-simple-box">
+                            <div class="progress-summary-row">
+                                <div class="progress-big-stat">
+                                    <span class="progress-big-number" id="today-progress-ratio">0 of 0</span>
+                                    <span class="progress-big-pct" id="today-progress-pct">(0%)</span>
+                                </div>
+                                <span class="progress-pct-badge" id="today-progress-badge-small">0% Done</span>
+                            </div>
+
+                            <!-- High-contrast compact progress bar -->
+                            <div class="progress-container">
+                                <div class="progress-track" style="height: 10px;">
+                                    <div class="progress-fill" id="today-progress-bar" style="width: 0%;"></div>
+                                </div>
+                            </div>
+
+                            <!-- Single, plain-language sentence -->
+                            <div class="progress-plain-sentence" id="today-progress-sentence">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                </svg>
+                                <span id="today-sentence-text">Checking today's scheduled collection routes...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Vendor Compliance Summary Panel -->
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
+                        <div class="card-header">
+                            <div>
+                                <h3>Vendor Compliance Summary</h3>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Waste segregation audits conducted by inspectors</p>
+                            </div>
+                            <a href="vendors.html" class="overview-panel-btn" id="btn-view-vendors">
+                                <span>View Vendors</span>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </a>
+                        </div>
+
+                        <!-- 3 Clear status breakdown cards -->
+                        <div class="compliance-simple-grid">
+                            <div class="compliance-card-simple status-good">
+                                <div class="c-num" id="compliance-excellent">0</div>
+                                <div class="c-label">
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                    Compliant
+                                </div>
+                                <div class="c-hint">90%+ Score</div>
+                            </div>
+
+                            <div class="compliance-card-simple status-warn">
+                                <div class="c-num" id="compliance-attention">0</div>
+                                <div class="c-label">
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                                    Follow-up
+                                </div>
+                                <div class="c-hint">Needs review</div>
+                            </div>
+
+                            <div class="compliance-card-simple status-bad">
+                                <div class="c-num" id="compliance-non-compliant">0</div>
+                                <div class="c-label">
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    Failed
+                                </div>
+                                <div class="c-hint">Non-compliant</div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); padding-top: 4px; border-top: 1px solid var(--border);">
+                            <span>Total Audits: <strong id="compliance-total-audits" style="color: var(--text);">0 stalls</strong></span>
+                            <span>Overall Rate: <strong id="compliance-rate" style="color: var(--green-700); font-weight: 700;">100%</strong></span>
+                        </div>
                     </div>
                 </div>
 
-                <div class="two-col">
-                    <div class="card">
+                <!-- Continuous Layout: Operations Row 2 (3 Columns: Recent Collections, Upcoming Schedules, Active Issues) -->
+                <div class="three-col">
+                    <!-- Column 1: Recent Collections (3 items) -->
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
-                            <h3>Recent Collections</h3>
-                            <a href="schedule.html" class="btn" style="width: auto; padding: 6px 14px;">View All</a>
+                            <div>
+                                <h3>Recent Collections</h3>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Latest driver runs</p>
+                            </div>
+                            <a href="schedule.html" class="overview-panel-btn">View All</a>
                         </div>
-                        <div id="recent-collections">Loading...</div>
+                        <div id="recent-collections">
+                            <div class="empty-state-box">Loading recent collections...</div>
+                        </div>
                     </div>
 
-                    <div class="card">
+                    <!-- Column 2: Upcoming Scheduled Collections (3 items) -->
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
-                            <h3>Active Issues</h3>
-                            <a href="reports.html" class="btn" style="width: auto; padding: 6px 14px;">View All</a>
+                            <div>
+                                <h3>Upcoming Collections</h3>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Next scheduled runs</p>
+                            </div>
+                            <a href="schedule.html" class="overview-panel-btn">View Schedule</a>
                         </div>
-                        <div id="active-issues">Loading...</div>
+                        <div id="upcoming-schedules">
+                            <div class="empty-state-box">Loading upcoming schedules...</div>
+                        </div>
                     </div>
+
+                    <!-- Column 3: Active Issues (3 items) -->
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
+                        <div class="card-header">
+                            <div>
+                                <h3>Active Issues</h3>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Resident waste reports</p>
+                            </div>
+                            <a href="reports.html" class="overview-panel-btn">View All</a>
+                        </div>
+                        <div id="active-issues">
+                            <div class="empty-state-box">Loading active issues...</div>
+                        </div>
+                    </div>
+                </div>
                 </div>
             </section>
         </main>
@@ -88,112 +775,435 @@
     <script src="js/app.js"></script>
     <script>
         // Read URL params: ?barangay=<id>&name=<name>
-        const urlParams   = new URLSearchParams(window.location.search);
-        const barangayId  = urlParams.get('barangay');
+        const urlParams    = new URLSearchParams(window.location.search);
+        const barangayId   = urlParams.get('barangay');
         const barangayName = urlParams.get('name') ? decodeURIComponent(urlParams.get('name')) : null;
 
-        // Update page title and header dynamically
+        // Dynamic header update if filtered by barangay
         if (barangayName) {
-            document.title = `${barangayName} - KatokKalinis`;
-            const h2 = document.querySelector('.topbar h2');
-            if (h2) h2.textContent = barangayName;
+            document.title = `${barangayName} - Overview - KatokKalinis`;
+            const h2 = document.getElementById('overview-title');
+            if (h2) h2.textContent = `${barangayName} Overview`;
+            const bannerTitle = document.getElementById('exec-barangay-title');
+            if (bannerTitle) bannerTitle.textContent = `${barangayName} Operations Command`;
+        }
+        const vendorsLinkBtn = document.getElementById('btn-view-vendors');
+        if (vendorsLinkBtn && typeof getUserRole === 'function' && getUserRole() !== 'super_admin') {
+            vendorsLinkBtn.style.display = 'none';
         }
 
-        function timeDiffHours(start, end) {
-            if (!start || !end) return null;
-            const [sh, sm] = start.split(':').map(Number);
-            const [eh, em] = end.split(':').map(Number);
-            const minutes = (eh * 60 + em) - (sh * 60 + sm);
-            return minutes > 0 ? minutes / 60 : null;
+        // Relative time helper (simple, elder-friendly wording)
+        function formatRelativeTime(dateStr) {
+            if (!dateStr) return 'Recently';
+            const date = new Date(dateStr);
+            if (isNaN(date.getTime())) return dateStr;
+            const diffSeconds = Math.floor((new Date() - date) / 1000);
+            if (diffSeconds < 45) return 'Just now';
+            const diffMinutes = Math.floor(diffSeconds / 60);
+            if (diffMinutes < 60) return `${diffMinutes}m ago`;
+            const diffHours = Math.floor(diffMinutes / 60);
+            if (diffHours < 24) return `${diffHours}h ago`;
+            const diffDays = Math.floor(diffHours / 24);
+            if (diffDays < 7) return `${diffDays}d ago`;
+            return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
         }
 
-        async function loadOverview() {
+        // Short date helper
+        function formatShortDate(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return dateStr.substring(0, 10);
+            return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        /**
+         * Render accessible status badge combining COLOR + SVG ICON + SHORT WORD
+         * Ensures non-readers and colorblind staff can recognize meaning instantly.
+         */
+        function renderStatusBadge(status) {
+            const s = (status || '').toLowerCase();
+            if (s === 'completed' || s === 'done' || s === 'approved') {
+                return `<span class="status-pill status-pill-green" title="Status: Completed"><span class="status-pill-dot"></span>Done</span>`;
+            }
+            if (s === 'in_progress' || s === 'on_route' || s === 'active') {
+                return `<span class="status-pill status-pill-blue" title="Status: In Progress"><span class="status-pill-dot"></span>In Progress</span>`;
+            }
+            if (s === 'pending') {
+                return `<span class="status-pill status-pill-orange" title="Status: Pending Action"><span class="status-pill-dot"></span>Pending</span>`;
+            }
+            if (s === 'reviewed') {
+                return `<span class="status-pill status-pill-blue" title="Status: In Progress"><span class="status-pill-dot"></span>In Progress</span>`;
+            }
+            if (s === 'cancelled' || s === 'rejected') {
+                return `<span class="status-pill status-pill-red" title="Status: Cancelled"><span class="status-pill-dot"></span>Cancelled</span>`;
+            }
+            // Default: Scheduled / Frequency
+            const label = s === 'weekly' ? 'Weekly' : (s === 'daily' ? 'Daily' : 'Scheduled');
+            return `<span class="status-pill status-pill-gray" title="Status: ${label}"><span class="status-pill-dot"></span>${label}</span>`;
+        }
+
+        /**
+         * Simplify raw activity logs into one short, plain-language sentence
+         * e.g. "Driver Juan finished Barangay 1 route"
+         */
+        function simplifyActivitySentence(a) {
+            const action = (a.action || '').toLowerCase();
+            const raw = a.description || '';
+            const actor = a.actor || a.user?.name || '';
+
+            if (action.includes('collection_route.completed') || action.includes('schedule.completed')) {
+                return raw.replace(/Driver\s+/i, 'Driver ').replace(/\.$/, '');
+            }
+            if (action.includes('report.created')) {
+                return actor ? `${actor} reported an uncollected waste issue` : 'A resident submitted a waste report';
+            }
+            if (action.includes('inspection.created')) {
+                return raw.replace(/\.$/, '');
+            }
+            if (action.includes('vendor.registered')) {
+                return raw.replace(/\.$/, '');
+            }
+            if (action.includes('auth.login')) {
+                return `${actor || 'Staff member'} logged into the dashboard`;
+            }
+            if (action.includes('user.registered')) {
+                return raw.replace(/\.$/, '');
+            }
+            return raw || 'System activity recorded';
+        }
+
+        // Pick icon and style based on activity log action
+        function getActivityIcon(action) {
+            const act = (action || '').toLowerCase();
+            if (act.includes('collection') || act.includes('route') || act.includes('driver')) {
+                return {
+                    className: 'activity-icon-collection',
+                    svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+                };
+            }
+            if (act.includes('inspection') || act.includes('inspector') || act.includes('audit')) {
+                return {
+                    className: 'activity-icon-inspection',
+                    svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>'
+                };
+            }
+            if (act.includes('report') || act.includes('issue') || act.includes('dump')) {
+                return {
+                    className: 'activity-icon-report',
+                    svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>'
+                };
+            }
+            if (act.includes('vendor')) {
+                return {
+                    className: 'activity-icon-vendor',
+                    svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
+                };
+            }
+            if (act.includes('user') || act.includes('resident') || act.includes('register')) {
+                return {
+                    className: 'activity-icon-user',
+                    svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
+                };
+            }
+            return {
+                className: 'activity-icon-general',
+                svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>'
+            };
+        }
+
+        let isRefreshing = false;
+        let refreshTimer = null;
+
+        async function loadOverview(forceFresh = false) {
+            if (isRefreshing) return;
+            isRefreshing = true;
+
             try {
-                // Build query suffix for barangay filter
-                const brgyQ = barangayId ? `&barangay_id=${barangayId}` : '';
+                const reqOpts = forceFresh ? { fresh: true } : {};
+                const endpoint = `/overview/summary${barangayId ? `?barangay_id=${barangayId}` : ''}`;
+                const res = await apiRequest(endpoint, 'GET', null, reqOpts);
 
-                const [residentsRes, vendorsRes, routesRes, reportsRes] = await Promise.all([
-                    apiRequest('/users?role=resident').catch(() => ({ users: [] })),
-                    apiRequest(`/vendors${barangayId ? `?barangay_id=${barangayId}` : ''}`).catch(() => ({ vendors: [] })),
-                    apiRequest(`/collection-routes${barangayId ? `?barangay_id=${barangayId}` : ''}`).catch(() => ({ routes: [] })),
-                    apiRequest(`/reports${barangayId ? `?barangay_id=${barangayId}` : ''}`).catch(() => ({ reports: [] })),
-                ]);
-
-                const residents = residentsRes.users || [];
-                const vendors   = vendorsRes.vendors || [];
-                const routes    = routesRes.routes || [];
-                const reports   = reportsRes.reports || [];
-
-                document.getElementById('stat-residents').textContent = residents.length;
-                document.getElementById('stat-vendors').textContent   = vendors.length;
-
-                // "This week" = collection routes within the last 7 days.
-                const now     = new Date();
-                const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-                const weeklyRoutes = routes.filter(r => new Date(r.collection_date) >= weekAgo);
-                document.getElementById('stat-collections').textContent = weeklyRoutes.length;
-
-                const completedWithTimes = routes.filter(r => r.status === 'completed' && r.start_time && r.end_time);
-                const durations = completedWithTimes.map(r => timeDiffHours(r.start_time, r.end_time)).filter(d => d !== null);
-                const avgHours  = durations.length ? (durations.reduce((a, b) => a + b, 0) / durations.length).toFixed(1) : 'N/A';
-                document.getElementById('stat-avg-time').textContent = durations.length ? `${avgHours} hrs` : 'N/A';
-
-                // Recent collections (latest 5)
-                const recentContainer = document.getElementById('recent-collections');
-                if (routes.length === 0) {
-                    recentContainer.innerHTML = '<p>No collection runs recorded yet.</p>';
-                } else {
-                    recentContainer.innerHTML = routes.slice(0, 5).map(r => `
-                        <div class="list-item">
-                            <div>
-                                <strong>${(r.barangay && r.barangay.name) || barangayName || 'Unknown Barangay'}</strong><br>
-                                <span class="meta">Truck ${(r.truck && r.truck.truck_number) || '-'} &middot; ${r.collection_date ? r.collection_date.substring(0, 10) : '-'}</span>
-                            </div>
-                            <span class="pill pill-${r.status === 'completed' ? 'green' : (r.status === 'cancelled' ? 'red' : 'blue')}">${r.status}</span>
-                        </div>
-                    `).join('');
+                if (!res || !res.stats) {
+                    throw new Error('Invalid overview payload received');
                 }
 
-                // Active issues (pending / reviewed reports)
-                const activeContainer = document.getElementById('active-issues');
-                const activeReports   = reports.filter(r => r.status === 'pending' || r.status === 'reviewed');
-                if (activeReports.length === 0) {
-                    activeContainer.innerHTML = '<p>No active issues right now.</p>';
-                } else {
-                    activeContainer.innerHTML = activeReports.slice(0, 5).map(r => {
-                        const imgUrl = resolveMediaUrl(r.image_url || r.image);
-                        const safeTitle = escapeHtml(r.title || 'Untitled report');
-                        const safeBarangay = (r.barangay && escapeHtml(r.barangay.name)) || escapeHtml(barangayName) || '-';
-                        const safeAuthor = (r.user && escapeHtml(r.user.name)) || 'Anonymous';
-                        const safeStatus = escapeHtml(r.status || 'pending');
+                const stats = res.stats;
 
-                        return `
-                        <div class="list-item" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                ${imgUrl ? `
-                                    <a href="${imgUrl}" target="_blank" rel="noopener noreferrer" title="View attached photo" style="flex-shrink:0;">
-                                        <img src="${imgUrl}" alt="Photo" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" onerror="this.style.display='none'">
-                                    </a>
-                                ` : ''}
-                                <div>
-                                    <div style="display:flex;align-items:center;gap:6px;">
-                                        <strong>${safeTitle}</strong>
-                                        ${imgUrl ? '<span style="font-size:10px;background:rgba(46,125,50,0.12);color:#2e7d32;padding:1px 5px;border-radius:3px;font-weight:600;">📷 Photo</span>' : ''}
-                                    </div>
-                                    <span class="meta">${safeBarangay} &middot; ${safeAuthor}</span>
-                                </div>
-                            </div>
-                            <span class="pill pill-${r.status === 'pending' ? 'orange' : 'blue'}">${safeStatus}</span>
+                // 1. STAT CARDS (Clear numbers & legible sub-captions)
+                const totalResidents = stats.total_residents ?? 0;
+                document.getElementById('stat-residents').textContent = totalResidents;
+                document.getElementById('stat-residents-sub').textContent = `${totalResidents} mobile ${totalResidents === 1 ? 'account' : 'accounts'}`;
+
+                const totalVendors = stats.registered_vendors ?? 0;
+                document.getElementById('stat-vendors').textContent   = totalVendors;
+                document.getElementById('stat-vendors-sub').textContent   = `${totalVendors} active market ${totalVendors === 1 ? 'stall' : 'stalls'}`;
+
+                const personnel = stats.personnel || {};
+                const totalPersonnel = personnel.total_personnel ?? personnel.total ?? 0;
+                const drivers = personnel.drivers_count ?? personnel.drivers ?? 0;
+                const inspectors = personnel.inspectors_count ?? personnel.inspectors ?? 0;
+                document.getElementById('stat-personnel').textContent = totalPersonnel;
+                document.getElementById('stat-personnel-sub').textContent = `${drivers} Drivers \u2022 ${inspectors} Inspectors`;
+
+                const weeklyCollections = stats.weekly_collections ?? 0;
+                document.getElementById('stat-collections').textContent = weeklyCollections;
+                document.getElementById('stat-collections-sub').textContent = `${weeklyCollections} ${weeklyCollections === 1 ? 'route' : 'routes'} completed`;
+
+                document.getElementById('stat-avg-time').textContent    = stats.avg_collection_time_formatted || (stats.avg_collection_time_hours ? `${stats.avg_collection_time_hours} hrs` : 'N/A');
+                document.getElementById('stat-avg-time-sub').textContent    = 'Average time per route';
+
+                const pendingCount = stats.pending_reports_count ?? 0;
+                const pendingValEl = document.getElementById('stat-pending-reports');
+                const pendingSubEl = document.getElementById('stat-pending-reports-sub');
+                const pendingLabelEl = document.getElementById('stat-pending-label');
+                const pendingIconEl = document.getElementById('stat-pending-icon');
+                const pendingTagEl = document.getElementById('stat-pending-tag');
+                const pendingStatusEl = document.getElementById('stat-pending-status');
+
+                pendingValEl.textContent = pendingCount;
+                if (pendingCount > 0) {
+                    pendingSubEl.textContent = pendingCount === 1 ? '1 issue needs review' : `${pendingCount} issues need review`;
+                    pendingValEl.classList.add('danger');
+                    if (pendingLabelEl) pendingLabelEl.classList.add('danger');
+                    if (pendingIconEl) { pendingIconEl.classList.remove('green'); pendingIconEl.classList.add('red'); }
+                    if (pendingTagEl) { pendingTagEl.className = 'exec-tag red'; pendingTagEl.textContent = 'Action Needed'; }
+                    if (pendingStatusEl) { pendingStatusEl.className = 'bold-red'; pendingStatusEl.textContent = 'Review Queue'; }
+                } else {
+                    pendingSubEl.textContent = 'No pending reports';
+                    pendingValEl.classList.remove('danger');
+                    if (pendingLabelEl) pendingLabelEl.classList.remove('danger');
+                    if (pendingIconEl) { pendingIconEl.classList.remove('red'); pendingIconEl.classList.add('green'); }
+                    if (pendingTagEl) { pendingTagEl.className = 'exec-tag green'; pendingTagEl.textContent = 'All Clear'; }
+                    if (pendingStatusEl) { pendingStatusEl.className = 'bold-green'; pendingStatusEl.textContent = 'Cleared'; }
+                }
+
+                // 2. TODAY'S COLLECTION PROGRESS
+                const progress = stats.today_progress || {};
+                const completedStops = progress.completed_stops ?? progress.completed_routes ?? 0;
+                const totalStops = progress.total_stops ?? progress.total_scheduled ?? 0;
+                const progressPct = progress.percentage ?? progress.pct ?? (totalStops > 0 ? Math.round((completedStops / totalStops) * 100) : 0);
+
+                document.getElementById('today-progress-ratio').textContent = `${completedStops} of ${totalStops} areas`;
+                document.getElementById('today-progress-pct').textContent   = `(${progressPct}%)`;
+                document.getElementById('today-progress-bar').style.width   = `${progressPct}%`;
+                document.getElementById('today-progress-badge-small').textContent = `${progressPct}% Done`;
+
+                // One short, plain-language sentence
+                const sentenceText = document.getElementById('today-sentence-text');
+                const progressBadge = document.getElementById('today-progress-badge');
+
+                if (totalStops === 0) {
+                    sentenceText.textContent = 'No collection routes are scheduled for today.';
+                    progressBadge.innerHTML = `
+                        <span class="status-chip status-chip-scheduled">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                            No Run Today
+                        </span>
+                    `;
+                } else if (completedStops >= totalStops) {
+                    sentenceText.textContent = `All ${totalStops} scheduled areas have been collected today!`;
+                    progressBadge.innerHTML = `
+                        <span class="status-chip status-chip-done">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            All Completed
+                        </span>
+                    `;
+                } else {
+                    sentenceText.textContent = `${completedStops} out of ${totalStops} scheduled areas collected today.`;
+                    progressBadge.innerHTML = `
+                        <span class="status-chip status-chip-progress">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            In Progress
+                        </span>
+                    `;
+                }
+
+                // 3. VENDOR COMPLIANCE SUMMARY
+                const compliance = stats.vendor_compliance || {};
+                const totalAudits = compliance.total_inspected ?? compliance.total_inspections ?? 0;
+                const complianceRate = compliance.compliance_rate ?? 100;
+                document.getElementById('compliance-excellent').textContent     = compliance.excellent ?? 0;
+                document.getElementById('compliance-attention').textContent     = compliance.needs_attention ?? 0;
+                document.getElementById('compliance-non-compliant').textContent = compliance.non_compliant ?? 0;
+                document.getElementById('compliance-total-audits').textContent  = `${totalAudits} stalls`;
+                document.getElementById('compliance-rate').textContent          = `${complianceRate}% compliant`;
+
+                // 4. RECENT COLLECTIONS (Top 3 items for compact single-viewport fit)
+                const recentContainer = document.getElementById('recent-collections');
+                const recentList = (res.recent_collections || []).slice(0, 3);
+                if (recentList.length === 0) {
+                    recentContainer.innerHTML = `
+                        <div class="empty-state-box">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="1" y="3" width="15" height="13"></rect>
+                                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                                <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                                <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                            </svg>
+                            <div style="font-weight: 600; font-size: 15px; margin-bottom: 4px;">No collection runs recorded yet</div>
+                            <div style="font-size: 13px;">Completed driver routes will appear here automatically.</div>
                         </div>
                     `;
+                } else {
+                    recentContainer.innerHTML = recentList.map(r => {
+                        const bName = escapeHtml(r.barangay?.name || r.barangay || barangayName || 'Assigned Area');
+                        const truckNo = escapeHtml(r.truck_number || r.truck?.truck_number || 'Truck -');
+                        const driverName = escapeHtml(r.driver_name || r.driver?.name || 'Assigned Driver');
+                        const dateStr = formatShortDate(r.collection_date || r.date);
+                        const timeWindow = r.start_time ? `${formatStandardTime(r.start_time)}${r.end_time ? ' - ' + formatStandardTime(r.end_time) : ''}` : '';
+
+                        return `
+                            <div class="scannable-item">
+                                <div style="min-width: 0;">
+                                    <div class="scannable-title">${bName}</div>
+                                    <div class="scannable-row">
+                                        <span class="scannable-badge-detail">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                            <strong>${truckNo}</strong> &bull; ${driverName}
+                                        </span>
+                                        <span class="scannable-badge-detail">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                            ${dateStr}${timeWindow ? ' &bull; ' + timeWindow : ''}
+                                        </span>
+                                    </div>
+                                </div>
+                                ${renderStatusBadge(r.status)}
+                            </div>
+                        `;
                     }).join('');
                 }
+
+                // 5. UPCOMING SCHEDULED COLLECTIONS (Top 3 items for compact single-viewport fit)
+                const upcomingContainer = document.getElementById('upcoming-schedules');
+                const upcomingList = (res.upcoming_schedules || []).slice(0, 3);
+                if (upcomingList.length === 0) {
+                    upcomingContainer.innerHTML = `
+                        <div class="empty-state-box">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="12 6 12 12 16 14"></polyline>
+                            </svg>
+                            <div style="font-weight: 600; font-size: 15px; margin-bottom: 4px;">No upcoming runs scheduled</div>
+                            <div style="font-size: 13px;">Check the Schedule Manager to plan new collection routes.</div>
+                        </div>
+                    `;
+                } else {
+                    upcomingContainer.innerHTML = upcomingList.map(s => {
+                        const bName = escapeHtml(s.barangay?.name || s.barangay || barangayName || 'Scheduled Area');
+                        const truckNo = escapeHtml(s.truck_number || s.truck?.truck_number || s.truck || '-');
+                        const driverName = escapeHtml(s.driver_name || s.driver?.name || s.driver || 'Driver unassigned');
+                        const dateStr = formatShortDate(s.collection_date || s.date);
+                        const timeRange = s.pickup_time ? formatStandardTime(s.pickup_time) : ((s.start_time && s.end_time) ? `${formatStandardTime(s.start_time)} - ${formatStandardTime(s.end_time)}` : (s.start_time ? formatStandardTime(s.start_time) : 'Regular Run'));
+
+                        return `
+                            <div class="scannable-item">
+                                <div style="min-width: 0;">
+                                    <div class="scannable-title">${bName}</div>
+                                    <div class="scannable-row">
+                                        <span class="scannable-badge-detail">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                            ${dateStr} &bull; ${timeRange}
+                                        </span>
+                                        <span class="scannable-badge-detail">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                            <strong>${truckNo}</strong> &bull; ${driverName}
+                                        </span>
+                                    </div>
+                                </div>
+                                ${renderStatusBadge(s.status || s.frequency || 'scheduled')}
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                // 6. ACTIVE ISSUES (Top 3 items for compact single-viewport fit)
+                const activeContainer = document.getElementById('active-issues');
+                const activeList = (res.active_issues || []).slice(0, 3);
+                if (activeList.length === 0) {
+                    activeContainer.innerHTML = `
+                        <div class="empty-state-box">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <div style="font-weight: 600; font-size: 15px; margin-bottom: 4px; color: var(--green-800);">No active issues reported</div>
+                            <div style="font-size: 13px;">All resident reports have been addressed and cleared.</div>
+                        </div>
+                    `;
+                } else {
+                    activeContainer.innerHTML = activeList.map(r => {
+                        const imgUrl = resolveMediaUrl(r.image_url || r.image);
+                        const safeTitle = escapeHtml(r.title || 'Waste Report');
+                        const safeBarangay = escapeHtml(r.barangay?.name || r.barangay || barangayName || 'Unassigned Area');
+                        const safeAuthor = escapeHtml(r.author || r.user?.name || 'Resident');
+                        const timeAgoText = formatRelativeTime(r.created_at);
+
+                        return `
+                            <div class="scannable-item">
+                                <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
+                                    ${imgUrl ? `
+                                        <a href="${imgUrl}" target="_blank" rel="noopener noreferrer" title="Click to view attached photo" style="flex-shrink:0;">
+                                            <img src="${imgUrl}" alt="Photo" class="issue-thumb" onerror="this.style.display='none'">
+                                        </a>
+                                    ` : `
+                                        <div class="issue-thumb-fallback" title="No photo attached">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                        </div>
+                                    `}
+                                    <div style="min-width: 0; flex: 1;">
+                                        <div class="scannable-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            ${safeTitle}
+                                        </div>
+                                        <div class="scannable-row">
+                                            <span>${safeBarangay}</span>
+                                            <span>&bull;</span>
+                                            <span>${safeAuthor}</span>
+                                            <span>&bull;</span>
+                                            <span>${timeAgoText}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                ${renderStatusBadge(r.status || 'pending')}
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                // Safely update "Last updated" timestamp if element exists
+                const updatedTimeEl = document.getElementById('last-updated-time');
+                if (updatedTimeEl) {
+                    const now = new Date();
+                    const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    updatedTimeEl.textContent = `Updated: ${timeString}`;
+                }
+
             } catch (error) {
-                console.error('Failed to load barangay overview', error);
+                console.error('Failed to load barangay overview:', error);
+            } finally {
+                isRefreshing = false;
             }
         }
 
-        document.addEventListener('DOMContentLoaded', loadOverview);
+        // Trigger manual refresh via banner button
+        function triggerManualRefresh() {
+            loadOverview(true);
+        }
+        window.triggerManualRefresh = triggerManualRefresh;
+
+        // Initialize and setup non-overlapping visibility-aware 20s auto-refresh
+        document.addEventListener('DOMContentLoaded', () => {
+            loadOverview();
+
+            if (refreshTimer && typeof refreshTimer.stop === 'function') {
+                refreshTimer.stop();
+            } else if (refreshTimer) {
+                clearInterval(refreshTimer);
+            }
+
+            if (typeof createSmartPoller === 'function') {
+                refreshTimer = createSmartPoller(() => loadOverview(), 20000);
+            }
+        });
     </script>
 </body>
 </html>

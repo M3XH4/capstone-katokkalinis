@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Dimensions,
   Image,
   RefreshControl,
@@ -15,12 +17,26 @@ import {
   View,
 } from "react-native";
 
+import InitialsAvatar from "../components/InitialsAvatar";
 import KatokLogo from "../components/KatokLogo";
+import ResidentHotbar from "../components/ResidentHotbar";
 import TopNotificationBanner from "../components/TopNotificationBanner";
+import { fetchScopedProfile, getCachedScopedProfile } from "../services/profileStorage";
 import { fetchNextSchedule } from "../services/resident";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const isSmall = SCREEN_WIDTH < 360;
+
+function safeString(val, fallback = "") {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === "string") return val;
+  if (typeof val === "number" || typeof val === "boolean") return String(val);
+  if (typeof val === "object") {
+    if (typeof val.name === "string") return val.name;
+    if (typeof val.label === "string") return val.label;
+  }
+  return fallback;
+}
 
 function computeCountdown(dateStr, timeStr) {
   if (!dateStr) return "Upcoming";
@@ -29,15 +45,14 @@ function computeCountdown(dateStr, timeStr) {
   let hours = 8;
   let minutes = 0;
   if (timeStr) {
-    const parts = timeStr.split(":");
+    const parts = String(timeStr).split(":");
     if (parts.length >= 2) {
       hours = parseInt(parts[0], 10) || 8;
       minutes = parseInt(parts[1], 10) || 0;
     }
   }
 
-  // target date at pickup time
-  const target = new Date(dateStr);
+  const target = new Date(String(dateStr).slice(0, 10) + "T00:00:00");
   target.setHours(hours, minutes, 0, 0);
 
   const diffMs = target.getTime() - now.getTime();
@@ -62,15 +77,73 @@ function computeCountdown(dateStr, timeStr) {
   }
 }
 
+const QUICK_ACTIONS = [
+  {
+    id: "schedule",
+    label: "Schedule",
+    icon: "calendar-clock-outline",
+    color: "#1976D2",
+    bg: "#E3F2FD",
+    route: "/schedule",
+    keywords: ["schedule", "pickup", "calendar", "time", "date", "trash", "route"],
+  },
+  {
+    id: "compliance",
+    label: "Compliance",
+    icon: "leaf-circle-outline",
+    color: "#2E7D32",
+    bg: "#E8F8EE",
+    route: "/compliance",
+    keywords: ["compliance", "segregation", "guidelines", "biodegradable", "recyclable", "residual", "ordinance", "ra 9003"],
+  },
+  {
+    id: "post",
+    label: "Submit Report",
+    icon: "camera-plus-outline",
+    color: "#00796B",
+    bg: "#E0F2F1",
+    route: "/post",
+    keywords: ["report", "complaint", "issue", "dumping", "missed", "uncollected", "camera", "photo"],
+  },
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: "bell-ring-outline",
+    color: "#F57F17",
+    bg: "#FFF8E1",
+    route: "/notifications",
+    keywords: ["notification", "alert", "notice", "reminder", "advisory"],
+  },
+  {
+    id: "feedback",
+    label: "Feedback",
+    icon: "message-text-outline",
+    color: "#7B1FA2",
+    bg: "#F3E5F5",
+    route: "/feedback",
+    keywords: ["feedback", "suggestion", "support", "community", "message", "timing", "quality"],
+  },
+  {
+    id: "vendors",
+    label: "Markets",
+    icon: "storefront-outline",
+    color: "#2E7D32",
+    bg: "#E8F5E9",
+    route: "/vendors",
+    keywords: ["vendor", "market", "stall", "sanitation", "cogon", "carmen", "compliance"],
+  },
+];
+
 export default function Dashboard() {
   const router = useRouter();
   const [userName, setUserName] = useState("Jane Doe");
+  const [avatarUri, setAvatarUri] = useState(null);
   const [userLocation, setUserLocation] = useState("Barangay 12, Cagayan de Oro");
   const [barangayId, setBarangayId] = useState(12);
   const [searchQuery, setSearchQuery] = useState("");
 
   const [nextSchedule, setNextSchedule] = useState(null);
-  const [countdownText, setCountdownText] = useState("in 2 days");
+  const [countdownText, setCountdownText] = useState("Upcoming");
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [topBanner, setTopBanner] = useState({
@@ -80,111 +153,230 @@ export default function Dashboard() {
     type: "truck",
   });
 
-  const loadUserData = async () => {
+  const applyLocationString = useCallback((loc) => {
+    if (!loc) return;
+    let locStr = loc;
     try {
-      const name = await AsyncStorage.getItem("userName");
-      const loc = await AsyncStorage.getItem("userBarangay");
-      if (name) setUserName(name);
-      if (loc) {
-        setUserLocation(loc.includes("Cagayan") ? loc : `${loc}, Cagayan de Oro`);
-        const match = loc.match(/(\d+)/);
-        if (match) {
-          setBarangayId(match[1]);
+      const parsed = JSON.parse(loc);
+      if (parsed && typeof parsed === "object") {
+        locStr = safeString(parsed.name || parsed.id, loc);
+      }
+    } catch {}
+    const cleanLoc = safeString(locStr, "Barangay 12");
+    setUserLocation(
+      cleanLoc.includes("Cagayan") ? cleanLoc : `${cleanLoc}, Cagayan de Oro`
+    );
+    const match = cleanLoc.match(/(\d+)/);
+    if (match) {
+      setBarangayId(parseInt(match[1], 10) || 12);
+    }
+  }, []);
+
+  const loadUserData = useCallback(async () => {
+    try {
+      const cached = await getCachedScopedProfile("resident");
+      if (cached) {
+        if (cached.name) setUserName(safeString(cached.name, "Jane Doe"));
+        setAvatarUri(cached.avatarUri ?? null);
+        if (cached.barangayName || cached.address) {
+          applyLocationString(cached.barangayName || cached.address);
+        }
+      } else {
+        const name = await AsyncStorage.getItem("userName");
+        const loc = await AsyncStorage.getItem("userBarangay");
+        if (name) setUserName(safeString(name, "Jane Doe"));
+        if (loc) applyLocationString(loc);
+        setAvatarUri(null);
+      }
+
+      const live = await fetchScopedProfile("resident");
+      if (live.success && live.snapshot) {
+        if (live.snapshot.name) setUserName(safeString(live.snapshot.name, "Jane Doe"));
+        setAvatarUri(live.snapshot.avatarUri ?? null);
+        if (live.snapshot.barangayId) {
+          setBarangayId(live.snapshot.barangayId);
+        }
+        if (live.snapshot.barangayName || live.snapshot.address) {
+          applyLocationString(live.snapshot.barangayName || live.snapshot.address);
         }
       }
     } catch (e) {
       console.error("Failed to load user info:", e);
     }
-  };
+  }, [applyLocationString]);
 
-  const loadScheduleData = useCallback(async () => {
-    try {
-      setLoadingSchedule(true);
-      const res = await fetchNextSchedule(barangayId, userLocation);
-      if (res && res.success && res.schedule) {
-        setNextSchedule(res.schedule);
-        const cd = computeCountdown(res.schedule.date, res.schedule.pickup_time);
-        setCountdownText(cd);
-      } else {
-        // Default smart fallback based on current date
-        const fallbackTarget = new Date();
-        fallbackTarget.setDate(fallbackTarget.getDate() + 2);
-        const fallbackDateStr = fallbackTarget.toISOString().split("T")[0];
-        setNextSchedule({
-          date: fallbackDateStr,
-          day: fallbackTarget.toLocaleDateString("en-US", { weekday: "long" }),
-          pickup_time: "08:00",
-          status: "scheduled",
-        });
-        setCountdownText("in 2 days");
+  const loadScheduleData = useCallback(
+    async (isSilent = false) => {
+      try {
+        if (!isSilent) setLoadingSchedule(true);
+        const res = await fetchNextSchedule(barangayId, userLocation);
+        if (res && res.success && res.schedule) {
+          setNextSchedule(res.schedule);
+          const dateVal = res.schedule.collection_date || res.schedule.date;
+          const timeVal = res.schedule.start_time || res.schedule.pickup_time;
+          setCountdownText(computeCountdown(dateVal, timeVal));
+        } else {
+          setNextSchedule(null);
+          setCountdownText("No schedule set");
+        }
+      } catch (e) {
+        console.warn("Could not fetch remote schedule:", e);
+        setNextSchedule(null);
+        setCountdownText("No schedule set");
+      } finally {
+        if (!isSilent) setLoadingSchedule(false);
+        setRefreshing(false);
       }
-    } catch (e) {
-      console.warn("Could not fetch remote schedule, using local fallback:", e);
-      const fallbackTarget = new Date();
-      fallbackTarget.setDate(fallbackTarget.getDate() + 2);
-      setNextSchedule({
-        date: fallbackTarget.toISOString().split("T")[0],
-        day: fallbackTarget.toLocaleDateString("en-US", { weekday: "long" }),
-        pickup_time: "08:00",
-        status: "scheduled",
-      });
-      setCountdownText("in 2 days");
-    } finally {
-      setLoadingSchedule(false);
-      setRefreshing(false);
-    }
-  }, [barangayId, userLocation]);
+    },
+    [barangayId, userLocation]
+  );
 
-  useEffect(() => {
-    loadUserData();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadUserData();
+    }, [loadUserData])
+  );
 
   useEffect(() => {
     loadScheduleData();
   }, [loadScheduleData]);
 
   useEffect(() => {
-    if (!nextSchedule?.date) return;
-    setCountdownText(computeCountdown(nextSchedule.date, nextSchedule.pickup_time));
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") {
+        loadScheduleData(true);
+      }
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [loadScheduleData]);
+
+  useEffect(() => {
+    const dateVal = nextSchedule?.collection_date || nextSchedule?.date;
+    const timeVal = nextSchedule?.start_time || nextSchedule?.pickup_time;
+    if (!dateVal) return;
+    setCountdownText(computeCountdown(dateVal, timeVal));
     const interval = setInterval(() => {
-      setCountdownText(computeCountdown(nextSchedule.date, nextSchedule.pickup_time));
+      setCountdownText(computeCountdown(dateVal, timeVal));
     }, 60000);
 
     return () => clearInterval(interval);
-  }, [nextSchedule?.date, nextSchedule?.pickup_time]);
+  }, [nextSchedule?.collection_date, nextSchedule?.date, nextSchedule?.start_time, nextSchedule?.pickup_time]);
 
   const onRefresh = () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
     setRefreshing(true);
     loadScheduleData();
   };
 
-  // Format date display (e.g. "Friday, May 2, 2026")
-  const formattedCollectionDate = nextSchedule?.date
-    ? new Date(nextSchedule.date).toLocaleDateString("en-US", {
+  const handlePressQuickAction = (actionItem) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+
+    if (actionItem.route) {
+      router.push(actionItem.route);
+    }
+  };
+
+  const displayedActions = searchQuery.trim()
+    ? QUICK_ACTIONS.filter(
+        (a) =>
+          a.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          a.keywords.some((k) => k.toLowerCase().includes(searchQuery.toLowerCase()))
+      )
+    : QUICK_ACTIONS;
+
+  const handleSearchSubmit = () => {
+    if (displayedActions.length > 0) {
+      handlePressQuickAction(displayedActions[0]);
+    }
+  };
+
+  const scheduleDateRaw = safeString(
+    nextSchedule?.collection_date || nextSchedule?.date,
+    ""
+  ).slice(0, 10);
+
+  const formattedCollectionDate = scheduleDateRaw
+    ? new Date(scheduleDateRaw + "T00:00:00").toLocaleDateString("en-US", {
         weekday: "long",
         month: "long",
         day: "numeric",
         year: "numeric",
       })
-    : "Friday, May 2, 2026";
+    : "No Upcoming Schedule";
 
-  const pickupTimeDisplay = nextSchedule?.pickup_time
-    ? nextSchedule.pickup_time.slice(0, 5)
-    : "08:00 AM";
+  const pickupTimeDisplay = nextSchedule?.start_time
+    ? safeString(nextSchedule.start_time).slice(0, 5)
+    : nextSchedule?.pickup_time
+    ? safeString(nextSchedule.pickup_time).slice(0, 5)
+    : "Not Set";
+
+  const endTimeDisplay = nextSchedule?.end_time
+    ? safeString(nextSchedule.end_time).slice(0, 5)
+    : "";
+
+  const routeNameDisplay = safeString(
+    nextSchedule?.route_name || nextSchedule?.route?.name || nextSchedule?.route,
+    ""
+  );
+
+  const assignedTruckDisplay = nextSchedule?.assigned_truck
+    ? `${safeString(nextSchedule.assigned_truck.truck_number)} (${safeString(
+        nextSchedule.assigned_truck.plate_number
+      )})`
+    : "";
+
+  const scheduleStatusRaw = safeString(
+    nextSchedule?.collection_status || nextSchedule?.status,
+    "scheduled"
+  ).toLowerCase();
+
+  const scheduleStatusLabel =
+    scheduleStatusRaw === "in_progress"
+      ? "IN PROGRESS"
+      : scheduleStatusRaw === "completed"
+      ? "COMPLETED"
+      : "SCHEDULED";
 
   useEffect(() => {
-    // Top banner alert when app is opened if truck is active in area
-    const timer = setTimeout(() => {
-      setTopBanner({
-        visible: true,
-        title: "Garbage Truck Approaching",
-        message: "Compactor Truck #04 is now active in your barangay cluster.",
-        type: "truck",
-      });
-    }, 1200);
+    if (!scheduleDateRaw) {
+      setTopBanner((prev) => ({ ...prev, visible: false }));
+      return;
+    }
 
-    return () => clearTimeout(timer);
-  }, []);
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const todayStr = `${year}-${month}-${day}`;
+
+    if (scheduleDateRaw === todayStr) {
+      const timer = setTimeout(() => {
+        setTopBanner({
+          visible: true,
+          title: "Garbage Collection Today",
+          message: `Scheduled pickup today at ${pickupTimeDisplay} for ${userLocation}. Please have your segregated bins ready.`,
+          type: "truck",
+        });
+
+        import("../services/pushNotification")
+          .then(({ triggerLocalNotification }) => {
+            triggerLocalNotification(
+              "Garbage Collection Today",
+              `Scheduled pickup today at ${pickupTimeDisplay} for ${userLocation}. Please have your segregated bins ready.`
+            );
+          })
+          .catch(() => {});
+      }, 1200);
+
+      return () => clearTimeout(timer);
+    } else {
+      setTopBanner((prev) => ({ ...prev, visible: false }));
+    }
+  }, [scheduleDateRaw, pickupTimeDisplay, userLocation]);
 
   return (
     <View style={styles.container}>
@@ -199,10 +391,8 @@ export default function Dashboard() {
 
       {/* 1. TOP BRAND & GREETING HEADER */}
       <View style={styles.topHeader}>
-        {/* Left: Brand Logo Lockup */}
         <KatokLogo variant="header" showTagline={false} />
 
-        {/* Right: Notifications & Profile Trigger */}
         <View style={styles.headerRightActions}>
           <TouchableOpacity
             style={styles.bellButton}
@@ -218,7 +408,12 @@ export default function Dashboard() {
             activeOpacity={0.8}
             onPress={() => router.push("/profile")}
           >
-            <MaterialCommunityIcons name="account" size={22} color="#2E7D32" />
+            <InitialsAvatar
+              name={userName}
+              avatarUri={avatarUri}
+              size={38}
+              style={{ borderRadius: 19 }}
+            />
           </TouchableOpacity>
         </View>
       </View>
@@ -244,14 +439,24 @@ export default function Dashboard() {
           <MaterialCommunityIcons name="magnify" size={20} color="#7A8D78" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search schedules, guides, or alerts..."
+            placeholder="Search schedules, reports, notifications, or feedback..."
             placeholderTextColor="#9AA998"
             value={searchQuery}
             onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearchSubmit}
+            returnKeyType="search"
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery("")}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <MaterialCommunityIcons name="close-circle" size={18} color="#A5B8A3" />
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* 4. MAIN HERO CARD: NEXT COLLECTION WITH LIVE DB COUNTDOWN */}
+        {/* 4. MAIN HERO CARD: NEXT COLLECTION WITH SCHEDULED WINDOW */}
         <TouchableOpacity
           style={styles.heroCard}
           activeOpacity={0.9}
@@ -261,6 +466,12 @@ export default function Dashboard() {
             <View style={styles.heroCardHeaderRow}>
               <Text style={styles.heroTitle}>Next Collection</Text>
               {loadingSchedule && <ActivityIndicator size="small" color="#2E7D32" />}
+              {nextSchedule && (
+                <View style={styles.statusPill}>
+                  <View style={styles.statusDot} />
+                  <Text style={styles.statusPillText}>{scheduleStatusLabel}</Text>
+                </View>
+              )}
             </View>
 
             <Text style={styles.heroMainDate}>{formattedCollectionDate}</Text>
@@ -271,8 +482,49 @@ export default function Dashboard() {
             </View>
 
             <Text style={styles.heroSubDetail}>
-              Pickup starts at {pickupTimeDisplay}
+              {nextSchedule?.start_time_formatted || nextSchedule?.pickup_time || nextSchedule?.start_time
+                ? `Start: ${safeString(nextSchedule?.start_time_formatted || pickupTimeDisplay)} • Est. Arrival: ${safeString(
+                    nextSchedule?.estimated_arrival_formatted || endTimeDisplay || "12:00 PM"
+                  )}`
+                : "Tap to view barangay collection calendar"}
             </Text>
+
+            {(routeNameDisplay || assignedTruckDisplay) ? (
+              <View style={styles.heroRouteMeta}>
+                {nextSchedule?.start_location && nextSchedule?.end_location ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="routes" size={13} color="#2E7D32" />
+                    <Text style={styles.heroRouteText} numberOfLines={1}>
+                      {`${safeString(nextSchedule.start_location)} → ${safeString(nextSchedule.end_location)}`}
+                    </Text>
+                  </View>
+                ) : null}
+                {nextSchedule?.estimated_duration ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="timer-outline" size={13} color="#E65100" />
+                    <Text style={styles.heroRouteText} numberOfLines={1}>
+                      Est. Travel Time: {safeString(nextSchedule.estimated_duration)}
+                    </Text>
+                  </View>
+                ) : null}
+                {routeNameDisplay ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="map-marker-path" size={13} color="#2E7D32" />
+                    <Text style={styles.heroRouteText} numberOfLines={1}>
+                      {routeNameDisplay}
+                    </Text>
+                  </View>
+                ) : null}
+                {assignedTruckDisplay ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="truck-check-outline" size={13} color="#1976D2" />
+                    <Text style={styles.heroTruckText} numberOfLines={1}>
+                      Assigned Unit: {assignedTruckDisplay}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.heroCardRight}>
@@ -284,98 +536,39 @@ export default function Dashboard() {
           </View>
         </TouchableOpacity>
 
-        {/* 5. QUICK ACTIONS GRID */}
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        {/* 5. QUICK ACTIONS GRID (Schedule, Submit Report, Notifications, Feedback) */}
+        <View style={styles.quickActionsHeaderRow}>
+          <Text style={styles.sectionTitle}>
+            {searchQuery.trim() ? `Search Results (${displayedActions.length})` : "Quick Actions"}
+          </Text>
+          {searchQuery.trim().length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery("")}>
+              <Text style={styles.clearSearchLink}>Clear</Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
         <View style={styles.quickActionsGrid}>
-          {/* 1: View Schedule */}
-          <TouchableOpacity
-            style={styles.actionGridCard}
-            activeOpacity={0.85}
-            onPress={() => router.push("/schedule")}
-          >
-            <View style={[styles.actionIconBox, { backgroundColor: "#E3F2FD" }]}>
-              <MaterialCommunityIcons name="calendar-clock-outline" size={26} color="#1976D2" />
-            </View>
-            <Text style={styles.actionLabel}>Schedule</Text>
-          </TouchableOpacity>
-
-          {/* 2: Submit Report */}
-          <TouchableOpacity
-            style={styles.actionGridCard}
-            activeOpacity={0.85}
-            onPress={() => router.push("/post")}
-          >
-            <View style={[styles.actionIconBox, { backgroundColor: "#E8F8EE" }]}>
-              <MaterialCommunityIcons name="camera-plus-outline" size={26} color="#2E7D32" />
-            </View>
-            <Text style={styles.actionLabel}>Submit Report</Text>
-          </TouchableOpacity>
-
-          {/* 3: Notifications */}
-          <TouchableOpacity
-            style={styles.actionGridCard}
-            activeOpacity={0.85}
-            onPress={() => router.push("/notifications")}
-          >
-            <View style={[styles.actionIconBox, { backgroundColor: "#FFF8E1" }]}>
-              <MaterialCommunityIcons name="bell-ring-outline" size={26} color="#F57F17" />
-            </View>
-            <Text style={styles.actionLabel}>Notifications</Text>
-          </TouchableOpacity>
-
-          {/* 4: Feedback & Support */}
-          <TouchableOpacity
-            style={styles.actionGridCard}
-            activeOpacity={0.85}
-            onPress={() => router.push("/feedback")}
-          >
-            <View style={[styles.actionIconBox, { backgroundColor: "#F3E5F5" }]}>
-              <MaterialCommunityIcons name="message-text-outline" size={26} color="#7B1FA2" />
-            </View>
-            <Text style={styles.actionLabel}>Feedback</Text>
-          </TouchableOpacity>
+          {displayedActions.map((action) => (
+            <TouchableOpacity
+              key={action.id}
+              style={styles.actionGridCard}
+              activeOpacity={0.85}
+              onPress={() => handlePressQuickAction(action)}
+            >
+              <View style={[styles.actionIconBox, { backgroundColor: action.bg }]}>
+                <MaterialCommunityIcons name={action.icon} size={25} color={action.color} />
+              </View>
+              <Text style={styles.actionLabel} numberOfLines={2}>
+                {action.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
       </ScrollView>
 
-      {/* 6. BOTTOM NAVIGATION BAR */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => {}}
-        >
-          <MaterialCommunityIcons name="home" size={24} color="#2E7D32" />
-          <Text style={[styles.navItemText, styles.navItemTextActive]}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/report")}
-        >
-          <MaterialCommunityIcons name="file-document-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Reports</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/schedule")}
-        >
-          <MaterialCommunityIcons name="calendar-month-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Schedule</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/profile")}
-        >
-          <MaterialCommunityIcons name="account-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Profile</Text>
-        </TouchableOpacity>
-      </View>
+      {/* 6. 4-TAB RESIDENT BOTTOM HOTBAR (Home, Schedule, Reports, Profile) */}
+      <ResidentHotbar activeTab="home" />
     </View>
   );
 }
@@ -390,7 +583,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#EEF5ED",
@@ -420,9 +613,9 @@ const styles = StyleSheet.create({
     borderColor: "#C5E6CE",
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingTop: 16,
-    paddingBottom: 30,
+    paddingBottom: 95,
   },
   greetingBar: {
     marginBottom: 14,
@@ -457,7 +650,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     marginLeft: 8,
-    fontSize: 14,
+    fontSize: 13.5,
     color: "#1E331B",
   },
 
@@ -477,7 +670,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 10,
     elevation: 3,
-    marginBottom: 22,
+    marginBottom: 20,
   },
   heroCardLeft: {
     flex: 1,
@@ -490,14 +683,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   heroTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: "700",
     color: "#5C7858",
     textTransform: "uppercase",
     letterSpacing: 0.6,
   },
   heroMainDate: {
-    fontSize: isSmall ? 18 : 20,
+    fontSize: isSmall ? 17 : 19,
     fontWeight: "900",
     color: "#1E331B",
     marginBottom: 8,
@@ -521,38 +714,93 @@ const styles = StyleSheet.create({
   heroSubDetail: {
     fontSize: 12,
     color: "#728F6E",
-    fontWeight: "500",
+    fontWeight: "600",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#E8F8EE",
+    borderColor: "#B7DFB9",
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    gap: 4,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#2E7D32",
+  },
+  statusPillText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: "#1E5E22",
+    letterSpacing: 0.4,
+  },
+  heroRouteMeta: {
+    marginTop: 6,
+    gap: 3,
+  },
+  heroRouteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  heroRouteText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#1E5E22",
+    flex: 1,
+  },
+  heroTruckText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#1565C0",
+    flex: 1,
   },
   heroCardRight: {
     justifyContent: "center",
     alignItems: "center",
   },
   heroTruckImage: {
-    width: 90,
-    height: 60,
+    width: 88,
+    height: 58,
   },
 
-  // SECTION & ACTIONS GRID
+  // QUICK ACTIONS GRID (3x2 SYMMETRICAL)
+  quickActionsHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
   sectionTitle: {
     fontSize: 17,
     fontWeight: "800",
     color: "#1E331B",
-    marginBottom: 14,
+  },
+  clearSearchLink: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#2E7D32",
   },
   quickActionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: 12,
+    rowGap: 14,
+    marginBottom: 20,
   },
   actionGridCard: {
-    width: (SCREEN_WIDTH - 52) / 4,
+    width: "31%",
+    minWidth: 88,
     alignItems: "center",
-    marginBottom: 8,
   },
   actionIconBox: {
-    width: 54,
-    height: 54,
+    width: 52,
+    height: 52,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
@@ -561,37 +809,10 @@ const styles = StyleSheet.create({
     borderColor: "#F0F5EE",
   },
   actionLabel: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 10.5,
+    fontWeight: "700",
     color: "#2C3E2A",
     textAlign: "center",
-    lineHeight: 14,
-  },
-
-  // BOTTOM NAVIGATION
-  bottomNav: {
-    height: 62,
-    backgroundColor: "#FFFFFF",
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    borderTopWidth: 1,
-    borderTopColor: "#EEF5ED",
-    paddingBottom: 4,
-  },
-  navItem: {
-    alignItems: "center",
-    justifyContent: "center",
-    flex: 1,
-  },
-  navItemText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#7A8D78",
-    marginTop: 2,
-  },
-  navItemTextActive: {
-    color: "#2E7D32",
-    fontWeight: "800",
+    lineHeight: 13.5,
   },
 });

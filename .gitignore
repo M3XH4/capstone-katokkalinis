@@ -1,0 +1,36 @@
+node_modules/
+backend/vendor/
+!Katokkalinis_mobile/app/vendor/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Expo & Mobile builds
+.expo/
+dist/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Logs, scratch, and databases
+*.log
+*.sqlite
+*.sqlite3
+scratch/
+.phpunit.result.cache
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

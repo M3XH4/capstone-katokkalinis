@@ -4,9 +4,20 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Barangay;
+use App\Models\CollectionLog;
+use App\Models\CollectionLogAudit;
+use App\Models\CollectionRoute;
+use App\Models\Contractor;
+use App\Models\Driver;
+use App\Models\Notification;
 use App\Models\Truck;
+use App\Models\User;
+use App\Services\CollectionDssSyncService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class TruckController extends Controller
 {
@@ -19,8 +30,9 @@ class TruckController extends Controller
     public function index(Request $request)
     {
         $query = Truck::with([
-            'driver:id,name,email',
-            'contractor:id,company_name',
+            'driver:id,name,email,employee_code,phone,assigned_zone,avatar,role_avatars',
+            'driver.roles:id,name',
+            'contractor:id,contractor_code,company_name',
             'locations' => function ($q) {
                 $q->latest('recorded_at')->limit(1);
             },
@@ -30,20 +42,655 @@ class TruckController extends Controller
             $query->where('status', $request->status);
         }
 
-        $trucks = $query
+        $todayStr = now()->toDateString();
+        $fleetTotalTons = 0.0;
+        $fleetTotalLogs = 0;
+
+        $rawTrucks = $query
             ->orderBy('truck_number')
-            ->get()
-            ->map(function ($truck) {
+            ->get();
+
+        // Batch-fetch all collection logs for these trucks in ONE query (eliminates N+1)
+        $truckIds = $rawTrucks->pluck('id')->all();
+        $logsByTruck = !empty($truckIds)
+            ? CollectionLog::with(['driver:id,name,employee_code'])
+                ->whereIn('truck_id', $truckIds)
+                ->orderByDesc('id')
+                ->get([
+                    'id',
+                    'truck_id',
+                    'driver_id',
+                    'barangay_name',
+                    'amount_collected',
+                    'unit',
+                    'waste_type',
+                    'notes',
+                    'photo_url',
+                    'is_finalized',
+                    'finalized_at',
+                    'server_timestamp',
+                    'created_at',
+                ])
+                ->groupBy('truck_id')
+            : collect();
+
+        $trucks = $rawTrucks->map(function ($truck) use ($todayStr, $logsByTruck, &$fleetTotalTons, &$fleetTotalLogs) {
                 $truck->latest_location = $truck->locations->first();
                 unset($truck->locations);
+
+                $logs = $logsByTruck->get($truck->id, collect());
+
+                $totalTons = 0.0;
+                $finalizedTons = 0.0;
+                $pendingTons = 0.0;
+                $pendingCount = 0;
+                $todayTons = 0.0;
+
+                foreach ($logs as $l) {
+                    $tons = CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit);
+                    $totalTons += $tons;
+                    if ($l->is_finalized) {
+                        $finalizedTons += $tons;
+                    } else {
+                        $pendingTons += $tons;
+                        $pendingCount++;
+                    }
+                    if ($l->created_at && $l->created_at->toDateString() === $todayStr) {
+                        $todayTons += $tons;
+                    }
+                }
+
+                $fleetTotalTons += $totalTons;
+                $fleetTotalLogs += $logs->count();
+
+                $latestLog = $logs->first();
+                $effectiveCurrentLocation = trim((string) ($truck->current_location ?? ''));
+                $effectiveLocationSource = $truck->current_location_source ?: ($effectiveCurrentLocation !== '' ? 'driver_input' : null);
+                $effectiveLocationUpdatedAt = $truck->location_updated_at;
+
+                if ($effectiveCurrentLocation === '' && $latestLog && !empty($latestLog->barangay_name)) {
+                    $effectiveCurrentLocation = (string) $latestLog->barangay_name;
+                    $effectiveLocationSource = 'disposal_log';
+                    $effectiveLocationUpdatedAt = $latestLog->server_timestamp ?? $latestLog->created_at;
+                }
+
+                // Driver-inputted / disposal-linked Current Location & aggregated waste totals
+                $truck->current_location = $effectiveCurrentLocation !== '' ? $effectiveCurrentLocation : null;
+                $truck->current_location_source = $effectiveLocationSource;
+                $truck->location_updated_at = $effectiveLocationUpdatedAt ? $effectiveLocationUpdatedAt->toIso8601String() : null;
+
+                $truck->total_weight_collected = round($totalTons, 2);
+                $truck->finalized_weight_collected = round($finalizedTons, 2);
+                $truck->pending_weight_collected = round($pendingTons, 2);
+                $truck->pending_logs_count = $pendingCount;
+                $truck->today_weight_collected = round($todayTons, 2);
+                $truck->collection_logs_count = $logs->count();
+                $truck->last_collection_total_tons = $truck->last_collection_total_tons !== null
+                    ? round((float) $truck->last_collection_total_tons, 2)
+                    : ($finalizedTons > 0 ? round($finalizedTons, 2) : null);
+                $truck->last_collection_completed_at = $truck->last_collection_completed_at
+                    ? $truck->last_collection_completed_at->toIso8601String()
+                    : ($latestLog && $latestLog->finalized_at ? $latestLog->finalized_at->toIso8601String() : null);
+
+                $truck->latest_collection_log = $latestLog ? [
+                    'id' => $latestLog->id,
+                    'barangay_name' => $latestLog->barangay_name,
+                    'amount_collected' => round((float) $latestLog->amount_collected, 2),
+                    'unit' => $latestLog->unit ?: 'tons',
+                    'tons' => round(CollectionDssSyncService::toMetricTons((float) $latestLog->amount_collected, $latestLog->unit), 2),
+                    'waste_type' => $latestLog->waste_type ?: 'Residual',
+                    'is_finalized' => (bool) $latestLog->is_finalized,
+                    'created_at' => ($latestLog->server_timestamp ?? $latestLog->created_at)?->toIso8601String(),
+                ] : null;
+
+                $truck->recent_logs = $logs->take(15)->map(function (CollectionLog $l) {
+                    return [
+                        'id' => $l->id,
+                        'barangay_name' => $l->barangay_name,
+                        'amount_collected' => round((float) $l->amount_collected, 2),
+                        'unit' => $l->unit ?: 'tons',
+                        'tons' => round(CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit), 2),
+                        'waste_type' => $l->waste_type ?: 'Residual',
+                        'notes' => $l->notes,
+                        'photo_url' => $l->photo_url,
+                        'is_finalized' => (bool) $l->is_finalized,
+                        'driver_name' => $l->driver?->name,
+                        'created_at' => ($l->server_timestamp ?? $l->created_at)?->toIso8601String(),
+                    ];
+                })->values();
+
                 return $truck;
             });
 
-        return response()->json([
+        // Skip dropdown reference lookups on lightweight background polling (?lite=1)
+        $isLite = $request->boolean('lite');
+        $driverOptions = $isLite
+            ? []
+            : User::where('is_archived', false)
+                ->whereHas('roles', fn ($q) => $q->whereIn('name', ['driver', 'employee']))
+                ->with('roles:id,name')
+                ->orderBy('name')
+                ->get(['id', 'name', 'employee_code', 'phone', 'assigned_zone', 'category', 'avatar', 'role_avatars']);
+
+        $contractorOptions = $isLite
+            ? []
+            : Contractor::orderBy('company_name')
+                ->get(['id', 'contractor_code', 'company_name', 'status']);
+
+        $payload = [
             'success' => true,
             'message' => 'Trucks retrieved successfully.',
             'count' => $trucks->count(),
+            'fleet_total_weight_collected' => round($fleetTotalTons, 2),
+            'fleet_collection_logs_count' => $fleetTotalLogs,
             'trucks' => $trucks,
+        ];
+
+        if (!$isLite) {
+            $payload['driver_options'] = $driverOptions;
+            $payload['contractor_options'] = $contractorOptions;
+        }
+
+        return response()->json($payload);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DRIVER TRUCK STATUS UPDATE (from mobile app)
+    |--------------------------------------------------------------------------
+    */
+
+    public function updateDriverTruckStatus(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'required|in:available,on_route,maintenance,inactive',
+            'truck_id' => 'nullable|integer',
+            'plate_number' => 'nullable|string',
+            'driver_id' => 'nullable|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid truck status parameter.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $user = $request->user();
+        $status = $request->input('status');
+        $truckId = $request->input('truck_id');
+        $plate = $request->input('plate_number');
+        $driverIdParam = $request->input('driver_id');
+
+        $truck = null;
+        if ($truckId) {
+            $truck = Truck::find($truckId);
+        } elseif ($plate) {
+            $truck = Truck::where('plate_number', $plate)->first();
+        } elseif ($driverIdParam) {
+            $truck = Truck::where('driver_id', $driverIdParam)->first();
+        } elseif ($user) {
+            $truck = Truck::where('driver_id', $user->id)->first();
+        }
+
+        if ($truck) {
+            $now = now();
+            $truck->status = $status;
+            $truck->updated_at = $now;
+            $truck->save();
+
+            // Persist driver status & timestamp in drivers table
+            $targetDriverUserId = $truck->driver_id ?: ($driverIdParam ?: ($user?->id ?? null));
+            if ($targetDriverUserId) {
+                try {
+                    \App\Models\Driver::where('user_id', $targetDriverUserId)->update([
+                        'status' => in_array($status, ['available', 'on_route']) ? $status : 'available',
+                        'status_updated_at' => $now,
+                    ]);
+                } catch (\Throwable) {}
+            }
+
+            // Sync with today's collection route if present
+            try {
+                $todayDate = $now->toDateString();
+                $route = \App\Models\CollectionRoute::where('truck_id', $truck->id)
+                    ->whereDate('collection_date', $todayDate)
+                    ->latest()
+                    ->first();
+
+                if ($route) {
+                    if ($status === 'on_route') {
+                        $route->status = 'in_progress';
+                        if (!$route->start_time) {
+                            $route->start_time = $now->format('H:i:s');
+                        }
+                        $route->save();
+                    } elseif ($status === 'available') {
+                        $route->status = 'completed';
+                        if (!$route->end_time) {
+                            $route->end_time = $now->format('H:i:s');
+                        }
+                        $route->save();
+                    }
+                }
+            } catch (\Throwable) {}
+
+            $driverName = $truck->driver?->name ?? ($user?->name ?? 'Assigned Driver');
+            try {
+                ActivityLog::record(
+                    'truck.driver_status_update',
+                    "Driver {$driverName} set truck {$truck->truck_number} ({$truck->plate_number}) status to {$status}.",
+                    $truck
+                );
+            } catch (\Throwable) {}
+
+            return response()->json([
+                'success' => true,
+                'message' => "Driver status updated to " . ($status === 'on_route' ? 'On Route' : 'Available') . ".",
+                'status' => $status,
+                'status_updated_at' => $now->toIso8601String(),
+                'timestamp' => $now->toIso8601String(),
+                'truck' => $truck->load(['driver:id,name,email', 'contractor:id,company_name']),
+            ]);
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'No truck found to update.',
+        ], 404);
+    }
+
+    /**
+     * Directly update a truck's Current Location inputted by the assigned driver.
+     */
+    public function updateDriverCurrentLocation(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'current_location' => 'required|string|min:2|max:255',
+            'truck_id' => 'nullable|integer',
+            'plate_number' => 'nullable|string|max:60',
+            'driver_id' => 'nullable|integer',
+            'status' => 'nullable|in:available,on_route,maintenance,inactive',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Please enter a valid current location.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $user = $request->user();
+        $truck = $this->resolveTargetTruck($request);
+        if (!$truck) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No assigned truck found to update current location.',
+            ], 404);
+        }
+
+        $now = now();
+        $locationText = trim((string) $request->input('current_location'));
+        $truck->current_location = $locationText;
+        $truck->current_location_source = 'driver_input';
+        $truck->location_updated_at = $now;
+        if ($request->filled('status')) {
+            $truck->status = $request->input('status');
+        }
+        $truck->save();
+
+        $driverName = $truck->driver?->name ?? ($user?->name ?? 'Assigned Driver');
+        try {
+            ActivityLog::record(
+                'truck.current_location_updated',
+                "Driver {$driverName} updated truck {$truck->truck_number} ({$truck->plate_number}) current location to {$locationText}.",
+                $truck
+            );
+        } catch (\Throwable) {
+        }
+
+        $truck->load(['driver:id,name,email,employee_code,phone,assigned_zone', 'contractor:id,contractor_code,company_name']);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Current location updated to {$locationText}.",
+            'current_location' => $truck->current_location,
+            'current_location_source' => $truck->current_location_source,
+            'location_updated_at' => $now->toIso8601String(),
+            'truck' => $truck,
+        ]);
+    }
+
+    /**
+     * Complete full collection for a truck:
+     * Finalizes all pending disposal/collection logs for the unit and records all logged waste
+     * as the total amount collected on the truck, syncing to CLENRO DSS and Analytics.
+     */
+    public function completeDriverCollection(Request $request, $id = null)
+    {
+        $validator = Validator::make($request->all(), [
+            'truck_id' => 'nullable|integer',
+            'plate_number' => 'nullable|string|max:60',
+            'driver_id' => 'nullable|integer',
+            'current_location' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Invalid collection completion request.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $user = $request->user();
+        $truck = $this->resolveTargetTruck($request, $id);
+        if (!$truck) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No truck found to complete collection.',
+            ], 404);
+        }
+
+        $now = now();
+        $todayStr = $now->toDateString();
+        $result = DB::transaction(function () use ($truck, $request, $user, $now, $todayStr) {
+            $pendingLogs = CollectionLog::where('truck_id', $truck->id)
+                ->where('is_finalized', false)
+                ->orderBy('id')
+                ->get();
+
+            $finalizedRunTons = 0.0;
+            $finalizedBarangays = [];
+
+            foreach ($pendingLogs as $log) {
+                $log->is_finalized = true;
+                $log->finalized_at = $now;
+                $log->save();
+
+                $tons = CollectionDssSyncService::toMetricTons((float) $log->amount_collected, $log->unit);
+                $finalizedRunTons += $tons;
+
+                if (!empty($log->barangay_name)) {
+                    $finalizedBarangays[$log->barangay_name] = $log->barangay_id;
+                }
+
+                CollectionLogAudit::create([
+                    'collection_log_id' => $log->id,
+                    'user_id' => $user?->id ?? $log->driver_id,
+                    'action' => 'FINALIZED',
+                    'old_values' => ['is_finalized' => false],
+                    'new_values' => [
+                        'is_finalized' => true,
+                        'finalized_at' => $now->toIso8601String(),
+                    ],
+                    'reason' => trim((string) $request->input('notes', ''))
+                        ?: 'Full collection completed; all logged waste recorded as total amount.',
+                    'created_at' => $now,
+                ]);
+
+                try {
+                    CollectionDssSyncService::syncCollectionLog($log, 'Full Collection Completed');
+                } catch (\Throwable) {
+                }
+            }
+
+            $allLogs = CollectionLog::where('truck_id', $truck->id)
+                ->orderByDesc('id')
+                ->get(['id', 'barangay_name', 'amount_collected', 'unit', 'is_finalized', 'created_at']);
+
+            $totalTruckTons = 0.0;
+            $todayTons = 0.0;
+            foreach ($allLogs as $l) {
+                $tons = CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit);
+                $totalTruckTons += $tons;
+                if ($l->created_at && $l->created_at->toDateString() === $todayStr) {
+                    $todayTons += $tons;
+                }
+            }
+
+            // Record the full-collection total amount (all newly finalized logs, or today's total if already finalized individually)
+            $recordedRunTons = $pendingLogs->count() > 0
+                ? $finalizedRunTons
+                : ($todayTons > 0 ? $todayTons : $totalTruckTons);
+
+            $explicitLoc = trim((string) $request->input('current_location', ''));
+            $latestLogBrgy = $allLogs->first()?->barangay_name;
+
+            if ($explicitLoc !== '') {
+                $truck->current_location = $explicitLoc;
+                $truck->current_location_source = 'driver_input';
+                $truck->location_updated_at = $now;
+            } elseif (empty($truck->current_location) && !empty($latestLogBrgy)) {
+                $truck->current_location = $latestLogBrgy;
+                $truck->current_location_source = 'disposal_log';
+                $truck->location_updated_at = $now;
+            }
+
+            $truck->last_collection_total_tons = round($recordedRunTons, 2);
+            $truck->last_collection_completed_at = $now;
+            $truck->status = 'available';
+            $truck->save();
+
+            // Update assigned driver & active today route status
+            $targetDriverUserId = $truck->driver_id ?: ($request->input('driver_id') ?: ($user?->id ?? null));
+            if ($targetDriverUserId) {
+                try {
+                    Driver::where('user_id', $targetDriverUserId)->update([
+                        'status' => 'available',
+                        'status_updated_at' => $now,
+                    ]);
+                } catch (\Throwable) {
+                }
+            }
+
+            try {
+                $route = CollectionRoute::where('truck_id', $truck->id)
+                    ->whereDate('collection_date', $todayStr)
+                    ->latest()
+                    ->first();
+                if ($route) {
+                    $route->status = 'completed';
+                    if (!$route->end_time) {
+                        $route->end_time = $now->format('H:i:s');
+                    }
+                    $route->save();
+                }
+            } catch (\Throwable) {
+            }
+
+            // Notify residents of collected barangays once per resident
+            if (!empty($finalizedBarangays)) {
+                try {
+                    $driverName = $truck->driver?->name ?? ($user?->name ?? 'Assigned Driver');
+                    foreach ($finalizedBarangays as $bName => $bId) {
+                        $residentQuery = User::whereHas('roles', fn ($q) => $q->where('name', 'resident'));
+                        if ($bId) {
+                            $residentQuery->where(function ($q) use ($bId, $bName) {
+                                $q->where('barangay_id', $bId)->orWhere('address', 'like', "%{$bName}%");
+                            });
+                        } else {
+                            $residentQuery->where('address', 'like', "%{$bName}%");
+                        }
+                        foreach ($residentQuery->get(['id']) as $resident) {
+                            Notification::create([
+                                'user_id' => $resident->id,
+                                'title' => 'Waste Collection Completed',
+                                'message' => "Full waste collection in {$bName} has been completed by driver {$driverName}. Thank you for keeping our community clean!",
+                                'type' => 'schedule',
+                                'is_read' => false,
+                            ]);
+                        }
+                    }
+                } catch (\Throwable) {
+                }
+            }
+
+            return [
+                'finalized_count' => $pendingLogs->count(),
+                'recorded_run_tons' => round($recordedRunTons, 2),
+                'total_weight_collected' => round($totalTruckTons, 2),
+                'today_weight_collected' => round($todayTons, 2),
+                'logs_count' => $allLogs->count(),
+            ];
+        });
+
+        try {
+            $driverName = $truck->driver?->name ?? ($user?->name ?? 'Assigned Driver');
+            ActivityLog::record(
+                'truck.full_collection_completed',
+                "Full collection completed for {$truck->truck_number} ({$truck->plate_number}) by {$driverName}: recorded {$result['recorded_run_tons']} tons ({$result['finalized_count']} logs finalized, total {$result['total_weight_collected']} tons).",
+                $truck
+            );
+        } catch (\Throwable) {
+        }
+
+        $truck->refresh()->load(['driver:id,name,email,employee_code,phone,assigned_zone', 'contractor:id,contractor_code,company_name']);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Full collection completed. Recorded {$result['recorded_run_tons']} tons ({$result['total_weight_collected']} tons total for {$truck->plate_number}).",
+            'finalized_count' => $result['finalized_count'],
+            'recorded_run_tons' => $result['recorded_run_tons'],
+            'total_weight_collected' => $result['total_weight_collected'],
+            'today_weight_collected' => $result['today_weight_collected'],
+            'collection_logs_count' => $result['logs_count'],
+            'current_location' => $truck->current_location,
+            'last_collection_completed_at' => $now->toIso8601String(),
+            'truck' => $truck,
+        ]);
+    }
+
+    /**
+     * Resolve target truck from route param, request payload, or authenticated driver.
+     */
+    private function resolveTargetTruck(Request $request, $routeTruckId = null): ?Truck
+    {
+        $user = $request->user();
+        $truckId = $routeTruckId ?: $request->input('truck_id');
+        $plate = $request->input('plate_number');
+        $driverIdParam = $request->input('driver_id');
+
+        $truck = null;
+        if ($truckId) {
+            $truck = Truck::find($truckId);
+        }
+        if (!$truck && $plate) {
+            $truck = Truck::where('plate_number', trim((string) $plate))->first();
+        }
+        if (!$truck && $driverIdParam) {
+            $truck = Truck::where('driver_id', $driverIdParam)->first();
+        }
+        if (!$truck && $user) {
+            $truck = Truck::where('driver_id', $user->id)->first();
+        }
+
+        return $truck;
+    }
+
+    /**
+     * Real-time driver & truck fleet status feed for web dashboard listeners.
+     */
+    public function getDriverStatus(Request $request)
+    {
+        $allTrucks = Truck::with([
+            'driver:id,name,email,employee_code,phone,assigned_zone',
+            'contractor:id,contractor_code,company_name',
+        ])->get();
+
+        $driverIds = $allTrucks->pluck('driver_id')->filter()->unique()->all();
+        $driverRecords = !empty($driverIds)
+            ? Driver::whereIn('user_id', $driverIds)->get()->keyBy('user_id')
+            : collect();
+
+        $truckIds = $allTrucks->pluck('id')->all();
+        $logsByTruck = !empty($truckIds)
+            ? CollectionLog::whereIn('truck_id', $truckIds)
+                ->orderByDesc('id')
+                ->get(['truck_id', 'amount_collected', 'unit', 'barangay_name', 'is_finalized', 'created_at'])
+                ->groupBy('truck_id')
+            : collect();
+
+        $todayStr = now()->toDateString();
+        $trucks = $allTrucks->map(function ($truck) use ($driverRecords, $logsByTruck, $todayStr) {
+            $driverRec = $truck->driver_id ? $driverRecords->get($truck->driver_id) : null;
+            $effectiveDriverStatus = $truck->status === 'on_route'
+                ? 'on_route'
+                : ($truck->status === 'maintenance' ? 'maintenance' : ($driverRec?->status ?? 'available'));
+            $timestamp = $driverRec?->status_updated_at?->toIso8601String()
+                ?? ($truck->updated_at?->toIso8601String() ?? now()->toIso8601String());
+
+            $statusLabel = match ($effectiveDriverStatus) {
+                'on_route' => 'On Route',
+                'maintenance' => 'Maintenance',
+                'inactive' => 'Inactive',
+                default => 'Available',
+            };
+
+            $logs = $logsByTruck->get($truck->id, collect());
+
+            $totalTons = 0.0;
+            $todayTons = 0.0;
+            $pendingCount = 0;
+            foreach ($logs as $l) {
+                $tons = CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit);
+                $totalTons += $tons;
+                if (!$l->is_finalized) {
+                    $pendingCount++;
+                }
+                if ($l->created_at && $l->created_at->toDateString() === $todayStr) {
+                    $todayTons += $tons;
+                }
+            }
+
+            $latestLog = $logs->first();
+            $effectiveLocation = trim((string) ($truck->current_location ?? ''));
+            if ($effectiveLocation === '' && $latestLog && !empty($latestLog->barangay_name)) {
+                $effectiveLocation = (string) $latestLog->barangay_name;
+            }
+
+            return [
+                'truck_id' => $truck->id,
+                'truck_number' => $truck->truck_number,
+                'plate_number' => $truck->plate_number,
+                'truck_type' => $truck->truck_type,
+                'capacity' => $truck->capacity,
+                'operating_zone' => $truck->operating_zone ?: $truck->driver?->assigned_zone,
+                'current_location' => $effectiveLocation !== '' ? $effectiveLocation : null,
+                'current_location_source' => $truck->current_location_source ?: ($effectiveLocation !== '' ? 'driver_input' : null),
+                'location_updated_at' => $truck->location_updated_at?->toIso8601String(),
+                'total_weight_collected' => round($totalTons, 2),
+                'today_weight_collected' => round($todayTons, 2),
+                'pending_logs_count' => $pendingCount,
+                'last_collection_total_tons' => $truck->last_collection_total_tons !== null ? round((float) $truck->last_collection_total_tons, 2) : null,
+                'last_collection_completed_at' => $truck->last_collection_completed_at?->toIso8601String(),
+                'operating_status' => $truck->status,
+                'contractor_id' => $truck->contractor_id,
+                'contractor_name' => $truck->contractor?->company_name ?? 'CLENRO In-House Fleet',
+                'driver_id' => $truck->driver_id,
+                'driver_name' => $truck->driver?->name ?? 'Unassigned Driver',
+                'driver_email' => $truck->driver?->email,
+                'driver_employee_code' => $truck->driver?->employee_code,
+                'driver_phone' => $truck->driver?->phone,
+                'driver_status' => $effectiveDriverStatus,
+                'status_label' => $statusLabel,
+                'status_updated_at' => $timestamp,
+            ];
+        });
+
+        $authUser = $request->user();
+        $myTruck = $authUser
+            ? $trucks->firstWhere('driver_id', $authUser->id)
+            : null;
+
+        return response()->json([
+            'success' => true,
+            'my_truck' => $myTruck,
+            'drivers' => $trucks->values(),
+            'timestamp' => now()->toIso8601String(),
         ]);
     }
 
@@ -62,6 +709,9 @@ class TruckController extends Controller
             'driver_id' => 'nullable|exists:users,id',
             'contractor_id' => 'nullable|exists:contractors,id',
             'truck_type' => 'nullable|string|max:255',
+            'capacity' => 'nullable|string|max:120',
+            'operating_zone' => 'nullable|string|max:160',
+            'current_location' => 'nullable|string|max:255',
             'status' => 'nullable|in:available,on_route,maintenance,inactive',
         ]);
 
@@ -73,16 +723,22 @@ class TruckController extends Controller
             ], 422);
         }
 
+        $initialCurrentLoc = trim((string) $request->input('current_location', ''));
         $truck = Truck::create([
             'truck_number' => $request->truck_number,
             'plate_number' => $request->plate_number,
-            'driver_id' => $request->driver_id,
-            'contractor_id' => $request->contractor_id,
+            'driver_id' => $request->driver_id ?: null,
+            'contractor_id' => $request->contractor_id ?: null,
             'truck_type' => $request->truck_type,
+            'capacity' => $request->capacity,
+            'operating_zone' => $request->operating_zone,
+            'current_location' => $initialCurrentLoc !== '' ? $initialCurrentLoc : null,
+            'current_location_source' => $initialCurrentLoc !== '' ? 'driver_input' : null,
+            'location_updated_at' => $initialCurrentLoc !== '' ? now() : null,
             'status' => $request->status ?? 'available',
         ]);
 
-        $truck->load(['driver:id,name,email', 'contractor:id,company_name']);
+        $truck->load(['driver:id,name,email,employee_code,phone,assigned_zone', 'contractor:id,contractor_code,company_name']);
 
         ActivityLog::record(
             'truck.created',
@@ -151,6 +807,9 @@ class TruckController extends Controller
             'driver_id' => 'nullable|exists:users,id',
             'contractor_id' => 'nullable|exists:contractors,id',
             'truck_type' => 'nullable|string|max:255',
+            'capacity' => 'nullable|string|max:120',
+            'operating_zone' => 'nullable|string|max:160',
+            'current_location' => 'nullable|string|max:255',
             'status' => 'sometimes|required|in:available,on_route,maintenance,inactive',
         ]);
 
@@ -162,16 +821,37 @@ class TruckController extends Controller
             ], 422);
         }
 
-        $truck->update($request->only([
+        $payload = $request->only([
             'truck_number',
             'plate_number',
             'driver_id',
             'contractor_id',
             'truck_type',
+            'capacity',
+            'operating_zone',
+            'current_location',
             'status',
-        ]));
+        ]);
 
-        $truck->load(['driver:id,name,email', 'contractor:id,company_name']);
+        if (array_key_exists('current_location', $payload)) {
+            $trimmedLoc = trim((string) ($payload['current_location'] ?? ''));
+            $payload['current_location'] = $trimmedLoc !== '' ? $trimmedLoc : null;
+            if ($trimmedLoc !== '' && $trimmedLoc !== $truck->current_location) {
+                $payload['current_location_source'] = 'driver_input';
+                $payload['location_updated_at'] = now();
+            }
+        }
+
+        if (array_key_exists('driver_id', $payload) && empty($payload['driver_id'])) {
+            $payload['driver_id'] = null;
+        }
+        if (array_key_exists('contractor_id', $payload) && empty($payload['contractor_id'])) {
+            $payload['contractor_id'] = null;
+        }
+
+        $truck->update($payload);
+
+        $truck->load(['driver:id,name,email,employee_code,phone,assigned_zone', 'contractor:id,contractor_code,company_name']);
 
         ActivityLog::record(
             'truck.updated',
@@ -195,17 +875,9 @@ class TruckController extends Controller
 
     public function updateStatus(Request $request, $id)
     {
-        $truck = Truck::find($id);
-
-        if (!$truck) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Truck not found.',
-            ], 404);
-        }
-
         $validator = Validator::make($request->all(), [
             'status' => 'required|in:available,on_route,maintenance,inactive',
+            'expected_updated_at' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -216,20 +888,198 @@ class TruckController extends Controller
             ], 422);
         }
 
-        $truck->status = $request->status;
-        $truck->save();
+        return DB::transaction(function () use ($request, $id) {
+            $truck = Truck::where('id', $id)->lockForUpdate()->first();
+
+            if (!$truck) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Truck not found.',
+                ], 404);
+            }
+
+            // Optimistic concurrency control: if the client provided expected_updated_at, verify no another admin modified it
+            if ($request->filled('expected_updated_at') && $truck->updated_at) {
+                $expected = \Carbon\Carbon::parse($request->expected_updated_at)->timestamp;
+                $current = $truck->updated_at->timestamp;
+                if ($expected !== $current) {
+                    return response()->json([
+                        'success' => false,
+                        'is_conflict' => true,
+                        'message' => "Concurrent edit conflict: Truck {$truck->truck_number} was modified by another administrator or dispatcher. Please refresh your view.",
+                        'current_status' => $truck->status,
+                        'current_updated_at' => $truck->updated_at->toIso8601String(),
+                    ], 409);
+                }
+            }
+
+            $truck->status = $request->status;
+            $truck->save();
+
+            if ($truck->driver_id) {
+                Driver::where('user_id', $truck->driver_id)->update([
+                    'status' => $request->status,
+                    'status_updated_at' => now(),
+                ]);
+            }
+
+            ActivityLog::record(
+                'truck.status_updated',
+                "Set truck {$truck->truck_number} status to {$truck->status}.",
+                $truck
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Truck status updated successfully.',
+                'truck' => $truck,
+            ]);
+        });
+    }
+
+    /**
+     * Save field / weighbridge disposal weight from Monitor Truck and calibrate CLENRO Historical DSS data.
+     */
+    public function storeWeight(Request $request, $id = null)
+    {
+        $rawLocation = $request->input('location_zone', $request->input('barangay_name'));
+        $rawAmount = $request->input('amount_collected', $request->input('estimated_tonnage'));
+
+        $validator = Validator::make(array_merge($request->all(), [
+            'resolved_location' => $rawLocation,
+            'resolved_amount' => $rawAmount,
+        ]), [
+            'resolved_location' => 'required|string|max:120',
+            'resolved_amount' => 'required|numeric|min:0.01|max:500',
+            'unit' => 'nullable|string|in:tons,kg,volume_cu_m',
+            'truck_id' => 'nullable|integer',
+            'plate_number' => 'nullable|string|max:60',
+            'truck_number' => 'nullable|string|max:60',
+            'waste_type' => 'nullable|string|max:60',
+            'incident_date' => 'nullable|date',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Please verify disposal weight inputs.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $truckId = $id ?: $request->input('truck_id');
+        $truck = null;
+        if ($truckId) {
+            $truck = Truck::find($truckId);
+        }
+        if (!$truck && $request->filled('plate_number')) {
+            $truck = Truck::where('plate_number', trim((string) $request->input('plate_number')))->first();
+        }
+        if (!$truck && $request->filled('truck_number')) {
+            $truck = Truck::where('truck_number', trim((string) $request->input('truck_number')))->first();
+        }
+        if (!$truck) {
+            $truck = Truck::first();
+        }
+
+        $authUser = $request->user();
+        $driverId = $truck?->driver_id ?? $authUser?->id ?? User::orderBy('id')->value('id');
+        [$locationZone] = CollectionDssSyncService::normalizeLocationZone((string) $rawLocation);
+
+        $barangay = Barangay::where('name', $locationZone)
+            ->orWhere('name', 'like', "%{$locationZone}%")
+            ->first();
+
+        $incidentDate = $request->filled('incident_date')
+            ? \Carbon\Carbon::parse($request->input('incident_date'))
+            : now();
+        $unit = $request->input('unit', 'tons');
+        $wasteType = $request->input('waste_type')
+            ?: (str_contains(strtolower($locationZone), 'market') ? 'Commercial Market' : 'Residual');
+
+        $notes = trim((string) $request->input('notes', ''))
+            ?: 'Weighbridge disposal haul verified at Sanitary Landfill';
+
+        $log = DB::transaction(function () use ($driverId, $truck, $barangay, $locationZone, $rawAmount, $unit, $wasteType, $notes, $incidentDate, $authUser) {
+            $created = CollectionLog::create([
+                'driver_id' => $driverId,
+                'truck_id' => $truck?->id,
+                'barangay_id' => $barangay?->id,
+                'barangay_name' => $locationZone,
+                'amount_collected' => (float) $rawAmount,
+                'unit' => $unit,
+                'waste_type' => $wasteType,
+                'notes' => $notes,
+                'idempotency_key' => 'wgt-' . Str::uuid(),
+                'is_finalized' => true,
+                'finalized_at' => $incidentDate,
+                'server_timestamp' => $incidentDate,
+            ]);
+
+            CollectionLogAudit::create([
+                'collection_log_id' => $created->id,
+                'user_id' => $authUser?->id ?? $driverId,
+                'action' => 'FINALIZED',
+                'old_values' => null,
+                'new_values' => [
+                    'amount_collected' => (float) $rawAmount,
+                    'unit' => $unit,
+                    'barangay_name' => $locationZone,
+                    'waste_type' => $wasteType,
+                    'notes' => $notes,
+                ],
+                'reason' => 'Logged & weighed from Monitor Truck command center',
+                'created_at' => now(),
+            ]);
+
+            if ($truck && $locationZone !== '') {
+                $truck->operating_zone = $locationZone;
+                $truck->current_location = $locationZone;
+                $truck->current_location_source = 'disposal_log';
+                $truck->location_updated_at = $incidentDate;
+                $truck->save();
+            }
+
+            if ($truck) {
+                $allTruckLogs = CollectionLog::where('truck_id', $truck->id)->get(['amount_collected', 'unit']);
+                $sumTons = $allTruckLogs->reduce(
+                    fn (float $c, CollectionLog $l) => $c + CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit),
+                    0.0
+                );
+                $truck->last_collection_total_tons = round($sumTons, 2);
+                $truck->last_collection_completed_at = $incidentDate;
+                $truck->save();
+            }
+
+            return $created;
+        });
+
+        $pileupReport = null;
+        try {
+            $pileupReport = CollectionDssSyncService::syncCollectionLog($log, 'Monitor Truck Weighbridge');
+        } catch (\Throwable) {
+        }
+
+        $log->load([
+            'driver:id,name,email,employee_code,phone',
+            'truck:id,truck_number,plate_number,truck_type,operating_zone',
+            'audits',
+            'pileupReport',
+        ]);
 
         ActivityLog::record(
-            'truck.status_updated',
-            "Set truck {$truck->truck_number} status to {$truck->status}.",
-            $truck
+            'truck.weight_logged',
+            "Saved {$rawAmount} {$unit} disposal weight for {$locationZone}" . ($truck ? " ({$truck->truck_number} · {$truck->plate_number})" : '') . '.',
+            $log
         );
 
         return response()->json([
             'success' => true,
-            'message' => 'Truck status updated successfully.',
-            'truck' => $truck,
-        ]);
+            'message' => 'Disposal weight saved and calibrated with CLENRO Historical Data.',
+            'data' => $log,
+            'pileup_report' => $pileupReport,
+        ], 201);
     }
 
 

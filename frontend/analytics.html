@@ -5,378 +5,1748 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Analytics - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
-    <!-- Leaflet.js — lightweight OSM tile map, no framework change -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV/XN/WLs=" crossorigin=""></script>
     <style>
-        .clenro-overview-banner {
-            background: linear-gradient(135deg, var(--green-800) 0%, var(--green-600) 100%);
+        /* ── Executive Command Center Theme ────────────────────── */
+        .exec-command-center {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* 1. Top Executive Header Banner */
+        .exec-header-banner {
+            background: linear-gradient(135deg, #072a15 0%, #0d3a1e 50%, #15572b 100%);
             color: #ffffff;
-            border-radius: var(--radius-lg);
-            padding: 22px 26px;
-            margin-bottom: 24px;
-            box-shadow: var(--shadow-md);
+            border-radius: 14px;
+            padding: 13px 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
             gap: 16px;
+            box-shadow: 0 4px 16px rgba(7, 42, 21, 0.22);
             position: relative;
             overflow: hidden;
         }
-        .clenro-overview-banner::after {
+
+        .exec-header-banner::after {
             content: '';
             position: absolute;
-            right: -20px;
+            right: -25px;
             bottom: -30px;
-            width: 160px;
-            height: 160px;
-            background: rgba(255, 255, 255, 0.08);
+            width: 170px;
+            height: 170px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 70%);
             border-radius: 50%;
             pointer-events: none;
         }
-        .clenro-banner-content h3 {
-            color: #ffffff;
-            margin: 4px 0 6px;
-            font-size: 20px;
-            font-weight: 700;
-        }
-        .clenro-banner-content p {
-            margin: 0;
-            font-size: 13.5px;
-            opacity: 0.95;
-            max-width: 650px;
-            line-height: 1.5;
-        }
-        .cdo-badge-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(255, 255, 255, 0.2);
-            color: #ffffff;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 20px;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-        }
-        .clenro-kpi-strip {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-        .clenro-kpi-item {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            padding: 16px 18px;
-            box-shadow: var(--shadow-sm);
-            border-left: 4px solid var(--green-600);
-            transition: transform var(--transition);
-        }
-        .clenro-kpi-item:hover {
-            transform: translateY(-2px);
-        }
-        .clenro-kpi-item.warning { border-left-color: #f59e0b; }
-        .clenro-kpi-item.info { border-left-color: #0284c7; }
-        .clenro-kpi-item.danger { border-left-color: #ef4444; }
-        .kpi-metric-label {
-            font-size: 11.5px;
-            font-weight: 700;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .kpi-metric-val {
-            font-size: 26px;
-            font-weight: 800;
-            color: var(--text);
-            margin: 4px 0 2px;
-            line-height: 1.2;
-        }
-        .kpi-metric-sub {
-            font-size: 12px;
-            color: var(--text-muted);
-        }
-        .directives-mini-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            padding: 18px 20px;
-            margin-bottom: 24px;
-            box-shadow: var(--shadow-sm);
-        }
-        .directives-mini-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 14px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--border);
-        }
-        .directives-mini-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 14px;
-        }
-        .directive-mini-box {
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            padding: 12px 14px;
-            font-size: 13px;
-        }
-        .directive-mini-title {
-            font-weight: 700;
-            color: var(--text);
-            margin-bottom: 4px;
+
+        .exec-header-left {
             display: flex;
             align-items: center;
-            gap: 6px;
-        }
-        .directive-mini-desc {
-            color: var(--text-muted);
-            font-size: 12.5px;
-            line-height: 1.4;
-        }
-        /* ── Zone Drill-Down Panel ─────────────────────────────── */
-        .zone-drilldown-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
-            padding: 0;
-            margin-bottom: 24px;
-            box-shadow: var(--shadow-md);
-            overflow: hidden;
-        }
-        .zone-drilldown-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--border);
-            flex-wrap: wrap;
             gap: 12px;
         }
-        .zone-drilldown-header h3 {
-            font-size: 15px;
-            font-weight: 700;
-            margin: 0;
-            color: var(--text);
+
+        .exec-shield-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            border: 1.5px solid rgba(74, 222, 128, 0.45);
+            background: rgba(22, 101, 52, 0.55);
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: center;
+            color: #4ade80;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
         }
-        .zone-selector-wrap {
+
+        .exec-header-title-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .exec-header-title-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .exec-header-title-row h2 {
+            font-size: 19px;
+            font-weight: 800;
+            color: #ffffff;
+            margin: 0;
+            letter-spacing: -0.2px;
+        }
+
+        .exec-clenro-pill {
+            background: #166534;
+            color: #86efac;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 12px;
+            letter-spacing: 0.6px;
+            border: 1px solid rgba(134, 239, 172, 0.35);
+            text-transform: uppercase;
+        }
+
+        .exec-header-subtitle {
+            font-size: 12.5px;
+            color: rgba(255, 255, 255, 0.88);
+            margin: 0;
+        }
+
+        .exec-header-right {
             display: flex;
             align-items: center;
             gap: 10px;
             flex-wrap: wrap;
+            position: relative;
+            z-index: 2;
         }
-        .zone-selector-label {
+
+        .exec-shift-select {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            outline: none;
+            transition: background 0.2s, border-color 0.2s;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 32px;
+        }
+
+        .exec-shift-select option {
+            background: #0d3a1e;
+            color: #fff;
+        }
+
+        .exec-btn-brief {
+            background: #ffffff;
+            color: #0d3a1e;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 7px 16px;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .exec-btn-brief:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+        }
+
+        .exec-btn-dispatch {
+            background: #e11d48;
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 7px 16px;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 8px rgba(225, 29, 72, 0.35);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .exec-btn-dispatch:hover {
+            background: #be123c;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.45);
+        }
+
+        .exec-user-badge {
+            background: #6ee7b7;
+            color: #064e3b;
+            font-weight: 800;
+            font-size: 12px;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+
+        /* 2. 4 Executive KPI Cards (Aligned Single-Row 4-Column Strip) */
+        .exec-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin: 0;
+        }
+
+        @media (max-width: 1180px) {
+            .exec-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 640px) {
+            .exec-kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .exec-kpi-card {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 13px;
+            padding: 13px 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        }
+
+        .exec-kpi-card:hover {
+            transform: translateY(-1px);
+            border-color: rgba(22, 163, 74, 0.4);
+            box-shadow: 0 5px 14px rgba(0, 0, 0, 0.06);
+        }
+
+        .exec-kpi-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .exec-kpi-label {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.45px;
+            text-transform: uppercase;
+            color: var(--text-muted, #475569);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .exec-kpi-label.danger {
+            color: #be123c;
+        }
+
+        [data-theme="dark"] .exec-kpi-label.danger {
+            color: #fda4af;
+        }
+
+        .exec-icon-circle {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .exec-icon-circle.green {
+            background: #ecfdf5;
+            color: #10b981;
+            border: 1px solid #a7f3d0;
+        }
+
+        .exec-icon-circle.red {
+            background: #fff1f2;
+            color: #f43f5e;
+            border: 1px solid #fecdd3;
+        }
+
+        .exec-icon-circle.blue {
+            background: #f0f9ff;
+            color: #0284c7;
+            border: 1px solid #bae6fd;
+        }
+
+        .exec-icon-circle.amber {
+            background: #fffbeb;
+            color: #f59e0b;
+            border: 1px solid #fde68a;
+        }
+
+        .exec-kpi-mid {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: nowrap;
+            margin: 2px 0;
+        }
+
+        .exec-kpi-val {
+            font-size: 25px;
+            font-weight: 800;
+            line-height: 1.1;
+            color: var(--text, #0f172a);
+            letter-spacing: -0.45px;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .exec-kpi-val.danger {
+            color: #dc2626;
+        }
+
+        [data-theme="dark"] .exec-kpi-val.danger {
+            color: #f87171;
+        }
+
+        .exec-tag {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .exec-tag.green {
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+        }
+
+        .exec-tag.red {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+        }
+
+        .exec-tag.blue {
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
+
+        .exec-tag.amber {
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fde68a;
+        }
+
+        .exec-tag.subtle {
+            background: var(--surface-alt, #f1f5f9);
+            color: var(--text-muted, #475569);
+            border: 1px solid var(--border, #e2e8f0);
+        }
+
+        .exec-kpi-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 11.5px;
+            color: var(--text-muted, #64748b);
+            padding-top: 8px;
+            border-top: 1px solid var(--border, #f1f5f9);
+            white-space: nowrap;
+        }
+
+        .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .exec-kpi-bottom span:last-child {
+            flex-shrink: 0;
+        }
+
+        .exec-kpi-bottom .bold-green {
+            color: #059669;
+            font-weight: 700;
+        }
+
+        .exec-kpi-bottom .bold-amber {
+            color: #d97706;
+            font-weight: 700;
+        }
+
+        .exec-kpi-bottom .bold-red {
+            color: #dc2626;
+            font-weight: 800;
+        }
+
+        .exec-kpi-bottom .bold-dark {
+            color: var(--text, #0f172a);
+            font-weight: 700;
+        }
+
+        [data-theme="dark"] .exec-kpi-bottom .bold-green { color: #4ade80; }
+        [data-theme="dark"] .exec-kpi-bottom .bold-amber { color: #fbbf24; }
+        [data-theme="dark"] .exec-kpi-bottom .bold-red { color: #f87171; }
+
+        /* 3. Barangay & Commercial Sector Status Container (Compact 3-Column Layout) */
+        .exec-sectors-container {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 14px;
+            padding: 15px 18px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+        }
+
+        .exec-sectors-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px 14px;
+            margin-bottom: 10px;
+        }
+
+        .exec-sectors-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .exec-pin-icon-wrap {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: rgba(22, 163, 74, 0.1);
+            color: var(--green-700, #15803d);
+            border: 1px solid rgba(22, 163, 74, 0.22);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        [data-theme="dark"] .exec-pin-icon-wrap {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+            border-color: rgba(74, 222, 128, 0.3);
+        }
+
+        .exec-sectors-title h3 {
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text, #0f172a);
+            margin: 0 0 1px;
+            line-height: 1.25;
+        }
+
+        .exec-sectors-title p {
+            font-size: 12px;
+            color: var(--text-muted, #64748b);
+            margin: 0;
+        }
+
+        .exec-filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .exec-filter-pill {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            color: var(--text-muted, #475569);
             font-size: 12px;
             font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
-        #zone-select {
-            padding: 7px 12px;
+
+        .exec-filter-pill:hover {
+            background: var(--green-50, #f0fdf4);
+            border-color: var(--green-400, #4ade80);
+            color: var(--green-800, #166534);
+        }
+
+        .exec-filter-pill.active {
+            background: var(--green-700, #15803d);
+            color: #ffffff;
+            border-color: var(--green-700, #15803d);
+            font-weight: 700;
+            box-shadow: 0 2px 6px rgba(21, 128, 61, 0.22);
+        }
+
+        [data-theme="dark"] .exec-filter-pill:hover {
+            background: var(--surface-alt);
+            color: #86efac;
+        }
+
+        [data-theme="dark"] .exec-filter-pill.active {
+            background: var(--green-600);
+            border-color: var(--green-500);
+            color: #ffffff;
+        }
+
+        .exec-search-input {
+            height: 32px;
+            padding: 0 11px;
+            font-size: 12px;
             border-radius: 8px;
-            border: 1px solid var(--border);
-            background: var(--bg);
-            color: var(--text);
-            font-size: 13px;
+            border: 1px solid var(--border, #e2e8f0);
+            background: var(--surface, #ffffff);
+            color: var(--text, #0f172a);
+            outline: none;
+            width: 190px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .exec-search-input:focus {
+            border-color: var(--green-600, #16a34a);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.14);
+        }
+
+        .exec-legend-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            padding: 0 0 10px;
+            margin-bottom: 0;
+            font-size: 11.5px;
+        }
+
+        .exec-legend-items {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .exec-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            color: var(--text-muted, #475569);
+        }
+
+        .exec-legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .exec-legend-dot.green { background: #16a34a; }
+        .exec-legend-dot.amber { background: #eab308; }
+        .exec-legend-dot.red { background: #dc2626; }
+
+        .exec-legend-notice {
+            color: var(--text-muted, #64748b);
+            font-size: 11.5px;
+        }
+
+        /* Sector Cards Grid (Balanced 3-Column Desktop Grid) */
+        .sector-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        @media (max-width: 1120px) {
+            .sector-cards-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 680px) {
+            .sector-cards-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .sector-card {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 11px;
+            padding: 11px 13px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 7px;
+            cursor: pointer;
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+            position: relative;
+        }
+
+        .sector-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 14px rgba(15, 61, 32, 0.07);
+        }
+
+        .sector-card.cleared {
+            border-color: rgba(22, 163, 74, 0.28);
+        }
+        .sector-card.cleared:hover {
+            border-color: var(--green-500, #22c55e);
+        }
+
+        .sector-card.breach {
+            border-color: rgba(220, 38, 38, 0.35);
+            background: rgba(254, 242, 242, 0.45);
+        }
+        .sector-card.breach:hover {
+            border-color: #ef4444;
+        }
+
+        .sector-card.in_progress {
+            border-color: rgba(234, 88, 12, 0.32);
+            background: rgba(255, 247, 237, 0.45);
+        }
+        .sector-card.in_progress:hover {
+            border-color: #f97316;
+        }
+
+        [data-theme="dark"] .sector-card.breach {
+            background: rgba(220, 38, 38, 0.08);
+            border-color: rgba(248, 113, 113, 0.35);
+        }
+
+        [data-theme="dark"] .sector-card.in_progress {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: rgba(251, 191, 36, 0.32);
+        }
+
+        .sector-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sector-card-title-group {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        .sector-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .sector-status-dot.green { background: #16a34a; }
+        .sector-status-dot.amber { background: #f59e0b; }
+        .sector-status-dot.red { background: #dc2626; }
+
+        .sector-card-name {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text, #0f172a);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sector-status-pill {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .sector-status-pill.cleared {
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+        }
+
+        .sector-status-pill.breach {
+            background: #dc2626;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .sector-status-pill.volume {
+            background: #fff7ed;
+            color: #c2410c;
+            border: 1px solid #fed7aa;
+        }
+
+        [data-theme="dark"] .sector-status-pill.cleared {
+            background: rgba(22, 163, 74, 0.2);
+            color: #86efac;
+            border-color: rgba(74, 222, 128, 0.35);
+        }
+
+        [data-theme="dark"] .sector-status-pill.volume {
+            background: rgba(234, 88, 12, 0.2);
+            color: #fdba74;
+            border-color: rgba(251, 146, 60, 0.35);
+        }
+
+        .sector-card-desc {
+            font-size: 11.5px;
+            color: var(--text-muted, #64748b);
+            margin: 0;
+            line-height: 1.3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sector-card-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding-top: 2px;
+        }
+
+        .sector-tags {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .sector-tag-pill {
+            font-size: 10.5px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: var(--surface-alt, #f8fafc);
+            border: 1px solid var(--border, #e2e8f0);
+            color: var(--text-muted, #475569);
+            white-space: nowrap;
+        }
+
+        .sector-tag-pill.fine {
+            background: #fee2e2;
+            border-color: #fca5a5;
+            color: #b91c1c;
+            font-weight: 700;
+        }
+
+        [data-theme="dark"] .sector-tag-pill.fine {
+            background: rgba(220, 38, 38, 0.2);
+            border-color: rgba(248, 113, 113, 0.35);
+            color: #fca5a5;
+        }
+
+        .sector-action-link {
+            font-size: 11.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            text-decoration: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: opacity 0.15s;
+        }
+
+        .sector-action-link:hover {
+            opacity: 0.78;
+        }
+
+        .sector-action-link.green { color: #15803d; }
+        .sector-action-link.red { color: #dc2626; }
+        .sector-action-link.amber { color: #d97706; }
+
+        [data-theme="dark"] .sector-action-link.green { color: #4ade80; }
+        [data-theme="dark"] .sector-action-link.red { color: #f87171; }
+        [data-theme="dark"] .sector-action-link.amber { color: #fbbf24; }
+
+        /* ── Sector Pagination Styles ──────────────────────────── */
+        .sector-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border, #e2e8f0);
+        }
+
+        .sector-pagination-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: nowrap;
+        }
+
+        .sector-pagination-info {
+            font-size: 12px;
+            color: var(--text-muted, #64748b);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .sector-page-size-select {
+            width: auto !important;
+            min-width: 104px;
+            height: 30px;
+            padding: 0 24px 0 9px;
+            font-size: 11.5px;
+            font-weight: 600;
+            border-radius: 7px;
+            border: 1px solid var(--border, #e2e8f0);
+            background: var(--surface, #ffffff);
+            color: var(--text, #0f172a);
+            cursor: pointer;
+        }
+
+        .sector-pagination-controls {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .sector-page-btn {
+            min-width: 30px;
+            height: 30px;
+            padding: 0 9px;
+            border-radius: 7px;
+            border: 1px solid var(--border, #e2e8f0);
+            background: var(--surface, #ffffff);
+            color: var(--text, #334155);
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-            min-width: 220px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
         }
-        .zone-body {
-            display: block;
+
+        .sector-page-btn:hover:not(:disabled) {
+            background: var(--green-50, #f0fdf4);
+            border-color: var(--green-400, #4ade80);
+            color: var(--green-800, #166534);
         }
-        /* Barangay list */
-        .brgy-list-panel {
-            padding: 16px 20px;
-            border-right: none;
-            max-height: 520px;
-            overflow-y: auto;
+
+        .sector-page-btn.active {
+            background: var(--green-700, #15803d);
+            color: #ffffff;
+            border-color: var(--green-700, #15803d);
+            font-weight: 700;
+            box-shadow: 0 2px 6px rgba(21, 128, 61, 0.22);
         }
-        .brgy-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 12px;
+
+        .sector-page-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
         }
-        .zone-total-row {
-            display: flex;
-            gap: 16px;
-            margin-bottom: 14px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--border);
-        }
-        .zone-total-chip {
+
+        .sector-page-ellipsis {
+            padding: 0 4px;
+            color: var(--text-muted, #94a3b8);
             font-size: 12px;
             font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 20px;
-            background: var(--green-50);
-            color: var(--green-800);
-            border: 1px solid var(--green-200);
+            user-select: none;
         }
-        .zone-total-chip.orange {
-            background: #fff7ed;
-            color: #9a3412;
-            border-color: #fed7aa;
+
+        [data-theme="dark"] .sector-page-btn:hover:not(:disabled) {
+            background: var(--surface-alt);
+            color: #86efac;
         }
-        .brgy-item {
+
+        [data-theme="dark"] .sector-page-btn.active {
+            background: var(--green-600);
+            border-color: var(--green-500);
+            color: #ffffff;
+        }
+
+        [data-theme="dark"] .sector-pagination-info {
+            color: var(--text-muted);
+        }
+
+        /* 4. Full Historical Details Modal & Overlays */
+        .exec-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .exec-modal-backdrop.active {
+            display: flex;
+        }
+
+        .exec-modal-dialog {
+            background: #ffffff;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 860px;
+            max-height: 90vh;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: execModalIn 0.2s ease-out;
+        }
+
+        @keyframes execModalIn {
+            from { opacity: 0; transform: scale(0.97) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .exec-modal-header {
+            background: linear-gradient(135deg, #072a15 0%, #0d3a1e 100%);
+            color: #ffffff;
+            padding: 18px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .exec-modal-header h3 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 800;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .exec-modal-close {
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
+            color: #ffffff;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+
+        .exec-modal-close:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .exec-modal-body {
+            padding: 22px 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .exec-modal-metrics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        @media (max-width: 640px) {
+            .exec-modal-metrics {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .exec-metric-box {
+            background: var(--surface-alt, #f8fafc);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .exec-metric-box .label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted, #64748b);
+            letter-spacing: 0.4px;
+        }
+
+        .exec-metric-box .val {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--text, #0f172a);
+        }
+
+        .exec-dss-box {
+            background: var(--surface-alt, #f8fafc);
+            border: 1px solid var(--border, #e2e8f0);
+            border-left: 4px solid #16a34a;
+            border-radius: 10px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .exec-dss-box.breach {
+            border-left-color: #dc2626;
+            background: rgba(220, 38, 38, 0.06);
+        }
+
+        .exec-dss-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .exec-dss-title {
+            font-size: 11.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted, #475569);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .exec-dss-rec {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text, #0f172a);
+            line-height: 1.4;
+        }
+
+        .exec-dss-notes {
+            font-size: 12.5px;
+            color: var(--text-muted, #475569);
+            line-height: 1.45;
+        }
+
+        .exec-table-wrap {
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 10px;
+            overflow-x: auto;
+        }
+
+        .exec-hist-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+            text-align: left;
+        }
+
+        .exec-hist-table th {
+            background: var(--surface-alt, #f8fafc);
+            padding: 10px 12px;
+            font-weight: 700;
+            color: var(--text-muted, #475569);
+            border-bottom: 1px solid var(--border, #e2e8f0);
+            white-space: nowrap;
+        }
+
+        .exec-hist-table td {
+            padding: 9px 12px;
+            border-bottom: 1px solid var(--border, #f1f5f9);
+            color: var(--text, #334155);
+            white-space: nowrap;
+        }
+
+        .exec-modal-footer {
+            padding: 14px 24px;
+            border-top: 1px solid var(--border, #e2e8f0);
+            background: var(--surface-alt, #f8fafc);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Dark mode adjustments */
+        [data-theme="dark"] .exec-kpi-card,
+        [data-theme="dark"] .exec-sectors-container,
+        [data-theme="dark"] .sector-card,
+        [data-theme="dark"] .exec-modal-dialog {
+            background: var(--surface);
+            border-color: var(--border);
+            color: var(--text);
+        }
+
+        [data-theme="dark"] .exec-kpi-val,
+        [data-theme="dark"] .exec-sectors-title h3,
+        [data-theme="dark"] .sector-card-name,
+        [data-theme="dark"] .exec-dss-rec,
+        [data-theme="dark"] .exec-metric-box .val {
+            color: var(--text);
+        }
+
+        /* ── Operational Analytics Cards ── */
+        .analytics-chart-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 2px 10px rgba(18, 56, 30, 0.04);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            margin-bottom: 0;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .analytics-chart-card:hover {
+            box-shadow: 0 6px 18px rgba(18, 56, 30, 0.08);
+            transform: translateY(-1px);
+        }
+
+        .chart-card-header {
+            padding: 12px 14px 8px;
+            border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 9px 10px;
-            margin-bottom: 4px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.15s, box-shadow 0.15s;
-            border: 1px solid transparent;
-            gap: 8px;
+            gap: 10px;
+            background: transparent;
         }
-        .brgy-item:hover {
-            background: var(--green-50);
-            border-color: var(--green-200);
-        }
-        .brgy-item.selected {
-            background: linear-gradient(135deg, var(--green-50), #ecfdf5);
-            border-color: var(--green-400);
-            box-shadow: 0 2px 6px rgba(34, 197, 94, 0.12);
-        }
-        .brgy-item-left {
+
+        .chart-header-left {
             display: flex;
-            flex-direction: column;
-            gap: 2px;
+            align-items: center;
+            gap: 9px;
             min-width: 0;
         }
-        .brgy-item-name {
-            font-size: 13px;
+
+        .chart-header-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .chart-card-header h3 {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text);
+            margin: 0;
+            line-height: 1.2;
+        }
+
+        .chart-header-sub {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            margin: 2px 0 0;
+        }
+
+        .analytics-chart-body {
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            flex: 1;
+        }
+
+        /* ── Driver Attendance Roster Rows ── */
+        .driver-roster-container {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 216px;
+            overflow-y: auto;
+            padding-right: 3px;
+        }
+
+        .driver-roster-container::-webkit-scrollbar {
+            width: 4px;
+        }
+        .driver-roster-container::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        .driver-roster-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 7px 9px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            border-radius: 8px;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .driver-roster-row:hover {
+            border-color: rgba(22, 163, 74, 0.35);
+            background: var(--surface-alt);
+        }
+
+        .driver-roster-row.is-active {
+            border-color: rgba(22, 163, 74, 0.3);
+        }
+
+        .driver-avatar-circle {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: rgba(100, 116, 139, 0.15);
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .driver-avatar-circle.avatar-active {
+            background: rgba(16, 185, 129, 0.15);
+            color: #059669;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        [data-theme="dark"] .driver-avatar-circle.avatar-active {
+            color: #4ade80;
+        }
+
+        .driver-info-main {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .driver-info-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .driver-name {
+            font-size: 12px;
             font-weight: 600;
             color: var(--text);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .brgy-item-meta {
-            font-size: 11px;
-            color: var(--text-muted);
-        }
-        .brgy-item-pills {
-            display: flex;
+
+        .driver-status-tag {
+            font-size: 9.5px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
             gap: 4px;
             flex-shrink: 0;
         }
-        .brgy-pill {
-            font-size: 10.5px;
-            font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 10px;
+
+        .driver-status-tag.tag-active {
+            background: #dcfce7;
+            color: #15803d;
         }
-        .brgy-pill-v { background: #dcfce7; color: #166534; }
-        .brgy-pill-r { background: #fee2e2; color: #991b1b; }
-        /* Right: Map + detail panel */
-        .brgy-detail-panel {
-            padding: 20px;
+
+        .driver-status-tag.tag-late {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .driver-status-tag.tag-absent {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .driver-status-tag.tag-standby {
+            background: rgba(100, 116, 139, 0.12);
+            color: var(--text-muted);
+        }
+
+        [data-theme="dark"] .driver-status-tag.tag-active {
+            background: rgba(22, 163, 74, 0.25);
+            color: #86efac;
+        }
+
+        [data-theme="dark"] .driver-status-tag.tag-standby {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-muted);
+        }
+
+        .driver-pulse {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #16a34a;
+            animation: pulseDot 1.5s infinite;
+        }
+
+        @keyframes pulseDot {
+            0% { transform: scale(0.9); opacity: 0.8; }
+            50% { transform: scale(1.4); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0.8; }
+        }
+
+        .driver-mini-bar-track {
+            height: 4px;
+            background: rgba(0, 0, 0, 0.06);
+            border-radius: 2px;
+            overflow: hidden;
+            display: flex;
+            width: 100%;
+        }
+
+        [data-theme="dark"] .driver-mini-bar-track {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .driver-mini-seg {
+            height: 100%;
+        }
+
+        .driver-standby-track {
+            font-size: 9.5px;
+            color: var(--text-muted);
+            opacity: 0.75;
+        }
+
+        .driver-counts-pills {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .driver-chip {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+
+        .driver-chip strong {
+            font-weight: 700;
+        }
+
+        .driver-chip.chip-p {
+            background: rgba(16, 185, 129, 0.12);
+            color: #059669;
+        }
+
+        .driver-chip.chip-l {
+            background: rgba(245, 158, 11, 0.12);
+            color: #d97706;
+        }
+
+        .driver-chip.chip-a {
+            background: rgba(239, 68, 68, 0.12);
+            color: #dc2626;
+        }
+
+        [data-theme="dark"] .driver-chip.chip-p {
+            color: #34d399;
+        }
+        [data-theme="dark"] .driver-chip.chip-l {
+            color: #fbbf24;
+        }
+        [data-theme="dark"] .driver-chip.chip-a {
+            color: #f87171;
+        }
+
+        /* ── Loading Skeletons & Empty States ── */
+        .telemetry-skeleton-stack {
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 8px;
         }
-        .brgy-detail-empty {
+        .telemetry-skeleton-card {
+            height: 76px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: linear-gradient(90deg, var(--surface-alt) 25%, rgba(22, 163, 74, 0.05) 50%, var(--surface-alt) 75%);
+            background-size: 200% 100%;
+            animation: kkSkelShimmer 1.2s ease-in-out infinite;
+        }
+        @keyframes kkSkelShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .chart-empty-state {
+            padding: 20px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        /* ── Cross-Module Analytics Section Styles (Flat, Balanced 3x2 Grid) ── */
+        .module-analytics-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 4px 0 0;
+        }
+
+        .module-analytics-section-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .module-analytics-section-title h3 {
+            margin: 0;
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.2px;
+        }
+
+        .module-analytics-section-title p {
+            margin: 2px 0 0;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .module-analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 1180px) {
+            .module-analytics-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 760px) {
+            .module-analytics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .module-analytics-grid .chart-card-header {
+            padding: 13px 15px 6px;
+            border-bottom: none;
+            background: transparent;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .module-analytics-grid .chart-header-left {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .module-analytics-grid .chart-header-left > div:last-child {
+            min-width: 0;
+        }
+
+        .module-analytics-grid .chart-card-header h3,
+        .module-analytics-grid .chart-header-sub {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .module-analytics-grid .analytics-chart-body {
+            padding: 6px 15px 14px !important;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .module-card-link {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--green-700);
+            text-decoration: none;
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: rgba(22, 163, 74, 0.09);
+            border: 1px solid rgba(22, 163, 74, 0.22);
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .module-card-link:hover {
+            background: #15803d;
+            color: #ffffff;
+            border-color: #15803d;
+        }
+
+        [data-theme="dark"] .module-card-link {
+            color: #86efac;
+            background: rgba(22, 163, 74, 0.18);
+            border-color: rgba(22, 163, 74, 0.35);
+        }
+
+        /* 7-Day Column Bar Chart (Flat Solid Fill) */
+        .trend-bars-wrap {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            align-items: end;
+            height: 112px;
+            padding: 10px 8px 6px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .trend-bar-col {
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
+            justify-content: flex-end;
             height: 100%;
-            min-height: 220px;
-            color: var(--text-muted);
-            font-size: 13px;
-            gap: 10px;
-            text-align: center;
+            gap: 4px;
         }
-        .brgy-detail-title {
-            font-size: 16px;
-            font-weight: 700;
+
+        .trend-bar-val {
+            font-size: 9.5px;
+            font-weight: 800;
             color: var(--text);
-            margin-bottom: 2px;
+            font-variant-numeric: tabular-nums;
         }
-        .brgy-detail-stats {
+
+        .trend-bar-track {
+            width: 100%;
+            max-width: 24px;
+            height: 64px;
+            background: rgba(148, 163, 184, 0.16);
+            border-radius: 5px;
             display: flex;
-            gap: 12px;
+            align-items: flex-end;
+            overflow: hidden;
         }
-        .brgy-detail-stat {
-            flex: 1;
-            background: var(--bg);
+
+        .trend-bar-fill {
+            width: 100%;
+            border-radius: 5px 5px 2px 2px;
+            background: #16a34a;
+            transition: height 0.3s ease;
+        }
+
+        .trend-bar-day {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        /* Mini KPI Strip Inside Cards */
+        .mod-mini-kpis {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .mod-mini-kpi {
+            background: var(--surface-alt);
             border: 1px solid var(--border);
             border-radius: 8px;
-            padding: 10px 12px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .mod-mini-kpi-label {
+            font-size: 9.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.35px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .mod-mini-kpi-val {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text);
+            line-height: 1.15;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .mod-mini-kpi-sub {
+            font-size: 10px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Stacked Breakdown Bar */
+        .mod-stacked-bar {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.18);
+            overflow: hidden;
+            display: flex;
+            margin: 4px 0 7px;
+        }
+
+        .mod-stacked-seg {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .mod-legend-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px 10px;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .mod-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .mod-legend-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* Ranked Horizontal Bars (Flat Solid Fill) */
+        .mod-rank-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .mod-rank-row {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .mod-rank-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            gap: 8px;
+        }
+
+        .mod-rank-name {
+            font-weight: 700;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .mod-rank-val {
+            font-weight: 700;
+            color: var(--text-muted);
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mod-rank-track {
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.16);
+            overflow: hidden;
+        }
+
+        .mod-rank-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.3s ease;
+        }
+
+        .mod-sub-heading {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            color: var(--text-muted);
+            margin: 8px 0 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .grade-pills-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin: 4px 0 0;
+        }
+
+        .grade-pill-box {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px 4px;
             text-align: center;
         }
-        .brgy-detail-stat .val {
-            font-size: 22px;
+
+        .grade-pill-letter {
+            font-size: 10.5px;
+            font-weight: 800;
+            display: block;
+        }
+
+        .grade-pill-count {
+            font-size: 12.5px;
             font-weight: 800;
             color: var(--text);
         }
-        .brgy-detail-stat .lbl {
-            font-size: 10.5px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            font-weight: 600;
-        }
-        /* Leaflet map container height */
-        #brgy-map-div {
-            width: 100%;
-            height: 230px;
-            border-radius: 10px;
-        }
-        /* Override Leaflet attribution font to match dashboard */
-        .leaflet-control-attribution {
-            font-size: 9px !important;
-        }
-        .map-badge {
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            background: rgba(0,0,0,0.55);
-            color: #fff;
-            font-size: 10px;
-            font-weight: 700;
-            padding: 3px 8px;
-            border-radius: 12px;
-            letter-spacing: 0.4px;
-            pointer-events: none;
-        }
-        .brgy-overview-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            background: linear-gradient(135deg, var(--green-600), var(--green-800));
-            color: #fff;
-            font-weight: 700;
-            font-size: 13px;
-            padding: 10px 18px;
-            border-radius: 8px;
-            text-decoration: none;
-            transition: opacity 0.15s;
-            box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25);
-        }
-        .brgy-overview-link:hover { opacity: 0.88; }
-        .data-src-badge {
-            font-size: 10.5px;
-            font-weight: 700;
-            padding: 3px 9px;
-            border-radius: 12px;
-            letter-spacing: 0.4px;
-        }
-        .data-src-live { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-        .data-src-local { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
     </style>
 </head>
 <body>
@@ -395,105 +1765,445 @@
                 <div id="topbar-user"></div>
             </header>
             <section class="content">
-                <!-- Top System Stats Grid -->
-                <div class="stats-grid">
-                    <div class="stat-card"><h3>Drivers &amp; Sweepers</h3><div class="value" id="total-employees">18</div><div class="stat-meta">Active CLENRO Roster</div></div>
-                    <div class="stat-card"><h3>Contractors</h3><div class="value" id="total-contractors">4</div><div class="stat-meta">Hauling Operators</div></div>
-                    <div class="stat-card"><h3>Market Vendors</h3><div class="value" id="total-vendors">1,240</div><div class="stat-meta">Cogon &amp; Carmen</div></div>
-                    <div class="stat-card"><h3>Total Incident Reports</h3><div class="value" id="total-reports">74</div><div class="stat-meta">2024–2026 Archive</div></div>
-                    <div class="stat-card"><h3>Fleet Vehicles</h3><div class="value" id="total-trucks">14</div><div class="stat-meta">City &amp; Contractor</div></div>
-                </div>
+                <div class="exec-command-center">
 
-                <!-- CLENRO Decision Support Callout Banner -->
-                <div class="clenro-overview-banner">
-                    <div class="clenro-banner-content">
-                        <span class="cdo-badge-pill">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-                            CLENRO Department · City Government of Cagayan de Oro
-                        </span>
-                        <h3>Historical Garbage Pile-Up &amp; Decision Directives</h3>
-                        <p>Comprehensive 2024–2026 municipal solid waste dataset covering Barangay 1 to 40 (Urban Core Poblacion), Cogon Commercial Market Zone, and Carmen Public Market Zone for executive route planning and contractor SLA enforcement.</p>
-                    </div>
-                    <a href="clenro-reports.html" class="btn btn-primary" style="background: #ffffff; color: var(--green-800); font-weight: 700; border: none; padding: 10px 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: inline-flex; align-items: center; gap: 8px;">
-                        Open CLENRO Analytics
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                    </a>
-                </div>
-
-                <!-- CLENRO Executive KPI Strip -->
-                <div class="clenro-kpi-strip">
-                    <div class="clenro-kpi-item">
-                        <div class="kpi-metric-label">Poblacion Barangay Coverage</div>
-                        <div class="kpi-metric-val">100%</div>
-                        <div class="kpi-metric-sub">All 40 Poblacion Barangays Represented</div>
-                    </div>
-                    <div class="clenro-kpi-item warning">
-                        <div class="kpi-metric-label">Market Share of Total Volume</div>
-                        <div class="kpi-metric-val">52.8%</div>
-                        <div class="kpi-metric-sub">Cogon &amp; Carmen Wholesale Night Stalls</div>
-                    </div>
-                    <div class="clenro-kpi-item info">
-                        <div class="kpi-metric-label">Avg. Resolution Turnaround</div>
-                        <div class="kpi-metric-val">11.6h</div>
-                        <div class="kpi-metric-sub">81.1% Cleared within SLA Guidelines</div>
-                    </div>
-                    <div class="clenro-kpi-item danger">
-                        <div class="kpi-metric-label">Contractor SLA Breaches</div>
-                        <div class="kpi-metric-val">14</div>
-                        <div class="kpi-metric-sub">₱160,000 Liquidated Damages Assessed</div>
-                    </div>
-                </div>
-
-                <!-- Zone Drill-Down Section (Dynamic from API) -->
-                <div class="zone-drilldown-card" id="zone-drilldown">
-                    <div class="zone-drilldown-header">
-                        <h3>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green-600)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                            Barangay &amp; Zone Analytics
-                            <span id="brgy-data-badge" class="data-src-badge data-src-local">⏳ Loading</span>
-                        </h3>
-                        <div class="zone-selector-wrap">
-                            <span class="zone-selector-label">Zone</span>
-                            <select id="zone-select" onchange="onZoneChange()">
-                                <option value="">— Select a Zone —</option>
-                            </select>
+                    <!-- Top Executive Header Banner -->
+                    <div class="exec-header-banner">
+                        <div class="exec-header-left">
+                            <div class="exec-shield-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                    <path d="m9 12 2 2 4-4"/>
+                                </svg>
+                            </div>
+                            <div class="exec-header-title-wrap">
+                                <div class="exec-header-title-row">
+                                    <h2>Dashboard Analytics</h2>
+                                    <span class="exec-clenro-pill">CLENRO</span>
+                                </div>
+                                <p class="exec-header-subtitle">City Environment &amp; Natural Resources Office &bull; Cagayan de Oro City</p>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="zone-body">
-                        <!-- Barangay list panel -->
-                        <div class="brgy-list-panel">
-                            <div id="zone-totals" class="zone-total-row" style="display:none"></div>
-                            <div id="brgy-list"><p style="color:var(--text-muted);font-size:13px;">Select a zone above to view barangays.</p></div>
+                    <!-- 4 Aligned Executive KPI Cards (Single-Row 4-Column Strip) -->
+                    <div class="exec-kpi-grid">
+                        <!-- Card 1: Citywide Collection Rate -->
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">CITYWIDE COLLECTION RATE</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="metric-collection-rate">0.0%</span>
+                                <span class="exec-tag blue" id="metric-collection-tag">In Progress</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Target: 95% SLA</span>
+                                <span class="bold-amber" id="metric-collection-status">Tracking</span>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: SLA Penalties Assessed -->
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label danger">SLA PENALTIES ASSESSED</span>
+                                <div class="exec-icon-circle red">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                                        <line x1="12" y1="9" x2="12" y2="13"/>
+                                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val danger" id="metric-penalties-count">0</span>
+                                <span class="exec-tag green" id="metric-penalties-tag">All Clear</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Penalties</span>
+                                <span class="bold-green" id="metric-penalties-amount">&#8369;0 Total</span>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Active Trucks & Crews -->
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">ACTIVE TRUCKS &amp; CREWS</span>
+                                <div class="exec-icon-circle blue">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="1" y="3" width="15" height="13"/>
+                                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+                                        <circle cx="5.5" cy="18.5" r="2.5"/>
+                                        <circle cx="18.5" cy="18.5" r="2.5"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="metric-fleet-active">0 / 0</span>
+                                <span class="exec-tag blue" id="metric-fleet-tag">0% Deployed</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="metric-roster-crew">0 Crew &bull; 0% Att.</span>
+                                <span class="bold-dark" id="metric-fleet-status">Standby</span>
+                            </div>
+                        </div>
+
+                        <!-- Card 4: Avg. Cleanup Turnaround -->
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">AVG. CLEANUP TURNAROUND</span>
+                                <div class="exec-icon-circle amber">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"/>
+                                        <polyline points="12 6 12 12 16 14"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="metric-turnaround-val">11.6 hrs</span>
+                                <span class="exec-tag subtle">&lt; 24h SLA</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Reports cleared</span>
+                                <span class="bold-green" id="metric-turnaround-sub">0.0% Resolved</span>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Existing Standard Analytics Grid -->
-                <div class="analytics-grid">
-                    <div class="card">
-                        <div class="card-header"><h3>Market Compliance</h3></div>
-                        <div id="market-compliance" class="analytics-list">Loading...</div>
+                    <!-- Cross-Module Operational Analytics Suite (Connected to All System Modules) -->
+                    <div class="module-analytics-section-header">
+                        <div class="module-analytics-section-title">
+                            <div class="exec-pin-icon-wrap" style="background: rgba(22, 163, 74, 0.12); color: #15803d;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="18" y1="20" x2="18" y2="10"/>
+                                    <line x1="12" y1="20" x2="12" y2="4"/>
+                                    <line x1="6" y1="20" x2="6" y2="14"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3>Module-Wide Operational Analytics</h3>
+                                <p>Live cross-module insights across Disposal Trends, Schedules, Vendors &amp; Inspections, Citizen Reports, Attendance, and Contractors</p>
+                            </div>
+                        </div>
                     </div>
-                    <div class="card">
-                        <div class="card-header"><h3>Reports by Status</h3></div>
-                        <div id="report-stats" class="analytics-list">Loading...</div>
+
+                    <div class="module-analytics-grid">
+                        <!-- Module Analytics 1: 7-Day Waste Collection Trend & Composition -->
+                        <div class="analytics-chart-card">
+                            <div class="chart-card-header">
+                                <div class="chart-header-left">
+                                    <div class="chart-header-icon" style="background: rgba(22, 163, 74, 0.12); color: #15803d;">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                                    </div>
+                                    <div>
+                                        <h3>7-Day Waste Collection</h3>
+                                        <p class="chart-header-sub">Monitor Truck &amp; Disposal Logs</p>
+                                    </div>
+                                </div>
+                                <a href="trucks.html" class="module-card-link">Monitor Truck &rarr;</a>
+                            </div>
+                            <div id="mod-waste-analytics-body" class="analytics-chart-body">
+                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- Module Analytics 2: Collection Schedules & Route Execution -->
+                        <div class="analytics-chart-card">
+                            <div class="chart-card-header">
+                                <div class="chart-header-left">
+                                    <div class="chart-header-icon" style="background: rgba(2, 132, 199, 0.12); color: #0284c7;">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                    </div>
+                                    <div>
+                                        <h3>Schedules &amp; Route Execution</h3>
+                                        <p class="chart-header-sub">Route Status &amp; Stop Completion</p>
+                                    </div>
+                                </div>
+                                <a href="schedule.html" class="module-card-link">Collection Schedule &rarr;</a>
+                            </div>
+                            <div id="mod-routes-analytics-body" class="analytics-chart-body">
+                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- Module Analytics 3: Market Vendors, Inspections & Violations -->
+                        <div class="analytics-chart-card">
+                            <div class="chart-card-header">
+                                <div class="chart-header-left">
+                                    <div class="chart-header-icon" style="background: rgba(124, 58, 237, 0.12); color: #7c3aed;">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                                    </div>
+                                    <div>
+                                        <h3>Vendors &amp; Compliance</h3>
+                                        <p class="chart-header-sub">Market Grades, Pass Rates &amp; Violations</p>
+                                    </div>
+                                </div>
+                                <a href="inspections.html" class="module-card-link">Market Compliance &rarr;</a>
+                            </div>
+                            <div id="mod-vendors-analytics-body" class="analytics-chart-body">
+                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- Module Analytics 4: Citizen & Driver Incident Reports -->
+                        <div class="analytics-chart-card">
+                            <div class="chart-card-header">
+                                <div class="chart-header-left">
+                                    <div class="chart-header-icon" style="background: rgba(159, 18, 57, 0.12); color: #9f1239;">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                    </div>
+                                    <div>
+                                        <h3>Citizen &amp; Driver Reports</h3>
+                                        <p class="chart-header-sub">Resolution Pipeline &amp; Hotspots</p>
+                                    </div>
+                                </div>
+                                <a href="reports.html" class="module-card-link">Reports &amp; Issues &rarr;</a>
+                            </div>
+                            <div id="mod-reports-analytics-body" class="analytics-chart-body">
+                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- Module Analytics 5: Workforce & Driver Attendance -->
+                        <div class="analytics-chart-card">
+                            <div class="chart-card-header">
+                                <div class="chart-header-left">
+                                    <div class="chart-header-icon" style="background: rgba(13, 148, 136, 0.12); color: #0f766e;">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                    </div>
+                                    <div>
+                                        <h3>Workforce &amp; Attendance</h3>
+                                        <p class="chart-header-sub">Punctuality, Duty Roster &amp; Present Rate</p>
+                                    </div>
+                                </div>
+                                <a href="attendance.html" class="module-card-link">Attendance Roster &rarr;</a>
+                            </div>
+                            <div id="mod-attendance-analytics-body" class="analytics-chart-body">
+                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- Module Analytics 6: Contractors, Contracts & Top Waste Zones -->
+                        <div class="analytics-chart-card">
+                            <div class="chart-card-header">
+                                <div class="chart-header-left">
+                                    <div class="chart-header-icon" style="background: rgba(217, 119, 6, 0.12); color: #b45309;">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                                    </div>
+                                    <div>
+                                        <h3>Contractors &amp; Fleet Partners</h3>
+                                        <p class="chart-header-sub">Active Contracts, Fleet Split &amp; Top Zones</p>
+                                    </div>
+                                </div>
+                                <a href="contractors.html" class="module-card-link">Contractor Fleets &rarr;</a>
+                            </div>
+                            <div id="mod-contractors-analytics-body" class="analytics-chart-body">
+                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="card">
-                        <div class="card-header"><h3>Driver Attendance</h3></div>
-                        <div id="driver-stats" class="analytics-list">Loading...</div>
+
+                    <!-- Barangay & Commercial Sector Status Container -->
+                    <div class="exec-sectors-container">
+                        <div class="exec-sectors-header">
+                            <div class="exec-sectors-title-wrap">
+                                <div class="exec-pin-icon-wrap">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                                        <circle cx="12" cy="10" r="3"/>
+                                    </svg>
+                                </div>
+                                <div class="exec-sectors-title">
+                                    <h3>Barangay &amp; Commercial Sector Status</h3>
+                                    <p>Real-time status of CDO Urban Core (Poblacion 1&ndash;40 &amp; Commercial Markets)</p>
+                                </div>
+                            </div>
+
+                            <div class="exec-filter-bar">
+                                <button type="button" class="exec-filter-pill active" id="filter-all" onclick="setSectorFilter('all')">All Sectors (42)</button>
+                                <button type="button" class="exec-filter-pill" id="filter-attention" onclick="setSectorFilter('attention')">Attention (3)</button>
+                                <button type="button" class="exec-filter-pill" id="filter-markets" onclick="setSectorFilter('markets')">Markets (2)</button>
+                                <input type="text" class="exec-search-input" id="sector-search" placeholder="Search sector or street..." oninput="onSearchSector(this.value)">
+                            </div>
+                        </div>
+
+                        <!-- Legend & Guidance Subheader -->
+                        <div class="exec-legend-row">
+                            <div class="exec-legend-items">
+                                <span class="exec-legend-item"><span class="exec-legend-dot green"></span> Cleared &amp; Verified</span>
+                                <span class="exec-legend-item"><span class="exec-legend-dot amber"></span> Collection in Progress</span>
+                                <span class="exec-legend-item"><span class="exec-legend-dot red"></span> SLA Breach / Pile-up</span>
+                            </div>
+                            <span class="exec-legend-notice">Click any sector card for full historical details &amp; inspector notes</span>
+                        </div>
+
+                        <!-- Dynamic Sector Cards Grid -->
+                        <div class="sector-cards-grid" id="sector-cards-grid">
+                            <!-- Populated dynamically by renderSectorCards() -->
+                        </div>
+
+                        <!-- Sector Pagination Bar -->
+                        <div class="sector-pagination-bar" id="sector-pagination-bar">
+                            <div class="sector-pagination-left">
+                                <span class="sector-pagination-info" id="sector-pagination-info">Showing 1–6 of 42</span>
+                                <select id="sector-page-size" class="sector-page-size-select" onchange="onPageSizeChange(this.value)">
+                                    <option value="6" selected>6 per page</option>
+                                    <option value="9">9 per page</option>
+                                    <option value="12">12 per page</option>
+                                </select>
+                            </div>
+                            <div class="sector-pagination-controls" id="sector-pagination-controls">
+                                <!-- Generated by renderPaginationControls() -->
+                            </div>
+                        </div>
                     </div>
+
+                    <!-- Hidden legacy counters for app.js compatibility -->
+                    <div style="display:none;">
+                        <span id="total-employees">18</span>
+                        <span id="total-contractors">4</span>
+                        <span id="total-vendors">1,240</span>
+                        <span id="total-reports">74</span>
+                        <span id="total-trucks">14</span>
+                    </div>
+
                 </div>
             </section>
         </main>
     </div>
+
+    <!-- ── Full Sector Historical Details Modal (Replaces navigation to barangay overview) ── -->
+    <div class="exec-modal-backdrop" id="sector-details-modal" onclick="if(event.target===this) closeSectorDetailsModal()">
+        <div class="exec-modal-dialog">
+            <div class="exec-modal-header">
+                <div>
+                    <h3 id="modal-sector-title">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                            <circle cx="12" cy="10" r="3"/>
+                        </svg>
+                        <span id="modal-sector-name">Barangay 1</span> &bull; Full Historical Details
+                    </h3>
+                    <div style="font-size:12.5px; opacity:0.9; margin-top:3px;" id="modal-sector-subtitle">City Hall &amp; Riverwall Walkway Corridor</div>
+                </div>
+                <button type="button" class="exec-modal-close" onclick="closeSectorDetailsModal()">&times;</button>
+            </div>
+
+            <div class="exec-modal-body" id="modal-sector-body">
+                <!-- 4 Metrics Overview Strip -->
+                <div class="exec-modal-metrics">
+                    <div class="exec-metric-box">
+                        <span class="label">Total Historical Logs</span>
+                        <span class="val" id="modal-trips-count">12 Trips</span>
+                    </div>
+                    <div class="exec-metric-box">
+                        <span class="label">Volume &amp; Weight</span>
+                        <span class="val" id="modal-volume-tons">48.2 m&sup3; (19.3 t)</span>
+                    </div>
+                    <div class="exec-metric-box">
+                        <span class="label">Avg Payload vs 4t Cap</span>
+                        <span class="val" id="modal-payload-util">3.85 t (96%)</span>
+                    </div>
+                    <div class="exec-metric-box">
+                        <span class="label">Turnaround vs SLA</span>
+                        <span class="val" id="modal-sla-turnaround">8.2 hrs</span>
+                    </div>
+                </div>
+
+                <!-- Field Operations & Route Logistics -->
+                <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:10px; padding:14px 18px;">
+                    <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:var(--text-muted); margin-bottom:8px; letter-spacing:0.5px;">
+                        Field Operations &amp; Roster Logistics
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; font-size:13px;">
+                        <div><strong style="color:var(--text);">Assigned Contractor:</strong> <span id="modal-contractor" style="color:var(--text-muted);">IPM CDO Urban Haulers</span></div>
+                        <div><strong style="color:var(--text);">Assigned Truck:</strong> <span id="modal-truck" style="color:var(--text-muted);">TRK-01 (KAL-101) &bull; Compactor</span></div>
+                        <div><strong style="color:var(--text);">Collection Schedule:</strong> <span id="modal-schedule" style="color:var(--text-muted);">Daily Night Sweep (20:30)</span></div>
+                        <div><strong style="color:var(--text);">Zone Priority:</strong> <span id="modal-priority" style="color:#059669; font-weight:700;">Standard Monitored</span></div>
+                    </div>
+                </div>
+
+                <!-- CLENRO Decision Support Directive -->
+                <div class="exec-dss-box" id="modal-dss-box">
+                    <div class="exec-dss-header">
+                        <div class="exec-dss-title">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            </svg>
+                            CLENRO Decision Support Directive
+                        </div>
+                        <span class="sector-status-pill cleared" id="modal-status-badge">Cleared &amp; Verified</span>
+                    </div>
+                    <div class="exec-dss-rec" id="modal-dss-recommendation">
+                        Maintain standard collection cadence; reinforce vendor commercial waste bin segregation.
+                    </div>
+                    <div class="exec-dss-notes" id="modal-dss-notes">
+                        Inspector verification confirmed zero roadside overflow. Drainage culvert clear of plastic debris.
+                    </div>
+                </div>
+
+                <!-- Historical Solid Waste Incident & Collection Table -->
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:12.5px; font-weight:700; color:var(--text);">2024&ndash;2026 Historical Solid Waste Incident Logs</span>
+                        <span style="font-size:11.5px; color:var(--text-muted);" id="modal-logs-count-sub">Showing all archived records</span>
+                    </div>
+                    <div class="exec-table-wrap">
+                        <table class="exec-hist-table">
+                            <thead>
+                                <tr>
+                                    <th>Incident / Code</th>
+                                    <th>Date</th>
+                                    <th>Volume (m&sup3;)</th>
+                                    <th>Tonnage</th>
+                                    <th>Root Cause</th>
+                                    <th>Contractor</th>
+                                    <th>Turnaround</th>
+                                    <th>SLA Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-hist-table-body">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="exec-modal-footer">
+                <button type="button" class="btn" style="background:var(--surface); color:var(--text); border:1px solid var(--border); font-size:12.5px; font-weight:600; padding:7px 16px; border-radius:8px; cursor:pointer; width:auto;" onclick="printSectorBrief()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px; margin-right:4px;">
+                        <polyline points="6 9 6 2 18 2 18 9"/>
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                        <rect x="6" y="14" width="12" height="8"/>
+                    </svg>
+                    Print Sector Brief
+                </button>
+                <button type="button" class="btn" style="background:var(--green-700); color:#ffffff; border:none; font-size:12.5px; font-weight:700; padding:7px 20px; border-radius:8px; cursor:pointer; width:auto;" onclick="closeSectorDetailsModal()">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/app.js"></script>
     <script>
-        const row = (label, value) => `<div class="analytics-row"><span>${label}</span><strong>${value}</strong></div>`;
-
         /* ── Fallback data when backend is unreachable ──────────────── */
         const fallbackAnalytics = {
-            totals: { employees: 18, contractors: 4, vendors: 1240, reports: 74, trucks: 14 },
+            totals: { employees: 18, contractors: 4, vendors: 1240, reports: 74, trucks: 5, active_trucks: 3 },
+            trucks_by_status: { on_route: 3, available: 2 },
+            active_truck_zones: [],
+            collection_summary: {
+                total_logs: 182,
+                total_tons_collected: 412.50,
+                today_tons_collected: 18.45,
+                pileup_reports_count: 24,
+                pileup_total_tonnage: 42.8,
+                pileup_total_volume_m3: 110.5
+            },
             market_compliance: { total_inspections: 148, flagged_markets: 3, threshold: 85 },
             reports_by_status: { 'Resolved within SLA': 60, 'Chronic Hotspot Monitoring': 9, 'Pending / Under Inspection': 5 },
             employee_attendance: [
@@ -501,202 +2211,1397 @@
                 { name: 'Rodrigo M. Alvarez', present: 21, late: 2, absent: 0 },
                 { name: 'Nestor C. Macapagal', present: 23, late: 0, absent: 0 },
                 { name: 'Crisanto B. Ocampos', present: 20, late: 2, absent: 1 }
-            ]
+            ],
+            waste_analytics: {
+                total_tons: 42.6,
+                finalized_tons: 38.2,
+                pending_tons: 4.4,
+                finalized_logs: 18,
+                pending_logs: 2,
+                daily_trend: [
+                    { date: '2026-11-20', label: 'Nov 20', day_short: 'Fri', tons: 5.2, logs_count: 3 },
+                    { date: '2026-11-21', label: 'Nov 21', day_short: 'Sat', tons: 6.8, logs_count: 4 },
+                    { date: '2026-11-22', label: 'Nov 22', day_short: 'Sun', tons: 4.1, logs_count: 2 },
+                    { date: '2026-11-23', label: 'Nov 23', day_short: 'Mon', tons: 7.4, logs_count: 4 },
+                    { date: '2026-11-24', label: 'Nov 24', day_short: 'Tue', tons: 6.2, logs_count: 3 },
+                    { date: '2026-11-25', label: 'Nov 25', day_short: 'Wed', tons: 7.9, logs_count: 5 },
+                    { date: '2026-11-26', label: 'Nov 26', day_short: 'Thu', tons: 5.0, logs_count: 3 }
+                ],
+                by_waste_type: [
+                    { type: 'Residual', tons: 22.4, count: 10, pct: 52.6 },
+                    { type: 'Biodegradable', tons: 11.2, count: 5, pct: 26.3 },
+                    { type: 'Commercial', tons: 5.8, count: 3, pct: 13.6 },
+                    { type: 'Recyclable', tons: 3.2, count: 2, pct: 7.5 }
+                ],
+                top_locations: [
+                    { location: 'Cogon Public Market', tons: 12.4, logs_count: 4 },
+                    { location: 'Carmen Public Market', tons: 9.8, logs_count: 3 },
+                    { location: 'Barangay 1', tons: 6.4, logs_count: 3 },
+                    { location: 'Barangay 33', tons: 5.1, logs_count: 2 }
+                ]
+            },
+            route_schedule_analytics: {
+                total_routes: 18,
+                scheduled: 5,
+                ongoing: 3,
+                completed: 9,
+                delayed: 1,
+                cancelled: 0,
+                today_routes_count: 4,
+                upcoming_schedules_count: 14,
+                completion_rate_pct: 50.0,
+                total_stops: 56,
+                completed_stops: 38,
+                stops_completion_pct: 67.9
+            },
+            vendor_inspection_analytics: {
+                total_vendors: 42,
+                approved_vendors: 35,
+                pending_vendors: 5,
+                suspended_vendors: 2,
+                total_inspections: 28,
+                passed_inspections: 24,
+                flagged_inspections: 4,
+                pass_rate_pct: 85.7,
+                avg_compliance_score: 88.4,
+                threshold: 85,
+                grade_distribution: { A: 14, B: 12, C: 8, D: 5, F: 3 },
+                total_violations: 6,
+                open_violations: 2,
+                resolved_violations: 4,
+                total_penalties_php: 12500
+            },
+            reports_analytics: {
+                total_reports: 24,
+                pending: 5,
+                in_progress: 4,
+                resolved: 14,
+                rejected: 1,
+                resolution_rate_pct: 58.3,
+                driver_field_issues: 3,
+                top_barangays: [
+                    { name: 'Barangay 2', count: 5 },
+                    { name: 'Cogon Public Market', count: 4 },
+                    { name: 'Barangay 33', count: 3 },
+                    { name: 'Barangay 12', count: 3 }
+                ]
+            },
+            attendance_analytics: {
+                total_personnel: 6,
+                total_records: 88,
+                present: 78,
+                late: 6,
+                absent: 3,
+                on_leave: 1,
+                attendance_rate_pct: 95.5,
+                today_present: 5,
+                today_late: 1,
+                today_absent: 0,
+                roster: [
+                    { name: 'Danilo P. Fernandez', present: 22, late: 1, absent: 0, total_days: 23 },
+                    { name: 'Rodrigo M. Alvarez', present: 21, late: 2, absent: 0, total_days: 23 },
+                    { name: 'Nestor C. Macapagal', present: 23, late: 0, absent: 0, total_days: 23 },
+                    { name: 'Crisanto B. Ocampos', present: 12, late: 3, absent: 3, total_days: 18 }
+                ]
+            },
+            contractor_analytics: {
+                total_contractors: 3,
+                active_contractors: 3,
+                inactive_contractors: 0,
+                total_contracts: 4,
+                active_contracts: 3,
+                total_contract_value: 2450000,
+                avg_performance_score: 91.5,
+                in_house_trucks: 2,
+                contractor_trucks: 4,
+                partners: [
+                    { company_name: 'IPM CDO Urban Haulers', trucks_count: 3, contracts_count: 2, avg_performance: 92.5 },
+                    { company_name: 'CLENRO In-House City Fleet', trucks_count: 2, contracts_count: 1, avg_performance: 94.0 }
+                ]
+            }
         };
 
-        // Fallback zone/barangay data when API is offline
-        const fallbackZones = [
-            {
-                zone: 'Cogon Market Zone',
-                total_vendors: 680, total_reports: 24,
-                barangays: [
-                    { id: 101, name: 'Cogon Market Zone (Brgy 33)', vendors: 340, reports: 12, latitude: 8.4821, longitude: 124.6470, description: 'Main Cogon wholesale and retail market area.' },
-                    { id: 102, name: 'Cogon Market Zone (Brgy 34)', vendors: 220, reports: 8, latitude: 8.4835, longitude: 124.6488, description: 'Night market and produce section.' },
-                    { id: 103, name: 'Cogon Market Zone (Brgy 39)', vendors: 80, reports: 3, latitude: 8.4808, longitude: 124.6462, description: 'Fish and seafood section.' },
-                    { id: 104, name: 'Cogon Market Zone (Brgy 40)', vendors: 40, reports: 1, latitude: 8.4800, longitude: 124.6450, description: 'Dry goods corridor.' },
-                ]
-            },
-            {
-                zone: 'Carmen Market Zone',
-                total_vendors: 420, total_reports: 18,
-                barangays: [
-                    { id: 201, name: 'Carmen Public Market (Vamenta)', vendors: 240, reports: 10, latitude: 8.5012, longitude: 124.6373, description: 'Carmen market north wing.' },
-                    { id: 202, name: 'Carmen Public Market (Seriña)', vendors: 180, reports: 8, latitude: 8.5023, longitude: 124.6385, description: 'Carmen market south wing.' },
-                ]
-            },
-            {
-                zone: 'Sector North (Barangay 1-10)',
-                total_vendors: 140, total_reports: 12,
-                barangays: [
-                    { id: 1, name: 'Barangay 1', vendors: 18, reports: 2, latitude: 8.4750, longitude: 124.6441, description: 'Divisoria commercial district.' },
-                    { id: 2, name: 'Barangay 2', vendors: 15, reports: 1, latitude: 8.4762, longitude: 124.6430, description: 'Near Cagayan River bank.' },
-                    { id: 3, name: 'Barangay 3', vendors: 12, reports: 1, latitude: 8.4770, longitude: 124.6445, description: null },
-                    { id: 4, name: 'Barangay 4', vendors: 10, reports: 2, latitude: 8.4741, longitude: 124.6453, description: null },
-                    { id: 5, name: 'Barangay 5', vendors: 16, reports: 1, latitude: 8.4735, longitude: 124.6461, description: null },
-                    { id: 6, name: 'Barangay 6', vendors: 14, reports: 2, latitude: 8.4728, longitude: 124.6470, description: null },
-                    { id: 7, name: 'Barangay 7', vendors: 20, reports: 1, latitude: 8.4722, longitude: 124.6478, description: null },
-                    { id: 8, name: 'Barangay 8', vendors: 12, reports: 0, latitude: 8.4715, longitude: 124.6486, description: null },
-                    { id: 9, name: 'Barangay 9', vendors: 14, reports: 1, latitude: 8.4708, longitude: 124.6494, description: null },
-                    { id: 10, name: 'Barangay 10', vendors: 9, reports: 1, latitude: 8.4700, longitude: 124.6502, description: null },
-                ]
-            },
-            {
-                zone: 'Sector Central (Barangay 11-20)',
-                total_vendors: 95, total_reports: 9,
-                barangays: [
-                    { id: 11, name: 'Barangay 11', vendors: 10, reports: 1, latitude: 8.4792, longitude: 124.6512, description: null },
-                    { id: 12, name: 'Barangay 12', vendors: 9, reports: 1, latitude: 8.4800, longitude: 124.6520, description: null },
-                    { id: 13, name: 'Barangay 13', vendors: 8, reports: 0, latitude: 8.4808, longitude: 124.6528, description: null },
-                    { id: 14, name: 'Barangay 14', vendors: 9, reports: 1, latitude: 8.4816, longitude: 124.6536, description: null },
-                    { id: 15, name: 'Barangay 15', vendors: 10, reports: 1, latitude: 8.4824, longitude: 124.6544, description: null },
-                    { id: 16, name: 'Barangay 16', vendors: 9, reports: 1, latitude: 8.4832, longitude: 124.6552, description: null },
-                    { id: 17, name: 'Barangay 17', vendors: 10, reports: 1, latitude: 8.4840, longitude: 124.6560, description: null },
-                    { id: 18, name: 'Barangay 18', vendors: 9, reports: 1, latitude: 8.4848, longitude: 124.6568, description: null },
-                    { id: 19, name: 'Barangay 19', vendors: 12, reports: 1, latitude: 8.4856, longitude: 124.6576, description: null },
-                    { id: 20, name: 'Barangay 20', vendors: 9, reports: 1, latitude: 8.4864, longitude: 124.6584, description: null },
-                ]
-            },
-            {
-                zone: 'Sector East (Barangay 21-30)',
-                total_vendors: 60, total_reports: 8,
-                barangays: [
-                    { id: 21, name: 'Barangay 21', vendors: 6, reports: 1, latitude: 8.4872, longitude: 124.6592, description: null },
-                    { id: 22, name: 'Barangay 22 (Bitan-ag)', vendors: 7, reports: 2, latitude: 8.4880, longitude: 124.6600, description: 'Near Bitan-ag Creek flood corridor.' },
-                    { id: 23, name: 'Barangay 23', vendors: 5, reports: 1, latitude: 8.4888, longitude: 124.6608, description: null },
-                    { id: 24, name: 'Barangay 24', vendors: 6, reports: 0, latitude: 8.4896, longitude: 124.6616, description: null },
-                    { id: 25, name: 'Barangay 25', vendors: 7, reports: 1, latitude: 8.4904, longitude: 124.6624, description: 'Limketkai Drive culvert area.' },
-                    { id: 26, name: 'Barangay 26', vendors: 5, reports: 1, latitude: 8.4912, longitude: 124.6632, description: null },
-                    { id: 27, name: 'Barangay 27', vendors: 6, reports: 0, latitude: 8.4920, longitude: 124.6640, description: null },
-                    { id: 28, name: 'Barangay 28', vendors: 7, reports: 1, latitude: 8.4928, longitude: 124.6648, description: null },
-                    { id: 29, name: 'Barangay 29', vendors: 5, reports: 1, latitude: 8.4936, longitude: 124.6656, description: null },
-                    { id: 30, name: 'Barangay 30', vendors: 6, reports: 0, latitude: 8.4944, longitude: 124.6664, description: null },
-                ]
-            },
-            {
-                zone: 'Sector Commercial (Barangay 31-40)',
-                total_vendors: 85, total_reports: 7,
-                barangays: [
-                    { id: 31, name: 'Barangay 31', vendors: 9, reports: 1, latitude: 8.4952, longitude: 124.6672, description: null },
-                    { id: 32, name: 'Barangay 32', vendors: 8, reports: 0, latitude: 8.4960, longitude: 124.6680, description: null },
-                    { id: 33, name: 'Barangay 33', vendors: 10, reports: 1, latitude: 8.4968, longitude: 124.6688, description: null },
-                    { id: 34, name: 'Barangay 34 (Agora)', vendors: 12, reports: 2, latitude: 8.4976, longitude: 124.6696, description: 'Near Agora public market.' },
-                    { id: 35, name: 'Barangay 35', vendors: 8, reports: 1, latitude: 8.4984, longitude: 124.6704, description: null },
-                    { id: 36, name: 'Barangay 36', vendors: 7, reports: 0, latitude: 8.4992, longitude: 124.6712, description: null },
-                    { id: 37, name: 'Barangay 37', vendors: 9, reports: 1, latitude: 8.5000, longitude: 124.6720, description: null },
-                    { id: 38, name: 'Barangay 38', vendors: 8, reports: 0, latitude: 8.5008, longitude: 124.6728, description: null },
-                    { id: 39, name: 'Barangay 39', vendors: 7, reports: 1, latitude: 8.5016, longitude: 124.6736, description: null },
-                    { id: 40, name: 'Barangay 40', vendors: 7, reports: 0, latitude: 8.5024, longitude: 124.6744, description: null },
-                ]
-            }
+        /* ── Deterministic Sector Data (All 40 Poblacion Barangays + 2 Markets) ──── */
+        const sectorCorridors = [
+            "City Hall & Riverwall Walkway Corridor",
+            "Capistrano & Gaerlan St. (Poblacion North)",
+            "Velez & Burgos St. Commercial Strip",
+            "San Agustin Cathedral & Plaza Corridor",
+            "Rizal Monument & Fernandez St.",
+            "Tiano Brothers & Pabayo Commercial Strip",
+            "Plaza Divisoria & Tirso Neri St. Kiosks",
+            "RN Abejuela & Central Divisoria Strip",
+            "Dolores & Toribio Chaves Residential",
+            "Macahambus & Capistrano Perimeter",
+            "Hayes & Velez South Commercial Belt",
+            "Apolinar Velez St. Medical Belt",
+            "Pabayo & Pacana Commercial Boundary",
+            "Toribio Chaves & Corrales Corridor",
+            "Fernandez & Tiano South Strip",
+            "Mortola & San Agustin Corridor",
+            "A. Velez St. South Business Boundary",
+            "Macahambus & Pabayo South Zone",
+            "Chavez & Corrales Ave Corridor",
+            "JR Borja South Institutional Strip",
+            "Corrales Extension & Provincial Capitol",
+            "Bitan-ag Creek & Gaabucayan Corridor",
+            "Osmeña Extension & Old Railhead Belt",
+            "Limketkai Drive West Approach",
+            "Limketkai Drive Culvert Area",
+            "Valenzuela & Kolambog Transition Strip",
+            "Ramonal Village East Approach",
+            "Camaman-an Border Drainage Corridor",
+            "Pinikitan & Bitan-ag Upper Creek",
+            "Lapasan Creek & East Commercial Boundary",
+            "JR Borja West Commercial District",
+            "Yacapin West & Trading Strip",
+            "Cogon West & Capt. Vicente Roa Strip",
+            "Agora South & Osmeña Terminal Area",
+            "C.M. Recto Ave & Highway Transit",
+            "Gaabucayan Marine & Port Access Area",
+            "Corrales North & Port Terminal Corridor",
+            "Macabalan South & Coastal Approach",
+            "Cogon East Fish & Night Market Strip",
+            "Cogon North Vegetable & Fruit Strip"
         ];
 
-        /* ── State ───────────────────────────────────────────────── */
-        let allZones = [];
-        let selectedZone = null;
-        let selectedBrgy = null;
+        // Build complete list of 42 sectors
+        const allSectors = [];
 
-        /* ── API Loaders ─────────────────────────────────────────── */
-        async function loadAnalytics() {
-            try {
-                const data = await apiRequest('/analytics/overview');
-                populateSummary(data);
-            } catch {
-                console.warn('Overview API unavailable — using fallback.');
-                populateSummary(fallbackAnalytics);
-            }
-        }
+        // 1. Barangay 1
+        allSectors.push({
+            id: 1,
+            name: "Barangay 1",
+            corridor: "City Hall & Riverwall Walkway Corridor",
+            status: "cleared",
+            statusText: "Cleared",
+            vendors: 1,
+            reports: 2,
+            fine: null,
+            actionLabel: "Details >",
+            actionClass: "green",
+            badgeClass: "cleared",
+            dotClass: "green",
+            isMarket: false
+        });
 
-        async function loadZoneAnalytics() {
-            const badge = document.getElementById('brgy-data-badge');
-            try {
-                const data = await apiRequest('/analytics/barangay-stats');
-                if (data && data.zones && data.zones.length > 0) {
-                    allZones = data.zones;
-                    badge.textContent = '🟢 Live Data';
-                    badge.className = 'data-src-badge data-src-live';
-                } else {
-                    throw new Error('empty');
-                }
-            } catch {
-                console.warn('Barangay analytics API unavailable — using fallback.');
-                allZones = fallbackZones;
-                badge.textContent = '📦 Local Dataset';
-                badge.className = 'data-src-badge data-src-local';
-            }
-            populateZoneSelector();
-        }
+        // 2. Barangay 2 (Flagged SLA breach)
+        allSectors.push({
+            id: 2,
+            name: "Barangay 2",
+            corridor: "Capistrano & Gaerlan St. (Poblacion North)",
+            status: "breach",
+            statusText: "SLA Breach",
+            vendors: 0,
+            reports: 3,
+            fine: "₱25k Fine",
+            actionLabel: "Review >",
+            actionClass: "red",
+            badgeClass: "breach",
+            dotClass: "red",
+            isMarket: false
+        });
 
-        /* ── Zone selector ───────────────────────────────────────── */
-        function populateZoneSelector() {
-            const sel = document.getElementById('zone-select');
-            sel.innerHTML = '<option value="">— Select a Zone —</option>';
-            allZones.forEach((z, i) => {
-                const opt = document.createElement('option');
-                opt.value = i;
-                opt.textContent = z.zone;
-                sel.appendChild(opt);
+        // 3. Cogon Public Market
+        allSectors.push({
+            id: 101,
+            name: "Cogon Public Market",
+            corridor: "Wholesale Night Stalls & Perimeter",
+            status: "in_progress",
+            statusText: "52.8% Volume",
+            vendors: 680,
+            reports: 24,
+            fine: null,
+            tagCustom: ["5 Stalls Inspected", "2nd Haul Ongoing"],
+            actionLabel: "Monitor >",
+            actionClass: "amber",
+            badgeClass: "volume",
+            dotClass: "amber",
+            isMarket: true
+        });
+
+        // 4. Carmen Public Market
+        allSectors.push({
+            id: 201,
+            name: "Carmen Public Market",
+            corridor: "Market Axis & Vendor Terminal",
+            status: "cleared",
+            statusText: "Cleared",
+            vendors: 420,
+            reports: 18,
+            fine: null,
+            tagCustom: ["4 Vendors Checked", "0 Violations"],
+            actionLabel: "Details >",
+            actionClass: "green",
+            badgeClass: "cleared",
+            dotClass: "green",
+            isMarket: true
+        });
+
+        // 5. Remaining Barangays (Barangay 3 to 40)
+        for (let b = 3; b <= 40; b++) {
+            const isBreach = (b === 22 || b === 34);
+            const isInProgress = (b === 7 || b === 33 || b === 39);
+            const status = isBreach ? "breach" : (isInProgress ? "in_progress" : "cleared");
+            const statusText = isBreach ? "SLA Breach" : (isInProgress ? "In Progress" : "Cleared");
+            const fine = isBreach ? (b === 22 ? "₱15k Fine" : "₱20k Fine") : null;
+            const reports = isBreach ? 2 : (isInProgress ? 2 : (b % 3 === 0 ? 0 : 1));
+            const vendors = (b * 3) % 11 + 1;
+
+            allSectors.push({
+                id: b,
+                name: `Barangay ${b}`,
+                corridor: sectorCorridors[b - 1] || `Poblacion Urban Core Corridor ${b}`,
+                status: status,
+                statusText: statusText,
+                vendors: vendors,
+                reports: reports,
+                fine: fine,
+                actionLabel: isBreach ? "Review >" : (isInProgress ? "Monitor >" : "Details >"),
+                actionClass: isBreach ? "red" : (isInProgress ? "amber" : "green"),
+                badgeClass: isBreach ? "breach" : (isInProgress ? "volume" : "cleared"),
+                dotClass: isBreach ? "red" : (isInProgress ? "amber" : "green"),
+                isMarket: false
             });
         }
 
-        function onZoneChange() {
-            const idx = document.getElementById('zone-select').value;
-            if (idx === '') {
-                selectedZone = null;
-                document.getElementById('zone-totals').style.display = 'none';
-                document.getElementById('brgy-list').innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Select a zone above to view barangays.</p>';
-                return;
+        /* ── Historical Dataset Generator (Baseline + Custom Logs) ───── */
+        function generateHistoricalDataset() {
+            const data = [
+                // Cogon Public Market
+                { id: 1, incident_code: "CDO-CGN-2024-0112", location_zone: "Cogon Public Market", incident_date: "2024-01-12", waste_volume_m3: 18.5, estimated_tonnage: 7.4, contractor_assigned: "City In-House Market Sweep Team", truck_plate: "LGU-9014", severity: "high", sla_status: "within_sla", turnaround_hours: 6.2, root_cause: "market_closing_overflow", clenro_action_taken: "Wholesale vegetable discard cleared via morning compactor sweep." },
+                { id: 2, incident_code: "CDO-CGN-2024-0827", location_zone: "Cogon Public Market", incident_date: "2024-08-27", waste_volume_m3: 24.0, estimated_tonnage: 9.8, contractor_assigned: "City In-House Market Sweep Team", truck_plate: "LGU-9014", severity: "critical", sla_status: "within_sla", turnaround_hours: 5.5, root_cause: "market_closing_overflow", clenro_action_taken: "Higalaay Festival night market volume collected under 6 hours." },
+                { id: 3, incident_code: "CDO-CGN-2025-0718", location_zone: "Cogon Public Market", incident_date: "2025-07-18", waste_volume_m3: 16.8, estimated_tonnage: 6.9, contractor_assigned: "City In-House Market Sweep Team", truck_plate: "LGU-9014", severity: "moderate", sla_status: "within_sla", turnaround_hours: 7.0, root_cause: "market_closing_overflow", clenro_action_taken: "Routine dual-trip night sweep accomplished." },
+                { id: 4, incident_code: "CDO-CGN-2026-0827", location_zone: "Cogon Public Market", incident_date: "2026-08-27", waste_volume_m3: 27.5, estimated_tonnage: 11.2, contractor_assigned: "City In-House Market Sweep Team", truck_plate: "LGU-9014", severity: "critical", sla_status: "within_sla", turnaround_hours: 4.8, root_cause: "market_closing_overflow", clenro_action_taken: "Higalaay peak festival waste cleared in record time." },
+
+                // Carmen Public Market
+                { id: 5, incident_code: "CDO-CRM-2024-0219", location_zone: "Carmen Public Market", incident_date: "2024-02-19", waste_volume_m3: 14.5, estimated_tonnage: 5.8, contractor_assigned: "IPM CDO Urban Haulers", truck_plate: "ABC-4105", severity: "moderate", sla_status: "within_sla", turnaround_hours: 6.0, root_cause: "market_closing_overflow", clenro_action_taken: "Meat and fish wet market stalls cleared on schedule." },
+                { id: 6, incident_code: "CDO-CRM-2025-0520", location_zone: "Carmen Public Market", incident_date: "2025-05-20", waste_volume_m3: 9.5, estimated_tonnage: 3.8, contractor_assigned: "IPM CDO Urban Haulers", truck_plate: "ABC-4105", severity: "low", sla_status: "within_sla", turnaround_hours: 4.5, root_cause: "market_closing_overflow", clenro_action_taken: "Dry goods section waste hauled without delay." },
+                { id: 7, incident_code: "CDO-CRM-2026-0902", location_zone: "Carmen Public Market", incident_date: "2026-09-02", waste_volume_m3: 11.5, estimated_tonnage: 4.6, contractor_assigned: "IPM CDO Urban Haulers", truck_plate: "ABC-4105", severity: "moderate", sla_status: "within_sla", turnaround_hours: 5.5, root_cause: "market_closing_overflow", clenro_action_taken: "Monthly market cleanup sweep executed on schedule." },
+
+                // Barangay 2 (Flagged SLA breaches)
+                { id: 8, incident_code: "CDO-B2-2024-0511", location_zone: "Barangay 2", incident_date: "2024-05-11", waste_volume_m3: 12.0, estimated_tonnage: 4.8, contractor_assigned: "IPM CDO Urban Haulers", truck_plate: "KAL-102", severity: "critical", sla_status: "breached_24h", turnaround_hours: 28.5, root_cause: "contractor_missed_route", clenro_action_taken: "Contractor vehicle breakdown caused 28h delay. Liquidated damages assessed." },
+                { id: 9, incident_code: "CDO-B2-2025-0914", location_zone: "Barangay 2", incident_date: "2025-09-14", waste_volume_m3: 10.5, estimated_tonnage: 4.2, contractor_assigned: "IPM CDO Urban Haulers", truck_plate: "KAL-102", severity: "high", sla_status: "breached_24h", turnaround_hours: 26.0, root_cause: "illegal_commercial_dumping", clenro_action_taken: "Night commercial refuse dumped along Capistrano corridor. Notice of violation served." },
+                { id: 10, incident_code: "CDO-B2-2026-0418", location_zone: "Barangay 2", incident_date: "2026-04-18", waste_volume_m3: 14.2, estimated_tonnage: 5.7, contractor_assigned: "IPM CDO Urban Haulers", truck_plate: "KAL-104", severity: "critical", sla_status: "breached_24h", turnaround_hours: 29.0, root_cause: "contractor_missed_route", clenro_action_taken: "Second missed collection cycle. ₱25,000 SLA penalty sanctioned." },
+
+                // Barangay 22 (Bitan-ag Creek)
+                { id: 11, incident_code: "CDO-B22-2025-0612", location_zone: "Barangay 22", incident_date: "2025-06-12", waste_volume_m3: 9.8, estimated_tonnage: 3.9, contractor_assigned: "City In-House Drainage Sweep", truck_plate: "LGU-9016", severity: "critical", sla_status: "breached_24h", turnaround_hours: 25.5, root_cause: "monsoon_drainage_blockage", clenro_action_taken: "Creek waterlogged debris pulled with backhoe and hauled." },
+
+                // Barangay 34 (Agora Terminal)
+                { id: 12, incident_code: "CDO-B34-2025-1120", location_zone: "Barangay 34", incident_date: "2025-11-20", waste_volume_m3: 11.2, estimated_tonnage: 4.5, contractor_assigned: "IPM CDO Urban Haulers", truck_plate: "KAL-104", severity: "critical", sla_status: "breached_24h", turnaround_hours: 27.0, root_cause: "bus_terminal_passenger_surge", clenro_action_taken: "Surge packaging uncollected past 24h threshold. Fine imposed." }
+            ];
+
+            // Deterministic entries for all 40 barangays across 2024, 2025, 2026
+            let curId = 13;
+            for (let b = 1; b <= 40; b++) {
+                const bName = `Barangay ${b}`;
+                const baseVol = 4.0 + ((b * 7) % 9) * 0.9;
+                const baseTons = baseVol * 0.40;
+
+                // 2024
+                data.push({
+                    id: curId++,
+                    incident_code: `CDO-B${b}-2024-${String((b % 12) + 1).padStart(2, '0')}`,
+                    location_zone: bName,
+                    incident_date: `2024-${String((b % 12) + 1).padStart(2, '0')}-14`,
+                    waste_volume_m3: Number((baseVol * 0.95).toFixed(2)),
+                    estimated_tonnage: Number((baseTons * 0.95).toFixed(2)),
+                    contractor_assigned: "IPM CDO Urban Haulers",
+                    truck_plate: `KAL-10${(b % 5) + 1}`,
+                    severity: "moderate",
+                    sla_status: "within_sla",
+                    turnaround_hours: Number((7.0 + (b % 4)).toFixed(1)),
+                    root_cause: "commercial_and_residential_solid_waste",
+                    clenro_action_taken: "Standard collection sweep conducted according to zone timetable."
+                });
+
+                // 2025
+                data.push({
+                    id: curId++,
+                    incident_code: `CDO-B${b}-2025-${String(((b + 4) % 12) + 1).padStart(2, '0')}`,
+                    location_zone: bName,
+                    incident_date: `2025-${String(((b + 4) % 12) + 1).padStart(2, '0')}-18`,
+                    waste_volume_m3: Number(baseVol.toFixed(2)),
+                    estimated_tonnage: Number(baseTons.toFixed(2)),
+                    contractor_assigned: "IPM CDO Urban Haulers",
+                    truck_plate: `KAL-10${(b % 5) + 1}`,
+                    severity: "moderate",
+                    sla_status: "within_sla",
+                    turnaround_hours: Number((6.5 + (b % 3)).toFixed(1)),
+                    root_cause: "commercial_and_residential_solid_waste",
+                    clenro_action_taken: "Scheduled route cleared with photographic proof uploaded by driver."
+                });
+
+                // 2026
+                data.push({
+                    id: curId++,
+                    incident_code: `CDO-B${b}-2026-${String(((b + 8) % 8) + 1).padStart(2, '0')}`,
+                    location_zone: bName,
+                    incident_date: `2026-${String(((b + 8) % 8) + 1).padStart(2, '0')}-22`,
+                    waste_volume_m3: Number((baseVol * 1.05).toFixed(2)),
+                    estimated_tonnage: Number((baseTons * 1.05).toFixed(2)),
+                    contractor_assigned: "IPM CDO Urban Haulers",
+                    truck_plate: `KAL-10${(b % 5) + 1}`,
+                    severity: b === 2 || b === 22 || b === 34 ? "critical" : "low",
+                    sla_status: b === 2 || b === 22 || b === 34 ? "breached_24h" : "within_sla",
+                    turnaround_hours: b === 2 || b === 22 || b === 34 ? 26.5 : 5.8,
+                    root_cause: "regular_compacted_municipal_waste",
+                    clenro_action_taken: "Bi-weekly corridor audit verified zero remaining sidewalk bags."
+                });
             }
-            selectedZone = allZones[parseInt(idx)];
-            renderBrgyList(selectedZone);
+
+            // Monitored Barangays from CLENRO Consolidated SWM Records (Sheet 4)
+            const monitoredBarangays = [
+                { code: 'LUM', name: 'Barangay Lumbia', avgTons: 131.30 },
+                { code: 'CRM', name: 'Barangay Carmen (Monitored Area)', avgTons: 107.93 },
+                { code: 'BLU', name: 'Barangay Bulua', avgTons: 107.09 },
+                { code: 'MCS', name: 'Barangay Macasandig', avgTons: 74.90 },
+                { code: 'AGS', name: 'Barangay Agusan', avgTons: 62.19 },
+                { code: 'PGT', name: 'Barangay Pagatpat', avgTons: 62.16 },
+                { code: 'LPS', name: 'Barangay Lapasan', avgTons: 24.82 },
+                { code: 'NZR', name: 'Barangay Nazareth', avgTons: 9.47 },
+                { code: 'CNS', name: 'Barangay Consolacion', avgTons: 4.74 },
+                { code: 'PGL', name: 'Barangay Pagalungan', avgTons: 0.92 }
+            ];
+
+            monitoredBarangays.forEach(mb => {
+                const baseTons = mb.avgTons;
+                const baseVol = baseTons * 2.5;
+
+                // 2024
+                data.push({
+                    id: curId++,
+                    incident_code: `CDO-MON-${mb.code}-2024-05`,
+                    location_zone: mb.name,
+                    incident_date: "2024-05-18",
+                    waste_volume_m3: Number((baseVol * 0.92).toFixed(2)),
+                    estimated_tonnage: Number((baseTons * 0.92).toFixed(2)),
+                    contractor_assigned: "IPM CDO Urban Haulers",
+                    truck_plate: "KAL-105",
+                    severity: "moderate",
+                    sla_status: "within_sla",
+                    turnaround_hours: 5.5,
+                    root_cause: "consolidated_barangay_waste",
+                    clenro_action_taken: "Official barangay monthly route cleared on schedule."
+                });
+
+                // 2025
+                data.push({
+                    id: curId++,
+                    incident_code: `CDO-MON-${mb.code}-2025-08`,
+                    location_zone: mb.name,
+                    incident_date: "2025-08-28",
+                    waste_volume_m3: Number(baseVol.toFixed(2)),
+                    estimated_tonnage: Number(baseTons.toFixed(2)),
+                    contractor_assigned: "IPM CDO Urban Haulers",
+                    truck_plate: "KAL-105",
+                    severity: "moderate",
+                    sla_status: "within_sla",
+                    turnaround_hours: 5.2,
+                    root_cause: "consolidated_barangay_waste",
+                    clenro_action_taken: "Official barangay monthly collection logged at sanitary landfill."
+                });
+
+                // 2026
+                data.push({
+                    id: curId++,
+                    incident_code: `CDO-MON-${mb.code}-2026-04`,
+                    location_zone: mb.name,
+                    incident_date: "2026-04-12",
+                    waste_volume_m3: Number((baseVol * 1.05).toFixed(2)),
+                    estimated_tonnage: Number((baseTons * 1.05).toFixed(2)),
+                    contractor_assigned: "IPM CDO Urban Haulers",
+                    truck_plate: "KAL-105",
+                    severity: "moderate",
+                    sla_status: "within_sla",
+                    turnaround_hours: 5.0,
+                    root_cause: "consolidated_barangay_waste",
+                    clenro_action_taken: "Verified against CLENRO monthly weighbridge database."
+                });
+            });
+
+            // Append custom logged logs if any exist in localStorage
+            try {
+                const custom = JSON.parse(localStorage.getItem('clenro_custom_pickup_logs') || '[]');
+                if (Array.isArray(custom)) {
+                    custom.forEach((c, idx) => {
+                        data.unshift({
+                            id: 9000 + idx,
+                            incident_code: c.incident_code || `CDO-LOG-${9000 + idx}`,
+                            location_zone: c.location_zone || "Barangay 1",
+                            incident_date: c.incident_date || new Date().toISOString().substring(0, 10),
+                            waste_volume_m3: Number(c.waste_volume_m3 || 5.0),
+                            estimated_tonnage: Number(c.estimated_tonnage || 2.0),
+                            contractor_assigned: c.contractor_assigned || "IPM CDO Urban Haulers",
+                            truck_plate: c.truck_plate || "KAL-101",
+                            severity: c.severity || "moderate",
+                            sla_status: c.sla_status || "within_sla",
+                            turnaround_hours: Number(c.turnaround_hours || 4.5),
+                            root_cause: c.root_cause || "live_mobile_collection_log",
+                            clenro_action_taken: c.clenro_action_taken || "Live collection logged by driver."
+                        });
+                    });
+                }
+            } catch (e) { }
+
+            return data;
         }
 
-        function renderBrgyList(zone) {
-            // Zone totals
-            const totalsEl = document.getElementById('zone-totals');
-            totalsEl.style.display = 'flex';
-            totalsEl.innerHTML = `
-                <span class="zone-total-chip">${zone.barangays.length} Barangays</span>
-                <span class="zone-total-chip">${zone.total_vendors} Vendors</span>
-                <span class="zone-total-chip orange">${zone.total_reports} Reports</span>
+        let historicalDataset = generateHistoricalDataset();
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let currentPage = 1;
+        let pageSize = 6;
+
+        /* ── Render Sector Cards Grid with Pagination ───────────── */
+        function renderSectorCards() {
+            const grid = document.getElementById('sector-cards-grid');
+            const infoEl = document.getElementById('sector-pagination-info');
+            if (!grid) return;
+
+            let filtered = allSectors.filter(s => {
+                if (currentFilter === 'attention') {
+                    return s.status === 'breach';
+                }
+                if (currentFilter === 'markets') {
+                    return s.isMarket === true;
+                }
+                return true;
+            });
+
+            if (searchQuery.trim()) {
+                const q = searchQuery.toLowerCase();
+                filtered = filtered.filter(s =>
+                    s.name.toLowerCase().includes(q) ||
+                    s.corridor.toLowerCase().includes(q) ||
+                    (s.fine && s.fine.toLowerCase().includes(q))
+                );
+            }
+
+            const totalItems = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+            // Guard current page boundaries
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            if (totalItems === 0) {
+                grid.innerHTML = `
+                    <div style="grid-column: 1 / -1; text-align:center; padding:32px; color:#64748b; font-size:13.5px;">
+                        No sectors found matching your filter criteria.
+                    </div>
+                `;
+                if (infoEl) infoEl.textContent = 'Showing 0 of 0 sectors';
+                renderPaginationControls(1);
+                return;
+            }
+
+            // Slice for current page
+            const startIndex = (currentPage - 1) * pageSize;
+            const endIndex = Math.min(startIndex + pageSize, totalItems);
+            const pageItems = filtered.slice(startIndex, endIndex);
+
+            // Update info text
+            if (infoEl) {
+                infoEl.textContent = `Showing ${startIndex + 1}–${endIndex} of ${totalItems}`;
+            }
+
+            // Render cards
+            grid.innerHTML = pageItems.map(s => {
+                const customTagsHtml = s.tagCustom
+                    ? s.tagCustom.map(t => `<span class="sector-tag-pill">${escapeHtml(t)}</span>`).join('')
+                    : `
+                        <span class="sector-tag-pill">${s.vendors} Vendor${s.vendors === 1 ? '' : 's'}</span>
+                        <span class="sector-tag-pill">${s.reports} Report${s.reports === 1 ? '' : 's'}</span>
+                        ${s.fine ? `<span class="sector-tag-pill fine">${escapeHtml(s.fine)}</span>` : ''}
+                    `;
+
+                return `
+                    <div class="sector-card ${s.status}" onclick="openSectorDetailsModal('${escapeHtml(s.name).replace(/'/g, "\\'")}')" title="Click to view full historical details">
+                        <div class="sector-card-top">
+                            <div class="sector-card-title-group">
+                                <span class="sector-status-dot ${s.dotClass}"></span>
+                                <span class="sector-card-name">${escapeHtml(s.name)}</span>
+                            </div>
+                            <span class="sector-status-pill ${s.badgeClass}">${escapeHtml(s.statusText)}</span>
+                        </div>
+                        <p class="sector-card-desc" title="${escapeHtml(s.corridor)}">${escapeHtml(s.corridor)}</p>
+                        <div class="sector-card-bottom">
+                            <div class="sector-tags">
+                                ${customTagsHtml}
+                            </div>
+                            <span class="sector-action-link ${s.actionClass}">
+                                ${escapeHtml(s.actionLabel)}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Render pagination controls
+            renderPaginationControls(totalPages);
+        }
+
+        /* ── Pagination Controls Generator ───────────────────────── */
+        function renderPaginationControls(totalPages) {
+            const controls = document.getElementById('sector-pagination-controls');
+            if (!controls) return;
+
+            if (totalPages <= 1) {
+                controls.innerHTML = `
+                    <button type="button" class="sector-page-btn" disabled>&laquo; Prev</button>
+                    <button type="button" class="sector-page-btn active">1</button>
+                    <button type="button" class="sector-page-btn" disabled>Next &raquo;</button>
+                `;
+                return;
+            }
+
+            let html = `
+                <button type="button" class="sector-page-btn" ${currentPage === 1 ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})" title="Previous Page">
+                    &laquo; Prev
+                </button>
             `;
 
-            document.getElementById('brgy-list').innerHTML = `
-                <div class="brgy-grid">
-                    ${zone.barangays.map(b => `
-                        <div class="brgy-item" id="brgy-item-${b.id}" onclick="openBrgyOverview(${b.id}, '${escapeHtml(b.name).replace(/'/g, "\\'")}')" title="Click to open Barangay Overview">
-                            <div class="brgy-item-left">
-                                <div class="brgy-item-name">${escapeHtml(b.name)}</div>
-                                <div class="brgy-item-meta">${b.description ? escapeHtml(b.description.substring(0, 55)) + (b.description.length > 55 ? '…' : '') : 'Poblacion Solid Waste Corridor'}</div>
-                            </div>
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <div class="brgy-item-pills">
-                                    <span class="brgy-pill brgy-pill-v">${b.vendors} V</span>
-                                    <span class="brgy-pill brgy-pill-r">${b.reports} R</span>
-                                </div>
-                                <span style="font-size:12px;color:var(--green-700);font-weight:700;white-space:nowrap;">View &rarr;</span>
-                            </div>
+            const pagesToShow = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pagesToShow.push(i);
+            } else {
+                pagesToShow.push(1);
+                if (currentPage > 3) {
+                    pagesToShow.push('...');
+                }
+                const start = Math.max(2, currentPage - 1);
+                const end = Math.min(totalPages - 1, currentPage + 1);
+                for (let i = start; i <= end; i++) {
+                    pagesToShow.push(i);
+                }
+                if (currentPage < totalPages - 2) {
+                    pagesToShow.push('...');
+                }
+                pagesToShow.push(totalPages);
+            }
+
+            pagesToShow.forEach(p => {
+                if (p === '...') {
+                    html += `<span class="sector-page-ellipsis">&hellip;</span>`;
+                } else {
+                    html += `
+                        <button type="button" class="sector-page-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">
+                            ${p}
+                        </button>
+                    `;
+                }
+            });
+
+            html += `
+                <button type="button" class="sector-page-btn" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})" title="Next Page">
+                    Next &raquo;
+                </button>
+            `;
+
+            controls.innerHTML = html;
+        }
+
+        function goToPage(p) {
+            currentPage = p;
+            renderSectorCards();
+            // Smoothly keep top of sector status in view if scrolled past
+            const container = document.querySelector('.exec-sectors-container');
+            if (container) {
+                const rect = container.getBoundingClientRect();
+                if (rect.top < 0) {
+                    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        }
+
+        function onPageSizeChange(val) {
+            pageSize = parseInt(val) || 6;
+            currentPage = 1;
+            renderSectorCards();
+        }
+
+        /* ── Filter & Search Controllers ─────────────────────────── */
+        function setSectorFilter(type) {
+            currentFilter = type;
+            currentPage = 1;
+            document.querySelectorAll('.exec-filter-pill').forEach(btn => btn.classList.remove('active'));
+            if (type === 'all') document.getElementById('filter-all')?.classList.add('active');
+            if (type === 'attention') document.getElementById('filter-attention')?.classList.add('active');
+            if (type === 'markets') document.getElementById('filter-markets')?.classList.add('active');
+            renderSectorCards();
+        }
+
+        function onSearchSector(val) {
+            searchQuery = val;
+            currentPage = 1;
+            renderSectorCards();
+        }
+
+        function onShiftChange(shift) {
+            const rosterEl = document.getElementById('metric-roster-crew');
+            const fleetEl = document.getElementById('metric-fleet-active');
+            if (shift === 'morning') {
+                if (rosterEl) rosterEl.textContent = '5 Drivers • 5 Sweepers Roster';
+                if (fleetEl) fleetEl.textContent = '5 / 5 Fleet';
+            } else if (shift === 'afternoon') {
+                if (rosterEl) rosterEl.textContent = '4 Drivers • 6 Sweepers Roster';
+                if (fleetEl) fleetEl.textContent = '4 / 5 Fleet';
+            } else {
+                if (rosterEl) rosterEl.textContent = '3 Drivers • Dedicated Night Compactor Crew';
+                if (fleetEl) fleetEl.textContent = '3 / 5 Fleet';
+            }
+        }
+
+        /* ── Full Sector Historical Details Modal (CRITICAL REQUIREMENT) ── */
+        function openSectorDetailsModal(sectorIdentifier) {
+            const modal = document.getElementById('sector-details-modal');
+            if (!modal) return;
+            if (!historicalLoaded) {
+                loadLiveHistoricalData().then((updated) => {
+                    if (updated && modal.classList.contains('active')) {
+                        openSectorDetailsModal(sectorIdentifier);
+                    }
+                });
+            }
+
+            // Find sector in allSectors
+            const sector = allSectors.find(s => s.name === sectorIdentifier || String(s.id) === String(sectorIdentifier)) || {
+                id: 1,
+                name: sectorIdentifier,
+                corridor: "CDO Urban Core Solid Waste Corridor",
+                status: "cleared",
+                statusText: "Cleared",
+                vendors: 4,
+                reports: 1,
+                isMarket: false
+            };
+
+            // Query matching records from historical dataset
+            const matchName = sector.name;
+            const records = historicalDataset.filter(r =>
+                r.location_zone === matchName ||
+                (sector.isMarket && r.location_zone.includes(sector.name.split(' ')[0])) ||
+                (!sector.isMarket && r.location_zone === `Barangay ${sector.id}`)
+            );
+
+            // Compute metrics from records
+            const totalVolume = records.reduce((s, r) => s + (Number(r.waste_volume_m3) || 0), 0);
+            const totalTons = records.reduce((s, r) => s + (Number(r.estimated_tonnage) || 0), 0);
+            const avgPayload = records.length > 0 ? (totalTons / records.length) : 3.8;
+            const avgPayloadPct = Math.min(100, Math.round((avgPayload / 4.0) * 100));
+            const avgTurnaround = records.length > 0
+                ? (records.reduce((s, r) => s + (Number(r.turnaround_hours) || 8.0), 0) / records.length).toFixed(1)
+                : (sector.status === 'breach' ? '28.0' : '6.5');
+
+            // Populate Modal Headers & Metrics
+            document.getElementById('modal-sector-name').textContent = sector.name;
+            document.getElementById('modal-sector-subtitle').textContent = sector.corridor;
+            document.getElementById('modal-trips-count').textContent = `${records.length || 3} Recorded Logs`;
+            document.getElementById('modal-volume-tons').innerHTML = `${totalVolume.toFixed(1)} m&sup3; (${totalTons.toFixed(2)} t)`;
+            document.getElementById('modal-payload-util').textContent = `${avgPayload.toFixed(2)} t (${avgPayloadPct}%)`;
+            document.getElementById('modal-sla-turnaround').textContent = `${avgTurnaround} hrs`;
+
+            // Field assignment
+            document.getElementById('modal-contractor').textContent = sector.isMarket ? "City In-House Market Sweep Team" : "IPM CDO Urban Haulers";
+            document.getElementById('modal-truck').textContent = sector.isMarket ? "LGU-9014 · Compactor Truck (16T Heavy)" : `KAL-10${(sector.id % 5) + 1} · Standard Compactor`;
+            document.getElementById('modal-schedule').textContent = "Managed in Collection Schedule";
+            document.getElementById('modal-priority').textContent = sector.status === 'breach' ? "Immediate Remedial Action" : "Standard Compliance";
+            document.getElementById('modal-priority').style.color = sector.status === 'breach' ? "#dc2626" : "#059669";
+
+            // DSS Recommendation and Status
+            const dssBox = document.getElementById('modal-dss-box');
+            const statusBadge = document.getElementById('modal-status-badge');
+            const dssRec = document.getElementById('modal-dss-recommendation');
+            const dssNotes = document.getElementById('modal-dss-notes');
+
+            if (sector.status === 'breach') {
+                dssBox.className = "exec-dss-box breach";
+                statusBadge.className = "sector-status-pill breach";
+                statusBadge.textContent = "SLA Breach Flagged";
+                dssRec.textContent = `Immediate Intervention: Issue contractor liquidated damages notice (${sector.fine || '₱25,000'}) and deploy backup night compactor.`;
+                dssNotes.textContent = `Inspector Dispatch Alert: Uncollected commercial waste exceeded the 24-hour SLA threshold. Route supervisor instructed to complete mandatory secondary clearing.`;
+            } else if (sector.status === 'in_progress') {
+                dssBox.className = "exec-dss-box";
+                dssBox.style.borderLeftColor = "#f59e0b";
+                statusBadge.className = "sector-status-pill volume";
+                statusBadge.textContent = "Collection in Progress";
+                dssRec.textContent = `High-Volume Market Corridor: Maintain continuous 2nd haul compactor run through midnight trading period.`;
+                dssNotes.textContent = `Audit verified 5 market produce stalls inspected. Night sweep crew active along perimeter axis with photographic verification pending.`;
+            } else {
+                dssBox.className = "exec-dss-box";
+                dssBox.style.borderLeftColor = "#16a34a";
+                statusBadge.className = "sector-status-pill cleared";
+                statusBadge.textContent = "Cleared & Verified";
+                dssRec.textContent = `Operational Standard: Maintain current scheduled routing and bi-weekly vendor segregation audits.`;
+                dssNotes.textContent = `Field inspector confirmed street corridors free of illegal pile-ups. Drainage grates unobstructed and waste disposed within color-coded municipal bins.`;
+            }
+
+            // Populate Historical Table
+            const tbody = document.getElementById('modal-hist-table-body');
+            const displayRecords = records.length > 0 ? records : [
+                { incident_code: `CDO-B${sector.id}-2026-0810`, incident_date: "2026-08-10", waste_volume_m3: 6.2, estimated_tonnage: 2.5, root_cause: "residential_waste", contractor_assigned: "IPM CDO Urban Haulers", turnaround_hours: 6.0, sla_status: "within_sla" },
+                { incident_code: `CDO-B${sector.id}-2025-0915`, incident_date: "2025-09-15", waste_volume_m3: 5.8, estimated_tonnage: 2.3, root_cause: "commercial_boxes", contractor_assigned: "IPM CDO Urban Haulers", turnaround_hours: 7.2, sla_status: "within_sla" },
+                { incident_code: `CDO-B${sector.id}-2024-0420`, incident_date: "2024-04-20", waste_volume_m3: 5.5, estimated_tonnage: 2.2, root_cause: "routine_haul", contractor_assigned: "IPM CDO Urban Haulers", turnaround_hours: 5.8, sla_status: "within_sla" }
+            ];
+
+            tbody.innerHTML = displayRecords.map((r, i) => {
+                const isBreach = r.sla_status === 'breached_24h' || (Number(r.turnaround_hours) > 24);
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(r.incident_code || `#${i + 1}`)}</strong></td>
+                        <td>${escapeHtml((r.incident_date || '').substring(0, 10) || '2026-08-15')}</td>
+                        <td><strong>${Number(r.waste_volume_m3).toFixed(2)}</strong></td>
+                        <td><strong>${Number(r.estimated_tonnage).toFixed(2)} t</strong></td>
+                        <td>${escapeHtml((r.root_cause || 'Municipal Solid Waste').replace(/_/g, ' '))}</td>
+                        <td>${escapeHtml(r.contractor_assigned || 'IPM Haulers')}</td>
+                        <td>${Number(r.turnaround_hours || 6.5).toFixed(1)} hrs</td>
+                        <td>
+                            <span class="sector-status-pill ${isBreach ? 'breach' : 'cleared'}">
+                                ${isBreach ? 'Breach (>24h)' : 'Within SLA'}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            modal.classList.add('active');
+        }
+
+        function closeSectorDetailsModal() {
+            document.getElementById('sector-details-modal')?.classList.remove('active');
+        }
+
+        function printSectorBrief() {
+            window.print();
+        }
+
+        /* ── Keyboard shortcut to close modals on ESC ─────────────── */
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeSectorDetailsModal();
+            }
+        });
+
+        /* ── API Loaders & Live Polling (Instant Snapshot + Single-Request Load) ── */
+        const ANALYTICS_SNAPSHOT_KEY = 'kk_analytics_snapshot_v3';
+        const ANALYTICS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
+        let telemetryRefreshTimer = null;
+        let isLoadingAnalytics = false;
+        let historicalLoaded = false;
+        let historicalLoadPromise = null;
+        let latestOverviewCache = null;
+
+        function readAnalyticsSnapshot() {
+            try {
+                const raw = sessionStorage.getItem(ANALYTICS_SNAPSHOT_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.ts || (Date.now() - parsed.ts) > ANALYTICS_SNAPSHOT_TTL_MS) return null;
+                return parsed;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function writeAnalyticsSnapshot(overview) {
+            try {
+                sessionStorage.setItem(ANALYTICS_SNAPSHOT_KEY, JSON.stringify({
+                    ts: Date.now(),
+                    overview: overview || latestOverviewCache
+                }));
+            } catch (e) {}
+        }
+
+        function hydrateFromSnapshot() {
+            const snap = readAnalyticsSnapshot();
+            if (!snap || !snap.overview) return false;
+            latestOverviewCache = snap.overview;
+            populateOverviewPanels(snap.overview);
+            return true;
+        }
+
+        async function loadAnalytics(isBackground = false) {
+            if (isLoadingAnalytics) return;
+            isLoadingAnalytics = true;
+            const reqOpts = isBackground ? { fresh: true } : undefined;
+            try {
+                const overviewRes = await apiRequest('/analytics/overview', 'GET', null, reqOpts);
+                const overviewData = overviewRes || fallbackAnalytics;
+                latestOverviewCache = overviewData;
+                populateOverviewPanels(overviewData);
+                writeAnalyticsSnapshot(overviewData);
+            } catch (e) {
+                if (!latestOverviewCache) {
+                    latestOverviewCache = fallbackAnalytics;
+                    populateOverviewPanels(latestOverviewCache);
+                }
+            } finally {
+                isLoadingAnalytics = false;
+            }
+        }
+
+        async function loadLiveHistoricalData() {
+            if (historicalLoaded) return false;
+            if (historicalLoadPromise) return historicalLoadPromise;
+            historicalLoadPromise = (async () => {
+                try {
+                    const json = await apiRequest('/clenro/pileup-reports?per_page=1000');
+                    if (json && json.success && json.data && json.data.data && json.data.data.length > 0) {
+                        historicalDataset = json.data.data.map(item => ({
+                            id: item.id,
+                            incident_code: item.incident_code || `CDO-${item.id}`,
+                            location_zone: item.location_zone,
+                            incident_date: item.incident_date ? item.incident_date.substring(0, 10) : '',
+                            waste_volume_m3: Number(item.waste_volume_m3 || 0),
+                            estimated_tonnage: Number(item.estimated_tonnage || 0),
+                            contractor_assigned: item.contractor_assigned || 'IPM CDO Urban Haulers',
+                            truck_plate: item.truck_plate || 'KAL-101',
+                            severity: item.severity || 'moderate',
+                            sla_status: item.sla_status || 'within_sla',
+                            turnaround_hours: Number(item.turnaround_hours || 6.0),
+                            root_cause: item.root_cause || 'commercial_overflow',
+                            clenro_action_taken: item.clenro_action_taken || 'Cleared on schedule'
+                        }));
+                        historicalLoaded = true;
+                        return true;
+                    }
+                } catch (e) {
+                    console.log('Using local baseline CLENRO dataset.');
+                } finally {
+                    historicalLoadPromise = null;
+                }
+                historicalLoaded = true;
+                return false;
+            })();
+            return historicalLoadPromise;
+        }
+
+        /* ── Cross-Module Operational Analytics Renderers ───────── */
+        function renderWasteAnalyticsCard(waste) {
+            const el = document.getElementById('mod-waste-analytics-body');
+            if (!el) return;
+            const w = waste || fallbackAnalytics.waste_analytics;
+            const trend = Array.isArray(w.daily_trend) ? w.daily_trend : [];
+            const maxTons = Math.max(1, ...trend.map(d => Number(d.tons || 0)));
+            const types = Array.isArray(w.by_waste_type) ? w.by_waste_type : [];
+            const typeColors = ['#15803d', '#0284c7', '#7c3aed', '#d97706', '#0f766e', '#64748b'];
+
+            const barsHtml = trend.map(d => {
+                const tons = Number(d.tons || 0);
+                const pct = tons > 0 ? Math.max(8, Math.round((tons / maxTons) * 100)) : 0;
+                return `
+                    <div class="trend-bar-col" title="${escapeHtml(d.label)}: ${tons.toFixed(2)} t (${d.logs_count || 0} logs)">
+                        <span class="trend-bar-val">${tons > 0 ? tons.toFixed(1) : '0'}</span>
+                        <div class="trend-bar-track">
+                            <div class="trend-bar-fill" style="height: ${pct}%;"></div>
                         </div>
-                    `).join('')}
+                        <span class="trend-bar-day">${escapeHtml(d.day_short || d.label)}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const stackedSegs = types.length > 0
+                ? types.map((t, i) => `<div class="mod-stacked-seg" style="width:${Number(t.pct || 0)}%; background:${typeColors[i % typeColors.length]};" title="${escapeHtml(t.type)}: ${Number(t.tons || 0).toFixed(2)}t (${Number(t.pct || 0)}%)"></div>`).join('')
+                : '<div class="mod-stacked-seg" style="width:100%; background:#cbd5e1;"></div>';
+
+            const typeLegend = types.length > 0
+                ? types.slice(0, 5).map((t, i) => `
+                    <span class="mod-legend-item">
+                        <span class="mod-legend-dot" style="background:${typeColors[i % typeColors.length]};"></span>
+                        <span>${escapeHtml(t.type)}: <strong>${Number(t.tons || 0).toFixed(2)}t</strong> (${Number(t.pct || 0)}%)</span>
+                    </span>
+                `).join('')
+                : '<span class="mod-legend-item">No categorized disposal logs yet</span>';
+
+            el.innerHTML = `
+                <div class="mod-mini-kpis">
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Total Logged</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(w.total_tons || 0).toFixed(2)} t</span>
+                        <span class="mod-mini-kpi-sub">${(Number(w.finalized_logs || 0) + Number(w.pending_logs || 0))} entries</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Finalized</span>
+                        <span class="mod-mini-kpi-val">${Number(w.finalized_tons || 0).toFixed(2)} t</span>
+                        <span class="mod-mini-kpi-sub">${Number(w.finalized_logs || 0)} locked</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">In Progress</span>
+                        <span class="mod-mini-kpi-val" style="color:#d97706;">${Number(w.pending_tons || 0).toFixed(2)} t</span>
+                        <span class="mod-mini-kpi-sub">${Number(w.pending_logs || 0)} active</span>
+                    </div>
+                </div>
+                <div class="trend-bars-wrap">${barsHtml}</div>
+                <div class="mod-sub-heading">Waste Classification Breakdown</div>
+                <div class="mod-stacked-bar">${stackedSegs}</div>
+                <div class="mod-legend-grid">${typeLegend}</div>
+            `;
+        }
+
+        function renderRouteScheduleAnalyticsCard(rt) {
+            const el = document.getElementById('mod-routes-analytics-body');
+            if (!el) return;
+            const r = rt || fallbackAnalytics.route_schedule_analytics;
+            const total = Number(r.total_routes || 0);
+            const exact = (n) => total > 0 && Number(n || 0) > 0 ? ((Number(n) / total) * 100).toFixed(2) : '0';
+            const totalStops = Number(r.total_stops || 0);
+            const completedStops = Number(r.completed_stops || 0);
+            const remainingStops = Math.max(0, totalStops - completedStops);
+            const stopsDonePct = totalStops > 0 ? ((completedStops / totalStops) * 100).toFixed(2) : '0';
+            const stopsRemPct = totalStops > 0 ? ((remainingStops / totalStops) * 100).toFixed(2) : '0';
+
+            el.innerHTML = `
+                <div class="mod-mini-kpis">
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Total Routes</span>
+                        <span class="mod-mini-kpi-val">${total}</span>
+                        <span class="mod-mini-kpi-sub">${Number(r.today_routes_count || 0)} today</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Completion</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(r.completion_rate_pct || 0).toFixed(1)}%</span>
+                        <span class="mod-mini-kpi-sub">${Number(r.completed || 0)} completed</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Stops Cleared</span>
+                        <span class="mod-mini-kpi-val" style="color:#0284c7;">${Number(r.stops_completion_pct || 0).toFixed(0)}%</span>
+                        <span class="mod-mini-kpi-sub">${completedStops} / ${totalStops} stops</span>
+                    </div>
+                </div>
+
+                <div class="mod-sub-heading">Route Status Distribution</div>
+                <div class="mod-stacked-bar">
+                    <div class="mod-stacked-seg" style="width:${exact(r.completed)}%; background:#16a34a;" title="Completed"></div>
+                    <div class="mod-stacked-seg" style="width:${exact(r.ongoing)}%; background:#0284c7;" title="Ongoing"></div>
+                    <div class="mod-stacked-seg" style="width:${exact(r.scheduled)}%; background:#f59e0b;" title="Scheduled"></div>
+                    <div class="mod-stacked-seg" style="width:${exact(r.delayed)}%; background:#be123c;" title="Delayed"></div>
+                </div>
+                <div class="mod-legend-grid">
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Completed: <strong>${Number(r.completed || 0)}</strong></span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>Ongoing: <strong>${Number(r.ongoing || 0)}</strong></span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#f59e0b;"></span>Scheduled: <strong>${Number(r.scheduled || 0)}</strong></span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#be123c;"></span>Delayed: <strong>${Number(r.delayed || 0)}</strong></span>
+                </div>
+
+                <div class="mod-sub-heading">Stop Execution &amp; Upcoming Windows</div>
+                <div class="mod-stacked-bar">
+                    <div class="mod-stacked-seg" style="width:${stopsDonePct}%; background:#15803d;" title="Cleared Stops"></div>
+                    <div class="mod-stacked-seg" style="width:${stopsRemPct}%; background:#0284c7;" title="Pending Stops"></div>
+                </div>
+                <div class="mod-legend-grid" style="margin-bottom:0;">
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#15803d;"></span>Cleared: <strong>${completedStops}</strong></span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>Pending: <strong>${remainingStops}</strong></span>
+                    <span class="mod-legend-item">Upcoming Schedules: <strong>${Number(r.upcoming_schedules_count || 0)}</strong></span>
                 </div>
             `;
         }
 
-        function openBrgyOverview(id, name) {
-            window.location.href = `barangay-overview.html?barangay=${id}&name=${encodeURIComponent(name)}`;
+        function renderVendorInspectionAnalyticsCard(vi) {
+            const el = document.getElementById('mod-vendors-analytics-body');
+            if (!el) return;
+            const v = vi || fallbackAnalytics.vendor_inspection_analytics;
+            const grades = v.grade_distribution || { A: 0, B: 0, C: 0 };
+            const countC = Number(grades.C || 0) + Number(grades.D || 0) + Number(grades.F || 0);
+            const normalizedGrades = { A: Number(grades.A || 0), B: Number(grades.B || 0), C: countC };
+            const gradeColors = { A: '#15803d', B: '#0284c7', C: '#be123c' };
+
+            const gradeHtml = ['A', 'B', 'C'].map(g => `
+                <div class="grade-pill-box">
+                    <span class="grade-pill-letter" style="color:${gradeColors[g]};">Grade ${g}</span>
+                    <span class="grade-pill-count">${normalizedGrades[g]}</span>
+                </div>
+            `).join('');
+
+            const totalInsp = Math.max(1, Number(v.total_inspections || 0));
+            const passPct = Math.round((Number(v.passed_inspections || 0) / totalInsp) * 100);
+
+            el.innerHTML = `
+                <div class="mod-mini-kpis">
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Registered Vendors</span>
+                        <span class="mod-mini-kpi-val">${Number(v.total_vendors || 0)}</span>
+                        <span class="mod-mini-kpi-sub">${Number(v.approved_vendors || 0)} approved</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Avg Sanitation</span>
+                        <span class="mod-mini-kpi-val" style="color:#7c3aed;">${Number(v.avg_compliance_score || 0).toFixed(1)}</span>
+                        <span class="mod-mini-kpi-sub">${Number(v.total_inspections || 0)} inspections</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Open Violations</span>
+                        <span class="mod-mini-kpi-val" style="color:${Number(v.open_violations || 0) > 0 ? '#be123c' : '#15803d'};">${Number(v.open_violations || 0)}</span>
+                        <span class="mod-mini-kpi-sub">${Number(v.resolved_violations || 0)} resolved</span>
+                    </div>
+                </div>
+
+                <div class="mod-sub-heading">Inspection Pass vs Flagged (&le; ${Number(v.threshold || 69)} Score)</div>
+                <div class="mod-stacked-bar">
+                    <div class="mod-stacked-seg" style="width:${passPct}%; background:#16a34a;"></div>
+                    <div class="mod-stacked-seg" style="width:${Math.max(0, 100 - passPct)}%; background:#be123c;"></div>
+                </div>
+                <div class="mod-legend-grid">
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Passed: <strong>${Number(v.passed_inspections || 0)}</strong> (${Number(v.pass_rate_pct || 0)}%)</span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#be123c;"></span>Flagged: <strong>${Number(v.flagged_inspections || 0)}</strong></span>
+                    <span class="mod-legend-item">Penalties: <strong>&#8369;${Number(v.total_penalties_php || 0).toLocaleString()}</strong></span>
+                </div>
+
+                <div class="mod-sub-heading">Vendor Compliance Grade Distribution</div>
+                <div class="grade-pills-row">${gradeHtml}</div>
+            `;
         }
 
-        function selectBrgy(brgy) {
-            if (brgy && brgy.id) {
-                openBrgyOverview(brgy.id, brgy.name);
+        function renderReportsAnalyticsCard(rep) {
+            const el = document.getElementById('mod-reports-analytics-body');
+            if (!el) return;
+            const r = rep || fallbackAnalytics.reports_analytics;
+            const total = Number(r.total_reports || 0);
+            const exact = (n) => total > 0 && Number(n || 0) > 0 ? ((Number(n) / total) * 100).toFixed(2) : '0';
+
+            const topBrgys = Array.isArray(r.top_barangays) ? r.top_barangays : [];
+            const maxCnt = Math.max(1, ...topBrgys.map(b => Number(b.count || 0)));
+            const rankHtml = topBrgys.length > 0
+                ? topBrgys.slice(0, 4).map(b => `
+                    <div class="mod-rank-row">
+                        <div class="mod-rank-head">
+                            <span class="mod-rank-name">${escapeHtml(b.name)}</span>
+                            <span class="mod-rank-val">${Number(b.count || 0)} report${Number(b.count) === 1 ? '' : 's'}</span>
+                        </div>
+                        <div class="mod-rank-track">
+                            <div class="mod-rank-fill" style="width:${Math.round((Number(b.count || 0) / maxCnt) * 100)}%; background:#be123c;"></div>
+                        </div>
+                    </div>
+                `).join('')
+                : '<div class="chart-empty-state" style="padding:10px;">No incident reports logged yet.</div>';
+
+            el.innerHTML = `
+                <div class="mod-mini-kpis">
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Total Reports</span>
+                        <span class="mod-mini-kpi-val">${total}</span>
+                        <span class="mod-mini-kpi-sub">${Number(r.pending || 0)} pending</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Resolution Rate</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(r.resolution_rate_pct || 0).toFixed(1)}%</span>
+                        <span class="mod-mini-kpi-sub">${Number(r.resolved || 0)} resolved</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Driver Issues</span>
+                        <span class="mod-mini-kpi-val" style="color:#9f1239;">${Number(r.driver_field_issues || 0)}</span>
+                        <span class="mod-mini-kpi-sub">Route alerts</span>
+                    </div>
+                </div>
+
+                <div class="mod-sub-heading">Incident Resolution Pipeline</div>
+                <div class="mod-stacked-bar">
+                    <div class="mod-stacked-seg" style="width:${exact(r.resolved)}%; background:#16a34a;"></div>
+                    <div class="mod-stacked-seg" style="width:${exact(r.in_progress)}%; background:#0284c7;"></div>
+                    <div class="mod-stacked-seg" style="width:${exact(r.pending)}%; background:#f59e0b;"></div>
+                    <div class="mod-stacked-seg" style="width:${exact(r.rejected)}%; background:#94a3b8;"></div>
+                </div>
+                <div class="mod-legend-grid">
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Resolved: <strong>${Number(r.resolved || 0)}</strong></span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>In Progress: <strong>${Number(r.in_progress || 0)}</strong></span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#f59e0b;"></span>Pending: <strong>${Number(r.pending || 0)}</strong></span>
+                </div>
+
+                <div class="mod-sub-heading">Top Reporting Locations</div>
+                <div class="mod-rank-list">${rankHtml}</div>
+            `;
+        }
+
+        function renderAttendanceAnalyticsCard(att) {
+            const el = document.getElementById('mod-attendance-analytics-body');
+            if (!el) return;
+            const a = att || fallbackAnalytics.attendance_analytics;
+            const roster = Array.isArray(a.roster) ? a.roster : [];
+
+            const rosterHtml = roster.length > 0
+                ? roster.slice(0, 5).map(d => {
+                    const tot = Math.max(1, Number(d.total_days || (Number(d.present || 0) + Number(d.late || 0) + Number(d.absent || 0))));
+                    const pPct = Math.round((Number(d.present || 0) / tot) * 100);
+                    const lPct = Math.round((Number(d.late || 0) / tot) * 100);
+                    const aPct = Math.max(0, 100 - pPct - lPct);
+                    const initials = String(d.name || 'DR').split(' ').map(s => s[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+                    return `
+                        <div class="driver-roster-row ${Number(d.present || 0) > 0 ? 'is-active' : ''}">
+                            <div class="driver-avatar-circle ${Number(d.present || 0) > 0 ? 'avatar-active' : ''}">${escapeHtml(initials)}</div>
+                            <div class="driver-info-main">
+                                <div class="driver-info-header">
+                                    <span class="driver-name">${escapeHtml(d.name || 'Driver')}</span>
+                                    <div class="driver-counts-pills">
+                                        <span class="driver-chip chip-p"><strong>${Number(d.present || 0)}</strong>P</span>
+                                        <span class="driver-chip chip-l"><strong>${Number(d.late || 0)}</strong>L</span>
+                                        <span class="driver-chip chip-a"><strong>${Number(d.absent || 0)}</strong>A</span>
+                                    </div>
+                                </div>
+                                <div class="driver-mini-bar-track">
+                                    <div class="driver-mini-seg" style="width:${pPct}%; background:#10b981;"></div>
+                                    <div class="driver-mini-seg" style="width:${lPct}%; background:#f59e0b;"></div>
+                                    <div class="driver-mini-seg" style="width:${aPct}%; background:#ef4444;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : '<div class="chart-empty-state" style="padding:10px;">No driver attendance records yet.</div>';
+
+            el.innerHTML = `
+                <div class="mod-mini-kpis">
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Attendance Rate</span>
+                        <span class="mod-mini-kpi-val" style="color:#0f766e;">${Number(a.attendance_rate_pct || 0).toFixed(1)}%</span>
+                        <span class="mod-mini-kpi-sub">${Number(a.total_records || 0)} logs</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Present / Late</span>
+                        <span class="mod-mini-kpi-val">${Number(a.present || 0)} / ${Number(a.late || 0)}</span>
+                        <span class="mod-mini-kpi-sub">Today: ${Number(a.today_present || 0)}P &bull; ${Number(a.today_late || 0)}L</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Crew Roster</span>
+                        <span class="mod-mini-kpi-val">${Number(a.total_personnel || roster.length)}</span>
+                        <span class="mod-mini-kpi-sub">${Number(a.absent || 0)} absent total</span>
+                    </div>
+                </div>
+                <div class="mod-sub-heading">Driver Attendance Performance</div>
+                <div class="driver-roster-container">${rosterHtml}</div>
+            `;
+        }
+
+        function renderContractorAnalyticsCard(con, waste) {
+            const el = document.getElementById('mod-contractors-analytics-body');
+            if (!el) return;
+            const c = con || fallbackAnalytics.contractor_analytics;
+            const conTrucks = Number(c.contractor_trucks || 0);
+            const inHouseTrucks = Number(c.in_house_trucks || 0);
+            const totalFleet = conTrucks + inHouseTrucks;
+            const conFleetPct = totalFleet > 0 && conTrucks > 0 ? ((conTrucks / totalFleet) * 100).toFixed(2) : '0';
+            const inHousePct = totalFleet > 0 && inHouseTrucks > 0 ? ((inHouseTrucks / totalFleet) * 100).toFixed(2) : '0';
+
+            const topLocs = Array.isArray(waste?.top_locations) ? waste.top_locations : (fallbackAnalytics.waste_analytics.top_locations || []);
+            const maxLocTons = Math.max(1, ...topLocs.map(l => Number(l.tons || 0)));
+
+            const locsHtml = topLocs.length > 0
+                ? topLocs.slice(0, 4).map(l => {
+                    const logCnt = Number(l.logs_count || 0);
+                    return `
+                    <div class="mod-rank-row">
+                        <div class="mod-rank-head">
+                            <span class="mod-rank-name">${escapeHtml(l.location)}</span>
+                            <span class="mod-rank-val">${Number(l.tons || 0).toFixed(2)} t (${logCnt} log${logCnt === 1 ? '' : 's'})</span>
+                        </div>
+                        <div class="mod-rank-track">
+                            <div class="mod-rank-fill" style="width:${Math.round((Number(l.tons || 0) / maxLocTons) * 100)}%; background:#d97706;"></div>
+                        </div>
+                    </div>
+                `;
+                }).join('')
+                : '<div class="chart-empty-state" style="padding:10px;">No location tonnage records yet.</div>';
+
+            const contractValueFormatted = Number(c.total_contract_value || 0) >= 1000000
+                ? `₱${(Number(c.total_contract_value) / 1000000).toFixed(2)}M`
+                : `₱${Number(c.total_contract_value || 0).toLocaleString()}`;
+
+            el.innerHTML = `
+                <div class="mod-mini-kpis">
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Active Partners</span>
+                        <span class="mod-mini-kpi-val">${Number(c.active_contractors || 0)} / ${Number(c.total_contractors || 0)}</span>
+                        <span class="mod-mini-kpi-sub">${Number(c.active_contracts || 0)} active</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Contract Value</span>
+                        <span class="mod-mini-kpi-val" style="color:#b45309;">${contractValueFormatted}</span>
+                        <span class="mod-mini-kpi-sub">${Number(c.total_contracts || 0)} contracts</span>
+                    </div>
+                    <div class="mod-mini-kpi">
+                        <span class="mod-mini-kpi-label">Avg SLA</span>
+                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(c.avg_performance_score || 0).toFixed(1)}%</span>
+                        <span class="mod-mini-kpi-sub">Partner rating</span>
+                    </div>
+                </div>
+
+                <div class="mod-sub-heading">Fleet Allocation (Contractors vs In-House)</div>
+                <div class="mod-stacked-bar">
+                    <div class="mod-stacked-seg" style="width:${conFleetPct}%; background:#d97706;"></div>
+                    <div class="mod-stacked-seg" style="width:${inHousePct}%; background:#15803d;"></div>
+                </div>
+                <div class="mod-legend-grid">
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#d97706;"></span>Contractors: <strong>${conTrucks}</strong></span>
+                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#15803d;"></span>In-House: <strong>${inHouseTrucks}</strong></span>
+                </div>
+
+                <div class="mod-sub-heading">Top Waste Locations</div>
+                <div class="mod-rank-list">${locsHtml}</div>
+            `;
+        }
+
+        function syncExecutiveKpis(data) {
+            const totals = data.totals || fallbackAnalytics.totals;
+            const rt = data.route_schedule_analytics || fallbackAnalytics.route_schedule_analytics;
+            const vi = data.vendor_inspection_analytics || fallbackAnalytics.vendor_inspection_analytics;
+            const rep = data.reports_analytics || fallbackAnalytics.reports_analytics;
+            const att = data.attendance_analytics || fallbackAnalytics.attendance_analytics;
+
+            const rateVal = (typeof rt.stops_completion_pct === 'number' && Number(rt.total_stops || 0) > 0)
+                ? rt.stops_completion_pct
+                : 0;
+            const rateEl = document.getElementById('metric-collection-rate');
+            const rateTagEl = document.getElementById('metric-collection-tag');
+            const rateStatusEl = document.getElementById('metric-collection-status');
+            if (rateEl) rateEl.textContent = `${rateVal.toFixed(1)}%`;
+            if (rateTagEl) {
+                rateTagEl.className = `exec-tag ${rateVal >= 95 ? 'green' : (rateVal > 0 ? 'blue' : 'subtle')}`;
+                rateTagEl.textContent = rateVal >= 95 ? 'On Target' : (rateVal > 0 ? 'In Progress' : 'Pending');
+            }
+            if (rateStatusEl) {
+                rateStatusEl.className = rateVal >= 95 ? 'bold-green' : 'bold-amber';
+                rateStatusEl.textContent = rateVal >= 95 ? 'Exceeding SLA' : 'Below Target';
+            }
+
+            const penCountEl = document.getElementById('metric-penalties-count');
+            const penTagEl = document.getElementById('metric-penalties-tag');
+            const penAmtEl = document.getElementById('metric-penalties-amount');
+            const flaggedTotal = Number(vi.flagged_inspections || 0) + Number(vi.open_violations || 0);
+            const penPhp = Number(vi.total_penalties_php || 0);
+            if (penCountEl) {
+                penCountEl.className = `exec-kpi-val ${flaggedTotal > 0 ? 'danger' : ''}`;
+                penCountEl.textContent = flaggedTotal.toLocaleString('en-US');
+            }
+            if (penTagEl) {
+                penTagEl.className = `exec-tag ${flaggedTotal > 0 ? 'red' : 'green'}`;
+                penTagEl.textContent = flaggedTotal > 0 ? 'Flagged' : 'All Clear';
+            }
+            if (penAmtEl) {
+                penAmtEl.className = penPhp > 0 ? 'bold-red' : 'bold-green';
+                penAmtEl.textContent = `₱${penPhp.toLocaleString()} Total`;
+            }
+
+            const rosterEl = document.getElementById('metric-roster-crew');
+            if (rosterEl && att) {
+                rosterEl.textContent = `${Number(att.total_personnel || 0)} Crew • ${Number(att.attendance_rate_pct || 0).toFixed(0)}% Att.`;
+            }
+
+            const totalTrucks = Number(totals.trucks ?? 0);
+            const activeCount = Number(
+                (data.trucks_by_status && data.trucks_by_status.on_route != null)
+                    ? data.trucks_by_status.on_route
+                    : (totals.active_trucks ?? 0)
+            );
+            const deployedPct = totalTrucks > 0 ? Math.round((activeCount / totalTrucks) * 100) : 0;
+            const kpiFleet = document.getElementById('metric-fleet-active');
+            const kpiFleetTag = document.getElementById('metric-fleet-tag');
+            const kpiFleetStatus = document.getElementById('metric-fleet-status');
+            if (kpiFleet) kpiFleet.textContent = `${activeCount} / ${totalTrucks}`;
+            if (kpiFleetTag) kpiFleetTag.textContent = `${deployedPct}% Deployed`;
+            if (kpiFleetStatus) {
+                kpiFleetStatus.textContent = totalTrucks > 0 && activeCount === totalTrucks
+                    ? 'All En Route'
+                    : (activeCount > 0 ? `${activeCount} En Route` : 'Standby');
+            }
+
+            const turnaroundValEl = document.getElementById('metric-turnaround-val');
+            if (turnaroundValEl && rep) {
+                if (typeof rep.avg_turnaround_hours === 'number' && rep.avg_turnaround_hours > 0) {
+                    turnaroundValEl.textContent = `${Number(rep.avg_turnaround_hours).toFixed(1)} hrs`;
+                } else if (Number(rep.total_reports || 0) === 0) {
+                    turnaroundValEl.textContent = '—';
+                }
+            }
+
+            const turnaroundSubEl = document.getElementById('metric-turnaround-sub');
+            if (turnaroundSubEl && rep) {
+                const resPct = Number(rep.total_reports || 0) > 0 ? Number(rep.resolution_rate_pct || 0) : 0;
+                turnaroundSubEl.textContent = `${resPct.toFixed(1)}% Resolved`;
+            }
+
+            // Sync any expanded barangays outside 1-40 from live backend barangay_stats into allSectors
+            if (Array.isArray(data.barangay_stats)) {
+                const existingNames = new Set(allSectors.map(s => String(s.name || '').trim().toLowerCase()));
+                let addedExpanded = false;
+                data.barangay_stats.forEach(bs => {
+                    const bName = String(bs?.name || '').trim();
+                    if (!bName || existingNames.has(bName.toLowerCase())) return;
+                    existingNames.add(bName.toLowerCase());
+                    const repCount = Number(bs.reports || 0);
+                    const isBreach = repCount >= 3;
+                    allSectors.push({
+                        id: bs.id || (1000 + allSectors.length),
+                        name: bName,
+                        corridor: 'Expanded CDO Barangay',
+                        status: isBreach ? 'breach' : 'cleared',
+                        statusText: isBreach ? 'SLA Breach' : 'Cleared',
+                        vendors: Number(bs.vendors || 0),
+                        reports: repCount,
+                        fine: null,
+                        actionLabel: isBreach ? 'Review >' : 'Details >',
+                        actionClass: isBreach ? 'red' : 'green',
+                        badgeClass: isBreach ? 'breach' : 'cleared',
+                        dotClass: isBreach ? 'red' : 'green',
+                        isMarket: false
+                    });
+                    addedExpanded = true;
+                });
+                const allBtn = document.getElementById('filter-all');
+                if (allBtn) {
+                    allBtn.textContent = `All Sectors (${allSectors.length})`;
+                }
+                if (addedExpanded) renderSectorCards();
+            }
+
+            // Sync live report counts & active route sectors onto allSectors
+            if (rep && Array.isArray(rep.top_barangays)) {
+                const liveReportMap = new Map();
+                rep.top_barangays.forEach(b => {
+                    if (b && b.name) liveReportMap.set(String(b.name).toLowerCase(), Number(b.count || 0));
+                });
+                const onRouteZones = (Array.isArray(data.active_truck_zones) ? data.active_truck_zones : [])
+                    .map(z => String(z || '').toLowerCase());
+
+                allSectors.forEach(sec => {
+                    const key = sec.name.toLowerCase();
+                    if (liveReportMap.has(key)) {
+                        sec.reports = liveReportMap.get(key);
+                    }
+                    const hasActiveTruck = onRouteZones.some(z => z.includes(key));
+                    if (sec.reports >= 3) {
+                        sec.status = 'breach';
+                        sec.statusText = 'SLA Breach';
+                        sec.badgeClass = 'breach';
+                        sec.dotClass = 'red';
+                        sec.actionClass = 'red';
+                        sec.actionLabel = 'Review >';
+                    } else if (hasActiveTruck) {
+                        sec.status = 'in_progress';
+                        sec.statusText = 'In Progress';
+                        sec.badgeClass = 'volume';
+                        sec.dotClass = 'amber';
+                        sec.actionClass = 'amber';
+                        sec.actionLabel = 'Monitor >';
+                        sec.fine = null;
+                    } else if (liveReportMap.size > 0 && !sec.isMarket) {
+                        sec.status = 'cleared';
+                        sec.statusText = 'Cleared';
+                        sec.badgeClass = 'cleared';
+                        sec.dotClass = 'green';
+                        sec.actionClass = 'green';
+                        sec.actionLabel = 'Details >';
+                        sec.fine = null;
+                    }
+                });
+                const attBtn = document.getElementById('filter-attention');
+                if (attBtn) {
+                    const breachCount = allSectors.filter(s => s.status === 'breach').length;
+                    attBtn.textContent = `Attention (${breachCount})`;
+                }
+                renderSectorCards();
             }
         }
 
-        function clearBrgyDetail() {
-            selectedBrgy = null;
-        }
-
         /* ── Summary panel populators ────────────────────────────── */
-        function populateSummary(data) {
+        function populateOverviewPanels(data) {
             const totals = data.totals || fallbackAnalytics.totals;
             Object.entries({
                 employees: 'total-employees',
@@ -709,26 +3614,26 @@
                 if (el) el.textContent = totals[key] ?? 0;
             });
 
-            const compliance = data.market_compliance || fallbackAnalytics.market_compliance;
-            document.getElementById('market-compliance').innerHTML =
-                row('Total inspections conducted', compliance.total_inspections ?? 148) +
-                row('Flagged market corridors', compliance.flagged_markets ?? 3) +
-                row('SLA compliance threshold', `${compliance.threshold ?? 85}%`);
-
-            const reports = data.reports_by_status || fallbackAnalytics.reports_by_status;
-            document.getElementById('report-stats').innerHTML = Object.entries(reports).map(
-                ([label, value]) => row(label, value)
-            ).join('');
-
-            const attendance = data.employee_attendance || fallbackAnalytics.employee_attendance;
-            document.getElementById('driver-stats').innerHTML = attendance.map(item =>
-                row(item.name, `${item.present} present · ${item.late} late · ${item.absent} absent`)
-            ).join('');
+            // Cross-Module Operational Analytics Suite
+            renderWasteAnalyticsCard(data.waste_analytics);
+            renderRouteScheduleAnalyticsCard(data.route_schedule_analytics);
+            renderVendorInspectionAnalyticsCard(data.vendor_inspection_analytics);
+            renderReportsAnalyticsCard(data.reports_analytics);
+            renderAttendanceAnalyticsCard(data.attendance_analytics);
+            renderContractorAnalyticsCard(data.contractor_analytics, data.waste_analytics);
+            syncExecutiveKpis(data);
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            loadAnalytics();
-            loadZoneAnalytics();
+            renderSectorCards();
+            // Instant 0ms paint from warm snapshot if available, then progressively fetch fresh live telemetry
+            hydrateFromSnapshot();
+            loadAnalytics(false);
+
+            // Non-overlapping visibility-aware live refresh every 30 seconds
+            if (!telemetryRefreshTimer && typeof createSmartPoller === 'function') {
+                telemetryRefreshTimer = createSmartPoller(() => loadAnalytics(true), 30000);
+            }
         });
     </script>
 </body>

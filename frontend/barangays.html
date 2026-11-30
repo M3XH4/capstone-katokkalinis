@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barangays &amp; Zones - KatokKalinis</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .exec-command-center { gap: 12px !important; }
+        .exec-header-banner { padding: 13px 18px !important; margin-bottom: 0 !important; }
+        .bg-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .bg-btn-outline {
+            background: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            color: var(--text) !important;
+        }
+        .bg-btn-outline:hover {
+            background: var(--green-50) !important;
+            border-color: var(--green-300) !important;
+            color: var(--green-800) !important;
+        }
+        .bg-btn-primary {
+            background: var(--green-600) !important;
+            border: 1px solid var(--green-500) !important;
+            color: #ffffff !important;
+        }
+        .bg-btn-primary:hover {
+            background: var(--green-700) !important;
+            border-color: var(--green-600) !important;
+        }
+
+        .exec-stats-grid.bg-kpi-grid { gap: 12px !important; margin-bottom: 0 !important; }
+        .bg-kpi-grid .exec-kpi-card {
+            padding: 13px 16px !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px !important;
+            cursor: pointer;
+            transition: border-color 0.16s ease, transform 0.16s ease;
+        }
+        .bg-kpi-grid .exec-kpi-card:hover {
+            border-color: var(--green-600);
+            transform: translateY(-1px);
+        }
+        .bg-kpi-grid .exec-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .bg-kpi-grid .exec-kpi-mid {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: nowrap;
+        }
+        .bg-kpi-grid .exec-kpi-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border);
+            font-size: 12px;
+        }
+
+        .bg-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .bg-filter-pills {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .bg-filter-pill {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .bg-filter-pill.active, .bg-filter-pill:hover {
+            background: var(--green-700);
+            border-color: var(--green-700);
+            color: #ffffff;
+        }
+
+        .bg-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .bg-badge.pilot {
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
+        .bg-badge.expanded {
+            background: #f3e8ff;
+            color: #6b21a8;
+            border: 1px solid #e9d5ff;
+        }
+        .bg-badge.active {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+        .bg-badge.inactive {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+        [data-theme="dark"] .bg-badge.pilot {
+            background: rgba(2, 132, 199, 0.2);
+            color: #7dd3fc;
+            border-color: rgba(2, 132, 199, 0.35);
+        }
+        [data-theme="dark"] .bg-badge.expanded {
+            background: rgba(139, 92, 246, 0.2);
+            color: #d8b4fe;
+            border-color: rgba(139, 92, 246, 0.35);
+        }
+        [data-theme="dark"] .bg-badge.active {
+            background: rgba(22, 163, 74, 0.22);
+            color: #86efac;
+            border-color: rgba(22, 163, 74, 0.35);
+        }
+        [data-theme="dark"] .bg-badge.inactive {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-muted);
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        .bg-linked-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .bg-linked-chip {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-weight: 600;
+        }
+        .bg-actions-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: nowrap;
+        }
+        .bg-act-btn {
+            padding: 5px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .bg-act-btn:hover {
+            border-color: var(--green-600);
+            color: var(--green-700);
+        }
+        .bg-act-btn.danger:hover {
+            border-color: #dc2626;
+            color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">KatokKalinis</div>
+            <div class="sidebar-role" id="sidebar-role"></div>
+            <nav class="sidebar-nav" id="sidebar-nav"></nav>
+            <div class="sidebar-footer"></div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <h2>Barangays &amp; Zones</h2>
+                <div id="topbar-user"></div>
+            </header>
+
+            <section class="content">
+                <div class="exec-command-center">
+                    <div class="exec-header-banner">
+                        <div class="exec-header-left">
+                            <div class="exec-shield-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                                    <circle cx="12" cy="10" r="3"/>
+                                </svg>
+                            </div>
+                            <div class="exec-header-title-wrap">
+                                <div class="exec-header-title-row">
+                                    <h2>Barangay Registry &amp; Zone Expansion</h2>
+                                    <span class="exec-clenro-pill">CDO COVERAGE</span>
+                                </div>
+                                <p class="exec-header-subtitle">Manage Pilot Barangays (1&ndash;40) and add or edit Barangays outside 1&ndash;40 across Schedules, Routes, Vendors, Reports &amp; Mobile Apps</p>
+                            </div>
+                        </div>
+                        <div class="exec-header-right bg-header-actions">
+                            <button type="button" class="exec-btn-brief bg-btn-outline" onclick="loadBarangays(true)" title="Refresh live barangay list">
+                                Refresh
+                            </button>
+                            <button type="button" class="exec-btn-brief bg-btn-primary" onclick="openBarangayModal()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                Add New Barangay
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPI Cards -->
+                    <div class="exec-stats-grid bg-kpi-grid">
+                        <div class="exec-kpi-card" onclick="setFilter('all')">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">TOTAL BARANGAYS</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-total">0</span>
+                                <span class="exec-tag green">Registered</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>System-wide master list</span>
+                                <span class="bold-green" id="stat-active-count">0 Active</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" onclick="setFilter('pilot')">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">PILOT CORE (1&ndash;40)</span>
+                                <div class="exec-icon-circle blue">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-pilot">0</span>
+                                <span class="exec-tag blue">Urban Core</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Barangay 1 to 40</span>
+                                <span class="bold-dark">Poblacion</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" onclick="setFilter('expanded')">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">EXPANDED BARANGAYS</span>
+                                <div class="exec-icon-circle purple">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-expanded">0</span>
+                                <span class="exec-tag purple">Outside 1&ndash;40</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Added / Custom zones</span>
+                                <span class="bold-green">Synced Live</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" onclick="setFilter('inactive')">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">INACTIVE / HIDDEN</span>
+                                <div class="exec-icon-circle amber">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-inactive">0</span>
+                                <span class="exec-tag subtle">Archived</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Hidden from pickers</span>
+                                <span class="bold-amber">Editable</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Table Card -->
+                    <div class="card">
+                        <div class="bg-toolbar">
+                            <div class="bg-filter-pills">
+                                <button type="button" class="bg-filter-pill active" id="pill-all" onclick="setFilter('all')">All</button>
+                                <button type="button" class="bg-filter-pill" id="pill-pilot" onclick="setFilter('pilot')">Pilot (1&ndash;40)</button>
+                                <button type="button" class="bg-filter-pill" id="pill-expanded" onclick="setFilter('expanded')">Expanded (Outside 1&ndash;40)</button>
+                                <button type="button" class="bg-filter-pill" id="pill-active" onclick="setFilter('active')">Active</button>
+                                <button type="button" class="bg-filter-pill" id="pill-inactive" onclick="setFilter('inactive')">Inactive</button>
+                            </div>
+                            <div style="min-width: 240px; flex: 0 1 320px;">
+                                <input type="text" id="barangay-search" class="form-control" placeholder="Search name, code, city, or corridor..." oninput="renderTable()">
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Barangay Name</th>
+                                        <th>City</th>
+                                        <th>Corridor / Zone</th>
+                                        <th>Linked Records</th>
+                                        <th>Status</th>
+                                        <th style="width: 190px;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="barangays-tbody">
+                                    <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Loading barangays...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add / Edit Barangay Modal -->
+    <div id="barangay-modal" class="modal">
+        <div class="modal-content" style="max-width: 520px;">
+            <div class="modal-header">
+                <h3 id="modal-title" style="margin:0;">Add New Barangay</h3>
+                <span class="close-btn" onclick="closeBarangayModal()">&times;</span>
+            </div>
+            <form id="barangay-form">
+                <input type="hidden" id="brgy-id">
+                <div class="form-group">
+                    <label>Barangay Name *</label>
+                    <input type="text" id="brgy-name" class="form-control" placeholder="e.g. Carmen, Lapasan, Gusa, Macasandig" required>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label>Barangay Code</label>
+                        <input type="text" id="brgy-code" class="form-control" placeholder="Auto-generated if blank">
+                    </div>
+                    <div class="form-group">
+                        <label>City / Municipality</label>
+                        <input type="text" id="brgy-city" class="form-control" value="Cagayan de Oro City">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Corridor / Zone Description</label>
+                    <textarea id="brgy-desc" class="form-control" rows="2" placeholder="Street corridors, district, or collection zone notes..."></textarea>
+                </div>
+                <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="brgy-active" checked style="width:auto; accent-color:var(--green-600);">
+                    <label for="brgy-active" style="margin:0; cursor:pointer;">Active (available in schedules, routes, vendors, reports &amp; mobile pickers)</label>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+                    <button type="button" class="btn" onclick="closeBarangayModal()" style="width:auto; background:var(--surface-alt); color:var(--text); border:1px solid var(--border); padding:8px 16px;">Cancel</button>
+                    <button type="submit" class="btn" id="brgy-submit-btn" style="width:auto; padding:8px 18px;">Save Barangay</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        let allBarangays = [];
+        let activeFilter = 'all';
+
+        function isPilotBarangay(name) {
+            return /^Barangay\s+([1-9]|[1-3][0-9]|40)$/i.test(String(name || '').trim());
+        }
+
+        function setFilter(filterKey) {
+            activeFilter = filterKey;
+            document.querySelectorAll('.bg-filter-pill').forEach(p => p.classList.remove('active'));
+            document.getElementById(`pill-${filterKey}`)?.classList.add('active');
+            renderTable();
+        }
+
+        function updateStats() {
+            const total = allBarangays.length;
+            const pilot = allBarangays.filter(b => isPilotBarangay(b.name)).length;
+            const expanded = total - pilot;
+            const activeCount = allBarangays.filter(b => b.is_active !== false).length;
+            const inactiveCount = total - activeCount;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-active-count').textContent = `${activeCount} Active`;
+            document.getElementById('stat-pilot').textContent = pilot;
+            document.getElementById('stat-expanded').textContent = expanded;
+            document.getElementById('stat-inactive').textContent = inactiveCount;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('barangays-tbody');
+            const query = (document.getElementById('barangay-search')?.value || '').trim().toLowerCase();
+
+            const filtered = allBarangays.filter(b => {
+                const isPilot = isPilotBarangay(b.name);
+                const isActive = b.is_active !== false;
+                if (activeFilter === 'pilot' && !isPilot) return false;
+                if (activeFilter === 'expanded' && isPilot) return false;
+                if (activeFilter === 'active' && !isActive) return false;
+                if (activeFilter === 'inactive' && isActive) return false;
+                if (query) {
+                    const hay = `${b.name || ''} ${b.code || ''} ${b.city || ''} ${b.description || ''}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">No matching barangays found. Click <strong>Add New Barangay</strong> to register one.</td></tr>`;
+                return;
+            }
+
+            const isSuper = typeof getUserRole === 'function' ? getUserRole() === 'super_admin' : false;
+
+            tbody.innerHTML = filtered.map(b => {
+                const isPilot = isPilotBarangay(b.name);
+                const isActive = b.is_active !== false;
+
+                const vCnt = Number(b.vendors_count || 0);
+                const sCnt = Number(b.collection_schedules_count || 0);
+                const rCnt = Number(b.collection_routes_count || 0);
+                const repCnt = Number(b.reports_count || 0);
+                const linkedTotal = vCnt + sCnt + rCnt + repCnt;
+
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(b.code || '—')}</strong></td>
+                        <td>
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <strong>${escapeHtml(b.name)}</strong>
+                                <span class="bg-badge ${isPilot ? 'pilot' : 'expanded'}">${isPilot ? 'Pilot 1-40' : 'Expanded'}</span>
+                            </div>
+                        </td>
+                        <td>${escapeHtml(b.city || 'Cagayan de Oro City')}</td>
+                        <td style="max-width:240px; font-size:12px; color:var(--text-muted);">${escapeHtml(b.description || '—')}</td>
+                        <td>
+                            <div class="bg-linked-pills">
+                                <span class="bg-linked-chip">${vCnt} Vendors</span>
+                                <span class="bg-linked-chip">${sCnt} Sched</span>
+                                <span class="bg-linked-chip">${rCnt} Routes</span>
+                                <span class="bg-linked-chip">${repCnt} Reports</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="bg-badge ${isActive ? 'active' : 'inactive'}">${isActive ? 'Active' : 'Inactive'}</span>
+                        </td>
+                        <td>
+                            <div class="bg-actions-row">
+                                <button type="button" class="bg-act-btn" onclick="openBarangayModal(${b.id})">Edit</button>
+                                <button type="button" class="bg-act-btn" onclick="toggleBarangayStatus(${b.id})">${isActive ? 'Deactivate' : 'Activate'}</button>
+                                ${isSuper && linkedTotal === 0 ? `<button type="button" class="bg-act-btn danger" onclick="deleteBarangay(${b.id}, '${escapeHtml(b.name).replace(/'/g, "\\'")}')">Delete</button>` : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadBarangays(forceFresh = false) {
+            try {
+                if (forceFresh && typeof invalidateBarangaysCache === 'function') {
+                    invalidateBarangaysCache();
+                }
+                const res = await apiRequest('/barangays?include_inactive=1&with_counts=1&fresh=1', 'GET', null, { fresh: true });
+                allBarangays = (res && res.barangays) || [];
+                updateStats();
+                renderTable();
+            } catch (err) {
+                document.getElementById('barangays-tbody').innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#dc2626;">Failed to load barangays: ${escapeHtml(err.message || 'Server error')}</td></tr>`;
+            }
+        }
+
+        function openBarangayModal(editId = null) {
+            const modal = document.getElementById('barangay-modal');
+            const form = document.getElementById('barangay-form');
+            form.reset();
+            document.getElementById('brgy-id').value = '';
+            document.getElementById('brgy-city').value = 'Cagayan de Oro City';
+            document.getElementById('brgy-active').checked = true;
+
+            if (editId) {
+                const item = allBarangays.find(b => Number(b.id) === Number(editId));
+                if (!item) return;
+                document.getElementById('modal-title').textContent = `Edit Barangay — ${item.name}`;
+                document.getElementById('brgy-id').value = item.id;
+                document.getElementById('brgy-name').value = item.name || '';
+                document.getElementById('brgy-code').value = item.code || '';
+                document.getElementById('brgy-city').value = item.city || 'Cagayan de Oro City';
+                document.getElementById('brgy-desc').value = item.description || '';
+                document.getElementById('brgy-active').checked = item.is_active !== false;
+            } else {
+                document.getElementById('modal-title').textContent = 'Add New Barangay';
+            }
+            modal.classList.add('active');
+            setTimeout(() => document.getElementById('brgy-name')?.focus(), 50);
+        }
+
+        function closeBarangayModal() {
+            document.getElementById('barangay-modal')?.classList.remove('active');
+        }
+
+        document.getElementById('barangay-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('brgy-id').value;
+            const btn = document.getElementById('brgy-submit-btn');
+            const payload = {
+                name: document.getElementById('brgy-name').value.trim(),
+                code: document.getElementById('brgy-code').value.trim() || null,
+                city: document.getElementById('brgy-city').value.trim() || 'Cagayan de Oro City',
+                description: document.getElementById('brgy-desc').value.trim() || null,
+                is_active: document.getElementById('brgy-active').checked,
+            };
+
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+            try {
+                const res = id
+                    ? await apiRequest(`/barangays/${id}`, 'PUT', payload)
+                    : await apiRequest('/barangays', 'POST', payload);
+                if (typeof invalidateBarangaysCache === 'function') invalidateBarangaysCache();
+                closeBarangayModal();
+                if (typeof showToast === 'function') showToast((res && res.message) || 'Barangay saved.', 'success');
+                await loadBarangays(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err.message || 'Failed to save barangay.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Save Barangay';
+            }
+        });
+
+        async function toggleBarangayStatus(id) {
+            try {
+                const res = await apiRequest(`/barangays/${id}/toggle-active`, 'PATCH');
+                if (typeof invalidateBarangaysCache === 'function') invalidateBarangaysCache();
+                if (typeof showToast === 'function') showToast((res && res.message) || 'Status updated.', 'success');
+                await loadBarangays(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err.message || 'Failed to update status.', 'error');
+            }
+        }
+
+        async function deleteBarangay(id, name) {
+            const ok = typeof showConfirmModal === 'function'
+                ? await showConfirmModal(`Delete unused barangay "${name}" permanently?`, 'Delete Barangay')
+                : confirm(`Delete unused barangay "${name}" permanently?`);
+            if (!ok) return;
+            try {
+                const res = await apiRequest(`/barangays/${id}`, 'DELETE');
+                if (typeof invalidateBarangaysCache === 'function') invalidateBarangaysCache();
+                if (typeof showToast === 'function') showToast((res && res.message) || 'Barangay deleted.', 'success');
+                await loadBarangays(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err.message || 'Failed to delete barangay.', 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadBarangays(true);
+        });
+    </script>
+</body>
+</html>

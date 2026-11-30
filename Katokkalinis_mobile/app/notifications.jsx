@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,7 +13,8 @@ import {
 } from "react-native";
 import KatokLogo from "../components/KatokLogo";
 import TopNotificationBanner from "../components/TopNotificationBanner";
-import { fetchNotifications, markNotificationAsRead } from "../services/resident";
+import { getStoredAuthToken } from "../services/api";
+import { fetchNotifications, markAllNotificationsAsRead, markNotificationAsRead } from "../services/resident";
 
 export default function Notifications() {
   const router = useRouter();
@@ -28,37 +30,12 @@ export default function Notifications() {
 
   const loadNotifications = async () => {
     try {
-      const response = await fetchNotifications();
-      if (response && response.success && Array.isArray(response.notifications) && response.notifications.length > 0) {
+      const token = await getStoredAuthToken();
+      const response = token ? await fetchNotifications() : null;
+      if (response && response.success && Array.isArray(response.notifications)) {
         setNotifications(response.notifications);
-      } else {
-        // High quality fallback alerts
-        setNotifications([
-          {
-            id: 1,
-            title: "Collection Truck Approaching",
-            message: "The collection driver is entering your barangay route. Please have your bins ready.",
-            type: "truck",
-            is_read: false,
-            created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
-          },
-          {
-            id: 2,
-            title: "Report Status Updated",
-            message: "Your report regarding market corner waste has been assigned to driver team #04.",
-            type: "info",
-            is_read: false,
-            created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-          },
-          {
-            id: 3,
-            title: "Scheduled Pickup Reminder",
-            message: "Upcoming general biodegradable waste collection tomorrow at 08:00 AM.",
-            type: "schedule",
-            is_read: true,
-            created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
-          },
-        ]);
+      } else if (!token) {
+        setNotifications([]);
       }
     } catch (error) {
       console.error(error);
@@ -70,6 +47,12 @@ export default function Notifications() {
 
   useEffect(() => {
     loadNotifications();
+    const interval = setInterval(() => {
+      if (AppState.currentState === "active") {
+        loadNotifications();
+      }
+    }, 20000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleRead = async (id, isRead) => {
@@ -86,13 +69,23 @@ export default function Notifications() {
   };
 
   const handleMarkAllAsRead = async () => {
-    setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
-    setBannerAlert({
-      visible: true,
-      title: "All Caught Up",
-      message: "All notifications marked as read.",
-      type: "success",
-    });
+    try {
+      await markAllNotificationsAsRead();
+      setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+      setBannerAlert({
+        visible: true,
+        title: "All Caught Up",
+        message: "All notifications marked as read.",
+        type: "success",
+      });
+    } catch (err) {
+      setBannerAlert({
+        visible: true,
+        title: "Sync Error",
+        message: err?.message || "Could not mark all notifications as read.",
+        type: "error",
+      });
+    }
   };
 
   const onRefresh = () => {
@@ -171,10 +164,16 @@ export default function Notifications() {
           notifications.map((n) => {
             const isUnread = !n.is_read;
             const iconName =
-              n.type === "truck" || n.type === "alert"
-                ? "truck-fast"
-                : n.type === "schedule"
+              n.type === "schedule"
                 ? "calendar-clock"
+                : n.type === "advisory"
+                ? "shield-alert-outline"
+                : n.type === "announcement"
+                ? "bullhorn-outline"
+                : n.type === "inspection"
+                ? "clipboard-check-outline"
+                : n.type === "truck"
+                ? "truck-fast"
                 : "bell-ring-outline";
 
             const iconBg = isUnread ? "#E8F8EE" : "#F2F5F2";

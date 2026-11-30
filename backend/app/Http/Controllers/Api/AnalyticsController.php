@@ -5,12 +5,22 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Barangay;
+use App\Models\ClenroPileupReport;
+use App\Models\CollectionLog;
+use App\Models\CollectionRoute;
+use App\Models\CollectionSchedule;
+use App\Models\Contract;
 use App\Models\Contractor;
 use App\Models\Inspection;
 use App\Models\Report;
 use App\Models\Truck;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\Violation;
+use App\Services\CollectionDssSyncService;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsController extends Controller
@@ -21,34 +31,139 @@ class AnalyticsController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function overview()
+    public function overview(Request $request)
     {
-        return response()->json([
-            'success' => true,
-            'message' => 'Analytics retrieved successfully.',
+        $buildPayload = function () {
+            try {
+                CollectionDssSyncService::syncUnsyncedCollectionLogs();
+            } catch (\Throwable) {
+                // Keep endpoint resilient in partial test DB schemas
+            }
 
-            'totals' => [
-                'employees'   => User::whereHas('roles', fn ($q) => $q->where('name', 'driver'))->count(),
-                'contractors' => Contractor::count(),
-                'vendors'     => Vendor::count(),
-                'reports'     => Report::count(),
-                'trucks'      => Truck::count(),
-            ],
+            // Single-pass reads shared across summary & cross-module analytics (eliminates N+1 and duplicate full scans)
+            $allLogs = CollectionLog::get([
+                'barangay_name',
+                'amount_collected',
+                'unit',
+                'waste_type',
+                'is_finalized',
+                'server_timestamp',
+                'created_at',
+            ]);
 
-            'reports_by_status' => Report::select('status', DB::raw('count(*) as total'))
-                ->groupBy('status')
-                ->pluck('total', 'status'),
+            $todayStr = Carbon::now('Asia/Manila')->toDateString();
+            $logsTotal = $allLogs->count();
+            $logsTons = 0.0;
+            $todayTons = 0.0;
+            foreach ($allLogs as $l) {
+                $tons = CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit);
+                $logsTons += $tons;
+                if ($l->created_at && $l->created_at->toDateString() === $todayStr) {
+                    $todayTons += $tons;
+                }
+            }
 
-            'trucks_by_status' => Truck::select('status', DB::raw('count(*) as total'))
-                ->groupBy('status')
-                ->pluck('total', 'status'),
+            // Single aggregate query for CLENRO pileup summary instead of 3 separate table scans
+            $pileupAgg = ClenroPileupReport::selectRaw(
+                'COUNT(*) as total_count, COALESCE(SUM(estimated_tonnage), 0) as total_tonnage, COALESCE(SUM(waste_volume_m3), 0) as total_volume'
+            )->first();
 
-            'employee_attendance' => $this->employeeAttendanceSummary(),
+            // Single query for trucks reused by totals, status breakdown & contractor fleet split
+            $allTrucks = Truck::get(['id', 'status', 'contractor_id', 'operating_zone']);
+            $trucksByStatus = $allTrucks->groupBy('status')->map->count();
+            $activeTruckZones = $allTrucks
+                ->where('status', 'on_route')
+                ->pluck('operating_zone')
+                ->filter()
+                ->values()
+                ->all();
 
-            'barangay_stats' => $this->barangayStats(),
+            // Single query for personnel & attendance reused by both employee_attendance and attendance_analytics (eliminates N+1)
+            $fieldPersonnel = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['driver', 'employee']))
+                ->with('roles:id,name')
+                ->orderBy('name')
+                ->get(['id', 'name', 'employee_code', 'assigned_zone']);
+            $driversOnly = $fieldPersonnel->filter(
+                fn ($u) => $u->roles->contains('name', 'driver')
+            )->values();
+            $allAttendance = Attendance::get(['user_id', 'status', 'date']);
+            $attendanceByUser = $allAttendance->groupBy('user_id');
 
-            'market_compliance' => $this->marketCompliance(),
-        ]);
+            $employeeAttendance = $driversOnly->map(function ($employee) use ($attendanceByUser) {
+                $records = $attendanceByUser->get($employee->id, collect());
+                return [
+                    'id'         => $employee->id,
+                    'name'       => $employee->name,
+                    'present'    => $records->where('status', 'present')->count(),
+                    'late'       => $records->where('status', 'late')->count(),
+                    'absent'     => $records->where('status', 'absent')->count(),
+                    'on_leave'   => $records->where('status', 'on_leave')->count(),
+                    'total_days' => $records->count(),
+                ];
+            })->values();
+
+            // Single query for reports reused by totals, reports_by_status & reports_analytics
+            $allReports = Report::with('barangay:id,name')
+                ->get(['id', 'barangay_id', 'title', 'location', 'status', 'created_at']);
+            $reportsByStatus = $allReports->groupBy('status')->map->count();
+
+            $vendorInspection = $this->vendorInspectionAnalytics();
+            $contractorAnalytics = $this->contractorAnalytics($allTrucks);
+
+            return [
+                'success' => true,
+                'message' => 'Analytics retrieved successfully.',
+
+                'totals' => [
+                    'employees'     => $driversOnly->count(),
+                    'contractors'   => $contractorAnalytics['total_contractors'],
+                    'vendors'       => $vendorInspection['total_vendors'],
+                    'reports'       => $allReports->count(),
+                    'trucks'        => $allTrucks->count(),
+                    'active_trucks' => (int) ($trucksByStatus['on_route'] ?? 0),
+                ],
+
+                'collection_summary' => [
+                    'total_logs' => $logsTotal,
+                    'total_tons_collected' => round($logsTons, 2),
+                    'today_tons_collected' => round($todayTons, 2),
+                    'pileup_reports_count' => (int) ($pileupAgg->total_count ?? 0),
+                    'pileup_total_tonnage' => round((float) ($pileupAgg->total_tonnage ?? 0), 2),
+                    'pileup_total_volume_m3' => round((float) ($pileupAgg->total_volume ?? 0), 2),
+                ],
+
+                'reports_by_status' => $reportsByStatus,
+
+                'trucks_by_status' => $trucksByStatus,
+
+                'active_truck_zones' => $activeTruckZones,
+
+                'employee_attendance' => $employeeAttendance,
+
+                'barangay_stats' => $this->barangayStats(),
+
+                'market_compliance' => [
+                    'total_inspections' => $vendorInspection['total_inspections'],
+                    'flagged_markets'   => $vendorInspection['flagged_inspections'],
+                    'threshold'         => InspectionController::COMPLIANCE_FLAG_THRESHOLD,
+                ],
+
+                // Expanded Cross-Module Analytics
+                'waste_analytics' => $this->wasteAnalytics($allLogs),
+                'route_schedule_analytics' => $this->routeScheduleAnalytics(),
+                'vendor_inspection_analytics' => $vendorInspection,
+                'reports_analytics' => $this->reportsAnalytics($allReports),
+                'attendance_analytics' => $this->attendanceAnalytics($fieldPersonnel, $allAttendance, $attendanceByUser),
+                'contractor_analytics' => $contractorAnalytics,
+            ];
+        };
+
+        $bypassCache = $request->boolean('fresh') || app()->runningUnitTests();
+        $payload = $bypassCache
+            ? $buildPayload()
+            : Cache::remember('analytics_overview_payload_v2', 10, $buildPayload);
+
+        return response()->json($payload);
     }
 
 
@@ -66,24 +181,62 @@ class AnalyticsController extends Controller
     {
         $barangays = Barangay::withCount(['vendors', 'reports'])
             ->where('is_active', true)
-            ->orderBy('name')
+            ->orderBy('id')
             ->get();
 
-        $zones = [];
+        $zones = [
+            'All Barangays (Barangay 1-40)' => [
+                'zone'          => 'All Barangays (Barangay 1-40)',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+            'Sector North (Barangay 1-10)' => [
+                'zone'          => 'Sector North (Barangay 1-10)',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+            'Sector South (Barangay 11-20)' => [
+                'zone'          => 'Sector South (Barangay 11-20)',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+            'Sector East (Barangay 21-30)' => [
+                'zone'          => 'Sector East (Barangay 21-30)',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+            'Sector West (Barangay 31-40)' => [
+                'zone'          => 'Sector West (Barangay 31-40)',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+            'Cogon Market Zone' => [
+                'zone'          => 'Cogon Market Zone',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+            'Carmen Market Zone' => [
+                'zone'          => 'Carmen Market Zone',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+            'Expanded Barangays (Outside 1-40)' => [
+                'zone'          => 'Expanded Barangays (Outside 1-40)',
+                'barangays'     => [],
+                'total_vendors' => 0,
+                'total_reports' => 0,
+            ],
+        ];
 
         foreach ($barangays as $brgy) {
-            $zone = $this->detectZone($brgy->name);
-
-            if (!isset($zones[$zone])) {
-                $zones[$zone] = [
-                    'zone'          => $zone,
-                    'barangays'     => [],
-                    'total_vendors' => 0,
-                    'total_reports' => 0,
-                ];
-            }
-
-            $zones[$zone]['barangays'][] = [
+            $item = [
                 'id'          => $brgy->id,
                 'name'        => $brgy->name,
                 'code'        => $brgy->code,
@@ -94,80 +247,62 @@ class AnalyticsController extends Controller
                 'description' => $brgy->description,
             ];
 
-            $zones[$zone]['total_vendors'] += $brgy->vendors_count;
-            $zones[$zone]['total_reports'] += $brgy->reports_count;
-        }
+            // Barangay 1 to 40 assignment
+            if (preg_match('/^Barangay\s+([1-9]|[1-3][0-9]|40)\b/i', $brgy->name, $m)) {
+                $num = (int) $m[1];
+                $zones['All Barangays (Barangay 1-40)']['barangays'][] = $item;
+                $zones['All Barangays (Barangay 1-40)']['total_vendors'] += $brgy->vendors_count;
+                $zones['All Barangays (Barangay 1-40)']['total_reports'] += $brgy->reports_count;
 
-        // Sort zones into the preferred CDO display order
-        $zoneOrder = [
-            'Cogon Market Zone',
-            'Carmen Market Zone',
-            'Sector North (Barangay 1-10)',
-            'Sector Central (Barangay 11-20)',
-            'Sector East (Barangay 21-30)',
-            'Sector Commercial (Barangay 31-40)',
-            'Other',
-        ];
+                if ($num >= 1 && $num <= 10) {
+                    $zones['Sector North (Barangay 1-10)']['barangays'][] = $item;
+                    $zones['Sector North (Barangay 1-10)']['total_vendors'] += $brgy->vendors_count;
+                    $zones['Sector North (Barangay 1-10)']['total_reports'] += $brgy->reports_count;
+                } elseif ($num >= 11 && $num <= 20) {
+                    $zones['Sector South (Barangay 11-20)']['barangays'][] = $item;
+                    $zones['Sector South (Barangay 11-20)']['total_vendors'] += $brgy->vendors_count;
+                    $zones['Sector South (Barangay 11-20)']['total_reports'] += $brgy->reports_count;
+                } elseif ($num >= 21 && $num <= 30) {
+                    $zones['Sector East (Barangay 21-30)']['barangays'][] = $item;
+                    $zones['Sector East (Barangay 21-30)']['total_vendors'] += $brgy->vendors_count;
+                    $zones['Sector East (Barangay 21-30)']['total_reports'] += $brgy->reports_count;
+                } elseif ($num >= 31 && $num <= 40) {
+                    $zones['Sector West (Barangay 31-40)']['barangays'][] = $item;
+                    $zones['Sector West (Barangay 31-40)']['total_vendors'] += $brgy->vendors_count;
+                    $zones['Sector West (Barangay 31-40)']['total_reports'] += $brgy->reports_count;
+                }
+            } else {
+                $zones['Expanded Barangays (Outside 1-40)']['barangays'][] = $item;
+                $zones['Expanded Barangays (Outside 1-40)']['total_vendors'] += $brgy->vendors_count;
+                $zones['Expanded Barangays (Outside 1-40)']['total_reports'] += $brgy->reports_count;
+            }
 
-        $sorted = [];
-        foreach ($zoneOrder as $zoneName) {
-            if (isset($zones[$zoneName])) {
-                $sorted[] = $zones[$zoneName];
+            // Markets assignment
+            $lower = strtolower($brgy->name);
+            if (str_contains($lower, 'cogon') || in_array($brgy->name, ['Barangay 33', 'Barangay 39', 'Barangay 40'])) {
+                $zones['Cogon Market Zone']['barangays'][] = $item;
+                $zones['Cogon Market Zone']['total_vendors'] += $brgy->vendors_count;
+                $zones['Cogon Market Zone']['total_reports'] += $brgy->reports_count;
+            }
+            if (str_contains($lower, 'carmen')) {
+                $zones['Carmen Market Zone']['barangays'][] = $item;
+                $zones['Carmen Market Zone']['total_vendors'] += $brgy->vendors_count;
+                $zones['Carmen Market Zone']['total_reports'] += $brgy->reports_count;
             }
         }
 
-        // Append any zones not in the preferred order
-        foreach ($zones as $zoneName => $zoneData) {
-            $alreadyAdded = array_filter($sorted, fn ($z) => $z['zone'] === $zoneName);
-            if (empty($alreadyAdded)) {
-                $sorted[] = $zoneData;
-            }
-        }
+        $filtered = array_values(array_filter($zones, fn ($z) => count($z['barangays']) > 0));
 
         return response()->json([
             'success' => true,
             'message' => 'Barangay analytics retrieved successfully.',
-            'zones'   => array_values($sorted),
+            'zones'   => $filtered,
             'totals'  => [
                 'barangays' => $barangays->count(),
                 'vendors'   => $barangays->sum('vendors_count'),
                 'reports'   => $barangays->sum('reports_count'),
             ],
         ]);
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | DETECT CDO ZONE FROM BARANGAY NAME
-    |--------------------------------------------------------------------------
-    */
-
-    private function detectZone(string $name): string
-    {
-        $lower = strtolower($name);
-
-        if (str_contains($lower, 'cogon')) {
-            return 'Cogon Market Zone';
-        }
-        if (str_contains($lower, 'carmen')) {
-            return 'Carmen Market Zone';
-        }
-
-        if (preg_match('/\b([1-9]|10)\b/', $name) && preg_match('/barangay|brgy/i', $name)) {
-            return 'Sector North (Barangay 1-10)';
-        }
-        if (preg_match('/\b(1[1-9]|20)\b/', $name) && preg_match('/barangay|brgy/i', $name)) {
-            return 'Sector Central (Barangay 11-20)';
-        }
-        if (preg_match('/\b(2[1-9]|30)\b/', $name) && preg_match('/barangay|brgy/i', $name)) {
-            return 'Sector East (Barangay 21-30)';
-        }
-        if (preg_match('/\b(3[1-9]|40)\b/', $name) && preg_match('/barangay|brgy/i', $name)) {
-            return 'Sector Commercial (Barangay 31-40)';
-        }
-
-        return 'Other';
     }
 
 
@@ -233,6 +368,454 @@ class AnalyticsController extends Controller
             'total_inspections' => $total,
             'flagged_markets'   => $flagged,
             'threshold'         => InspectionController::COMPLIANCE_FLAG_THRESHOLD,
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CROSS-MODULE ANALYTICS: WASTE TRENDS, COMPOSITION & TOP LOCATIONS
+    |--------------------------------------------------------------------------
+    */
+
+    private function wasteAnalytics($prefetchedLogs = null): array
+    {
+        $logs = $prefetchedLogs ?? CollectionLog::get([
+            'barangay_name',
+            'amount_collected',
+            'unit',
+            'waste_type',
+            'is_finalized',
+            'server_timestamp',
+            'created_at',
+        ]);
+
+        $today = Carbon::now('Asia/Manila')->startOfDay();
+        $dailyMap = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = $today->copy()->subDays($i);
+            $key = $day->toDateString();
+            $dailyMap[$key] = [
+                'date' => $key,
+                'label' => $day->format('M j'),
+                'day_short' => $day->format('D'),
+                'tons' => 0.0,
+                'logs_count' => 0,
+            ];
+        }
+
+        $typeMap = [];
+        $locationMap = [];
+        $totalTons = 0.0;
+        $finalizedTons = 0.0;
+        $pendingTons = 0.0;
+        $finalizedLogs = 0;
+        $pendingLogs = 0;
+
+        foreach ($logs as $log) {
+            $tons = CollectionDssSyncService::toMetricTons((float) $log->amount_collected, $log->unit);
+            $totalTons += $tons;
+
+            if ($log->is_finalized) {
+                $finalizedTons += $tons;
+                $finalizedLogs++;
+            } else {
+                $pendingTons += $tons;
+                $pendingLogs++;
+            }
+
+            $ts = $log->server_timestamp ?? $log->created_at;
+            if ($ts) {
+                $dateKey = Carbon::parse($ts)->timezone('Asia/Manila')->toDateString();
+                if (isset($dailyMap[$dateKey])) {
+                    $dailyMap[$dateKey]['tons'] += $tons;
+                    $dailyMap[$dateKey]['logs_count']++;
+                }
+            }
+
+            $typeName = trim((string) ($log->waste_type ?: 'Residual'));
+            if (!isset($typeMap[$typeName])) {
+                $typeMap[$typeName] = ['type' => $typeName, 'tons' => 0.0, 'count' => 0];
+            }
+            $typeMap[$typeName]['tons'] += $tons;
+            $typeMap[$typeName]['count']++;
+
+            $locName = trim((string) ($log->barangay_name ?: 'Unassigned Zone'));
+            if (!isset($locationMap[$locName])) {
+                $locationMap[$locName] = ['location' => $locName, 'tons' => 0.0, 'logs_count' => 0];
+            }
+            $locationMap[$locName]['tons'] += $tons;
+            $locationMap[$locName]['logs_count']++;
+        }
+
+        $dailyTrend = array_values(array_map(function ($d) {
+            $d['tons'] = round($d['tons'], 2);
+            return $d;
+        }, $dailyMap));
+
+        usort($typeMap, fn ($a, $b) => $b['tons'] <=> $a['tons']);
+        $byWasteType = array_values(array_map(function ($item) use ($totalTons) {
+            $item['tons'] = round($item['tons'], 2);
+            $item['pct'] = $totalTons > 0 ? round(($item['tons'] / $totalTons) * 100, 1) : 0.0;
+            return $item;
+        }, $typeMap));
+
+        usort($locationMap, fn ($a, $b) => $b['tons'] <=> $a['tons']);
+        $topLocations = array_slice(array_values(array_map(function ($item) {
+            $item['tons'] = round($item['tons'], 2);
+            return $item;
+        }, $locationMap)), 0, 5);
+
+        return [
+            'total_tons' => round($totalTons, 2),
+            'finalized_tons' => round($finalizedTons, 2),
+            'pending_tons' => round($pendingTons, 2),
+            'finalized_logs' => $finalizedLogs,
+            'pending_logs' => $pendingLogs,
+            'daily_trend' => $dailyTrend,
+            'by_waste_type' => $byWasteType,
+            'top_locations' => $topLocations,
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CROSS-MODULE ANALYTICS: COLLECTION ROUTES & SCHEDULES EXECUTION
+    |--------------------------------------------------------------------------
+    */
+
+    private function routeScheduleAnalytics(): array
+    {
+        $routes = CollectionRoute::get([
+            'id',
+            'collection_stops',
+            'collection_date',
+            'status',
+        ]);
+
+        $todayStr = Carbon::now('Asia/Manila')->toDateString();
+        $scheduled = 0;
+        $ongoing = 0;
+        $completed = 0;
+        $delayed = 0;
+        $cancelled = 0;
+        $todayRoutes = 0;
+        $totalStops = 0;
+        $completedStops = 0;
+
+        foreach ($routes as $rt) {
+            $st = strtolower((string) ($rt->status ?? 'scheduled'));
+            if ($st === 'completed') {
+                $completed++;
+            } elseif ($st === 'ongoing' || $st === 'in_progress') {
+                $ongoing++;
+            } elseif ($st === 'delayed') {
+                $delayed++;
+            } elseif ($st === 'cancelled') {
+                $cancelled++;
+            } else {
+                $scheduled++;
+            }
+
+            $rtDate = $rt->collection_date ? Carbon::parse($rt->collection_date)->toDateString() : null;
+            if ($rtDate === $todayStr) {
+                $todayRoutes++;
+            }
+
+            $stops = is_array($rt->collection_stops) ? $rt->collection_stops : [];
+            $totalStops += count($stops);
+            foreach ($stops as $s) {
+                if (is_array($s) && strtolower((string) ($s['status'] ?? '')) === 'completed') {
+                    $completedStops++;
+                }
+            }
+        }
+
+        $totalRoutes = $routes->count();
+        $activeDenom = max(1, $totalRoutes - $cancelled);
+        $completionRate = $totalRoutes > 0 ? round(($completed / $activeDenom) * 100, 1) : 0.0;
+        $stopsCompletionPct = $totalStops > 0 ? round(($completedStops / $totalStops) * 100, 1) : 0.0;
+
+        $upcomingSchedules = 0;
+        try {
+            $upcomingSchedules = CollectionSchedule::whereDate('date', '>=', $todayStr)->count();
+        } catch (\Throwable) {
+        }
+
+        return [
+            'total_routes' => $totalRoutes,
+            'scheduled' => $scheduled,
+            'ongoing' => $ongoing,
+            'completed' => $completed,
+            'delayed' => $delayed,
+            'cancelled' => $cancelled,
+            'today_routes_count' => $todayRoutes,
+            'upcoming_schedules_count' => $upcomingSchedules,
+            'completion_rate_pct' => $completionRate,
+            'total_stops' => $totalStops,
+            'completed_stops' => $completedStops,
+            'stops_completion_pct' => $stopsCompletionPct,
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CROSS-MODULE ANALYTICS: MARKET VENDORS, INSPECTIONS & VIOLATIONS
+    |--------------------------------------------------------------------------
+    */
+
+    private function vendorInspectionAnalytics(): array
+    {
+        $vendors = Vendor::get(['id', 'status', 'compliance_score', 'compliance_grade', 'market']);
+        $totalVendors = $vendors->count();
+        $approvedVendors = 0;
+        $pendingVendors = 0;
+        $suspendedVendors = 0;
+        $gradeDist = ['A' => 0, 'B' => 0, 'C' => 0];
+
+        foreach ($vendors as $v) {
+            $st = strtolower((string) ($v->status ?? 'pending'));
+            if (in_array($st, ['approved', 'active', 'compliant'], true)) {
+                $approvedVendors++;
+            } elseif (in_array($st, ['suspended', 'rejected', 'non_compliant', 'flagged'], true)) {
+                $suspendedVendors++;
+            } else {
+                $pendingVendors++;
+            }
+
+            $g = strtoupper(trim((string) ($v->compliance_grade ?? '')));
+            if (isset($gradeDist[$g])) {
+                $gradeDist[$g]++;
+            } elseif (in_array($g, ['D', 'F'], true)) {
+                $gradeDist['C']++;
+            }
+        }
+
+        $inspections = Inspection::get(['id', 'total_score', 'status']);
+        $totalInspections = $inspections->count();
+        $flaggedInspections = $inspections->filter(
+            fn ($i) => (int) ($i->total_score ?? 0) <= InspectionController::COMPLIANCE_FLAG_THRESHOLD
+        )->count();
+        $passedInspections = max(0, $totalInspections - $flaggedInspections);
+        $avgScore = $totalInspections > 0
+            ? round((float) $inspections->avg('total_score'), 1)
+            : 0.0;
+
+        $totalViolations = 0;
+        $openViolations = 0;
+        $resolvedViolations = 0;
+        $totalPenalties = 0.0;
+        try {
+            $violations = Violation::get(['status', 'penalty']);
+            $totalViolations = $violations->count();
+            foreach ($violations as $vl) {
+                $vst = strtolower((string) ($vl->status ?? 'pending'));
+                if (in_array($vst, ['resolved', 'closed', 'paid'], true)) {
+                    $resolvedViolations++;
+                } else {
+                    $openViolations++;
+                }
+                if ($vl->penalty !== null && $vl->penalty !== '') {
+                    $numeric = (float) preg_replace('/[^0-9.]/', '', (string) $vl->penalty);
+                    $totalPenalties += $numeric;
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return [
+            'total_vendors' => $totalVendors,
+            'approved_vendors' => $approvedVendors,
+            'pending_vendors' => $pendingVendors,
+            'suspended_vendors' => $suspendedVendors,
+            'total_inspections' => $totalInspections,
+            'passed_inspections' => $passedInspections,
+            'flagged_inspections' => $flaggedInspections,
+            'pass_rate_pct' => $totalInspections > 0 ? round(($passedInspections / $totalInspections) * 100, 1) : 0.0,
+            'avg_compliance_score' => $avgScore,
+            'threshold' => InspectionController::COMPLIANCE_FLAG_THRESHOLD,
+            'grade_distribution' => $gradeDist,
+            'total_violations' => $totalViolations,
+            'open_violations' => $openViolations,
+            'resolved_violations' => $resolvedViolations,
+            'total_penalties_php' => round($totalPenalties, 2),
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CROSS-MODULE ANALYTICS: CITIZEN & DRIVER FIELD REPORTS
+    |--------------------------------------------------------------------------
+    */
+
+    private function reportsAnalytics($prefetchedReports = null): array
+    {
+        $reports = $prefetchedReports ?? Report::with('barangay:id,name')
+            ->get(['id', 'barangay_id', 'title', 'location', 'status', 'created_at', 'updated_at']);
+
+        $total = $reports->count();
+        $pending = 0;
+        $inProgress = 0;
+        $resolved = 0;
+        $rejected = 0;
+        $driverFieldIssues = 0;
+        $brgyCounts = [];
+        $turnaroundHoursList = [];
+
+        foreach ($reports as $r) {
+            $st = strtolower((string) ($r->status ?? 'pending'));
+            if (in_array($st, ['resolved', 'completed', 'closed'], true)) {
+                $resolved++;
+                if ($r->created_at && $r->updated_at) {
+                    $hrs = max(0.1, round($r->created_at->diffInMinutes($r->updated_at) / 60, 1));
+                    $turnaroundHoursList[] = $hrs;
+                }
+            } elseif (in_array($st, ['in_progress', 'ongoing', 'investigating', 'reviewed'], true)) {
+                $inProgress++;
+            } elseif (in_array($st, ['rejected', 'dismissed'], true)) {
+                $rejected++;
+            } else {
+                $pending++;
+            }
+
+            if (str_contains(strtolower((string) $r->title), 'driver')) {
+                $driverFieldIssues++;
+            }
+
+            $bName = $r->barangay?->name ?: (trim((string) $r->location) ?: 'General CDO');
+            $brgyCounts[$bName] = ($brgyCounts[$bName] ?? 0) + 1;
+        }
+
+        arsort($brgyCounts);
+        $topBarangays = [];
+        foreach (array_slice($brgyCounts, 0, 5, true) as $name => $count) {
+            $topBarangays[] = ['name' => $name, 'count' => $count];
+        }
+
+        $avgTurnaroundHours = count($turnaroundHoursList) > 0
+            ? round(array_sum($turnaroundHoursList) / count($turnaroundHoursList), 1)
+            : null;
+
+        return [
+            'total_reports' => $total,
+            'pending' => $pending,
+            'in_progress' => $inProgress,
+            'resolved' => $resolved,
+            'rejected' => $rejected,
+            'resolution_rate_pct' => $total > 0 ? round(($resolved / $total) * 100, 1) : 0.0,
+            'avg_turnaround_hours' => $avgTurnaroundHours,
+            'driver_field_issues' => $driverFieldIssues,
+            'top_barangays' => $topBarangays,
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CROSS-MODULE ANALYTICS: WORKFORCE & DRIVER ATTENDANCE
+    |--------------------------------------------------------------------------
+    */
+
+    private function attendanceAnalytics($prefetchedPersonnel = null, $prefetchedAttendance = null, $prefetchedGrouped = null): array
+    {
+        $drivers = $prefetchedPersonnel ?? User::whereHas('roles', fn ($q) => $q->whereIn('name', ['driver', 'employee']))
+            ->orderBy('name')
+            ->get(['id', 'name', 'employee_code', 'assigned_zone']);
+
+        $allAttendance = $prefetchedAttendance ?? Attendance::get(['user_id', 'status', 'date']);
+        $todayStr = Carbon::now('Asia/Manila')->toDateString();
+
+        $present = $allAttendance->where('status', 'present')->count();
+        $late = $allAttendance->where('status', 'late')->count();
+        $absent = $allAttendance->where('status', 'absent')->count();
+        $onLeave = $allAttendance->where('status', 'on_leave')->count();
+        $totalRecords = $allAttendance->count();
+
+        $todayRecords = $allAttendance->filter(
+            fn ($a) => $a->date && Carbon::parse($a->date)->toDateString() === $todayStr
+        );
+
+        $grouped = $prefetchedGrouped ?? $allAttendance->groupBy('user_id');
+        $roster = $drivers->map(function ($emp) use ($grouped) {
+            $recs = $grouped->get($emp->id, collect());
+            return [
+                'id' => $emp->id,
+                'name' => $emp->name,
+                'employee_code' => $emp->employee_code,
+                'assigned_zone' => $emp->assigned_zone,
+                'present' => $recs->where('status', 'present')->count(),
+                'late' => $recs->where('status', 'late')->count(),
+                'absent' => $recs->where('status', 'absent')->count(),
+                'on_leave' => $recs->where('status', 'on_leave')->count(),
+                'total_days' => $recs->count(),
+            ];
+        })->values();
+
+        return [
+            'total_personnel' => $drivers->count(),
+            'total_records' => $totalRecords,
+            'present' => $present,
+            'late' => $late,
+            'absent' => $absent,
+            'on_leave' => $onLeave,
+            'attendance_rate_pct' => $totalRecords > 0 ? round((($present + $late) / $totalRecords) * 100, 1) : 0.0,
+            'today_present' => $todayRecords->where('status', 'present')->count(),
+            'today_late' => $todayRecords->where('status', 'late')->count(),
+            'today_absent' => $todayRecords->where('status', 'absent')->count(),
+            'roster' => $roster,
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CROSS-MODULE ANALYTICS: CONTRACTORS & HAULING PARTNERS
+    |--------------------------------------------------------------------------
+    */
+
+    private function contractorAnalytics($prefetchedTrucks = null): array
+    {
+        $contractors = Contractor::withCount('trucks')->get(['id', 'contractor_code', 'company_name', 'status']);
+        $totalContractors = $contractors->count();
+        $activeContractors = $contractors->filter(fn ($c) => strtolower((string) ($c->status ?? 'active')) === 'active')->count();
+
+        $contracts = Contract::get(['contractor_id', 'contract_value', 'performance', 'status']);
+        $totalContracts = $contracts->count();
+        $activeContracts = $contracts->filter(fn ($c) => strtolower((string) ($c->status ?? 'active')) === 'active')->count();
+        $totalValue = (float) $contracts->sum('contract_value');
+        $avgPerf = $totalContracts > 0 ? round((float) $contracts->avg('performance'), 1) : 0.0;
+
+        if ($prefetchedTrucks !== null) {
+            $contractorTrucks = $prefetchedTrucks->filter(fn ($t) => !empty($t->contractor_id))->count();
+            $inHouseTrucks = $prefetchedTrucks->count() - $contractorTrucks;
+        } else {
+            $contractorTrucks = Truck::whereNotNull('contractor_id')->count();
+            $inHouseTrucks = Truck::whereNull('contractor_id')->count();
+        }
+
+        $contractsByContractor = $contracts->groupBy('contractor_id');
+        $partners = $contractors->map(function ($c) use ($contractsByContractor) {
+            $cList = $contractsByContractor->get($c->id, collect());
+            return [
+                'id' => $c->id,
+                'code' => $c->contractor_code,
+                'company_name' => $c->company_name,
+                'status' => $c->status ?: 'active',
+                'trucks_count' => (int) ($c->trucks_count ?? 0),
+                'contracts_count' => $cList->count(),
+                'contract_value' => round((float) $cList->sum('contract_value'), 2),
+                'avg_performance' => $cList->count() > 0 ? round((float) $cList->avg('performance'), 1) : 0.0,
+            ];
+        })->sortByDesc('trucks_count')->take(5)->values();
+
+        return [
+            'total_contractors' => $totalContractors,
+            'active_contractors' => $activeContractors,
+            'inactive_contractors' => max(0, $totalContractors - $activeContractors),
+            'total_contracts' => $totalContracts,
+            'active_contracts' => $activeContracts,
+            'total_contract_value' => round($totalValue, 2),
+            'avg_performance_score' => $avgPerf,
+            'in_house_trucks' => $inHouseTrucks,
+            'contractor_trucks' => $contractorTrucks,
+            'partners' => $partners,
         ];
     }
 }

@@ -1,10 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
-  Dimensions,
+  AppState,
+  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -13,34 +17,78 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import InitialsAvatar from "../../components/InitialsAvatar";
+import DriverHotbar from "../../components/DriverHotbar";
 import KatokLogo from "../../components/KatokLogo";
-import PhilippinesMapView from "../../components/PhilippinesMapView";
+import LocationDropdownPicker from "../../components/LocationDropdownPicker";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-interface CollectionRecord {
-  id: string;
-  barangay: string;
-  weightKg: string;
-  binsCount: string;
-  wasteType: string;
-  timestamp: string;
-}
+import { apiRequest, resolveMediaUrl } from "../../services/api";
+import { fetchScopedProfile, getCachedScopedProfile } from "../../services/profileStorage";
+import { submitReport } from "../../services/resident";
+import {
+  AssignedTruckInfo,
+  BarangayItem,
+  CollectionLogItem,
+  completeDriverFullCollection,
+  correctTypoCollectionLog,
+  finalizeCollectionLog,
+  getBarangays1to40,
+  getDriverCollectionLogs,
+  resolveMyAssignedTruck,
+  submitCollectionLog,
+  updateDriverCurrentLocation,
+  updateDriverTruckStatus,
+} from "../../services/driver";
 
 export default function DriverDashboard() {
   const router = useRouter();
   const [userName, setUserName] = useState("John Driver");
-  const truckPlate = "KAL-104";
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const [assignedTruck, setAssignedTruck] = useState<AssignedTruckInfo | null>(null);
+  const truckPlate = assignedTruck?.plate_number || "KAL-101";
+  const truckNumber = assignedTruck?.truck_number || "TRK-01";
+  const assignedTruckId = assignedTruck?.truck_id;
+  const assignedSectorLabel = assignedTruck?.operating_zone || "South Poblacion CDO";
   const [isCollecting, setIsCollecting] = useState(false);
   const [routeCompleted, setRouteCompleted] = useState(false);
 
-  // Record Collection Modal
+  // Barangay data
+  const [barangaysList, setBarangaysList] = useState<BarangayItem[]>([]);
+  const [selectedBrgy, setSelectedBrgy] = useState("Barangay 31");
+  const [selectedBrgyId, setSelectedBrgyId] = useState<number | undefined>(31);
+
+  // Collection Logs
+  const [collectionLogs, setCollectionLogs] = useState<CollectionLogItem[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
+  // Record Collection Modal (Insert-Only)
   const [recordModalVisible, setRecordModalVisible] = useState(false);
-  const [selectedBrgy, setSelectedBrgy] = useState("Barangay 2 Main Ave");
-  const [binsCount, setBinsCount] = useState("");
-  const [weightKg, setWeightKg] = useState("");
-  const [wasteType, setWasteType] = useState("Residual & Commercial");
+  const [amountCollected, setAmountCollected] = useState("");
+  const [unit] = useState("tons");
+  const [wasteType, setWasteType] = useState("Residual");
+  const [notes, setNotes] = useState("");
+  const [logLocationDetail, setLogLocationDetail] = useState("");
+  const [useCurrentLocationForLog, setUseCurrentLocationForLog] = useState(false);
+  const [submittingLog, setSubmittingLog] = useState(false);
+
+  // Typo Edit Modal (Before Finalization)
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [editingLog, setEditingLog] = useState<CollectionLogItem | null>(null);
+  const [correctedAmount, setCorrectedAmount] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("Typographical correction from driver mobile app");
+  const [savingCorrection, setSavingCorrection] = useState(false);
+
+  // Audit Trail Modal
+  const [auditModalVisible, setAuditModalVisible] = useState(false);
+  const [viewingAuditsLog, setViewingAuditsLog] = useState<CollectionLogItem | null>(null);
+
+  // Photo Upload States
+  const [pickupPhotoUri, setPickupPhotoUri] = useState<string | null>(null);
+  const [pickupPhotoBase64, setPickupPhotoBase64] = useState<string | null>(null);
+  const [fullPhotoModalUri, setFullPhotoModalUri] = useState<string | null>(null);
+
+  // Unread Notification Count
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
 
   // Top Banner
   const [banner, setBanner] = useState({
@@ -50,128 +98,614 @@ export default function DriverDashboard() {
     type: "truck" as "truck" | "info" | "success" | "warning",
   });
 
-  useEffect(() => {
-    loadUserData();
-    checkCollectionState();
-  }, []);
+  // Pre-Trip & Truck Condition Inspection State (Capstone Fig 3.2 & Use Case 6.3)
+  const [inspectModalVisible, setInspectModalVisible] = useState(false);
+  const [truckCondition, setTruckCondition] = useState<"operational" | "maintenance">("operational");
+  const [brakesTiresOk, setBrakesTiresOk] = useState(true);
+  const [hydraulicsOk, setHydraulicsOk] = useState(true);
+  const [lightsSafetyOk, setLightsSafetyOk] = useState(true);
+  const [inspectNotes, setInspectNotes] = useState("");
+  const [savingInspect, setSavingInspect] = useState(false);
 
-  const loadUserData = async () => {
+  // Field Issue / Hazard Report Modal State (Capstone Scope p.12 & Use Case 6.3)
+  const [issueModalVisible, setIssueModalVisible] = useState(false);
+  const [issueCategory, setIssueCategory] = useState("Vehicle Breakdown");
+  const [issueBrgy, setIssueBrgy] = useState("Barangay 31");
+  const [issueBrgyId, setIssueBrgyId] = useState<number>(31);
+  const [issueDescription, setIssueDescription] = useState("");
+  const [submittingIssue, setSubmittingIssue] = useState(false);
+
+  // Driver-Inputted Current Location & Full Collection Completion State
+  const [currentLocationText, setCurrentLocationText] = useState("");
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [locationInputDraft, setLocationInputDraft] = useState("");
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [completingCollection, setCompletingCollection] = useState(false);
+
+  const unfinalizedLogs = collectionLogs.filter((l) => !l.is_finalized);
+  const unfinalizedTotalTons = unfinalizedLogs.reduce((sum, l) => {
+    const amt = Number(l.amount_collected) || 0;
+    const unitLower = String(l.unit || "tons").toLowerCase();
+    if (unitLower === "kg") return sum + amt / 1000;
+    if (unitLower === "volume_cu_m") return sum + amt * 0.4;
+    return sum + amt;
+  }, 0);
+
+  const loadUserData = useCallback(async () => {
     try {
-      const name = await AsyncStorage.getItem("userName");
-      if (name) setUserName(name);
+      const cached = await getCachedScopedProfile("driver");
+      if (cached) {
+        if (cached.name) setUserName(cached.name);
+        setAvatarUri(cached.avatarUri ?? null);
+      } else {
+        const name = await AsyncStorage.getItem("userName");
+        if (name) setUserName(name);
+        setAvatarUri(null);
+      }
+
+      const live = await fetchScopedProfile("driver");
+      if (live.success && live.snapshot) {
+        if (live.snapshot.name) setUserName(live.snapshot.name);
+        setAvatarUri(live.snapshot.avatarUri ?? null);
+      }
     } catch (e) {
       console.error(e);
     }
+  }, []);
+
+  useEffect(() => {
+    checkCollectionState();
+    loadBarangays();
+    loadCollectionLogs();
+    loadNotifCount();
+    const notifTimer = setInterval(() => {
+      if (AppState.currentState === "active") {
+        loadNotifCount();
+      }
+    }, 30000);
+
+    return () => {
+      clearInterval(notifTimer);
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUserData();
+    }, [loadUserData])
+  );
+
+  const loadNotifCount = async () => {
+    try {
+      const res = await apiRequest("/notifications/latest");
+      if (res && res.success && typeof res.unread_count === "number") {
+        setUnreadNotifCount(res.unread_count);
+      }
+    } catch {}
   };
 
   const checkCollectionState = async () => {
     try {
       const collecting = await AsyncStorage.getItem("driver_is_collecting");
-      if (collecting === "true") setIsCollecting(true);
+      if (collecting === "true") {
+        setIsCollecting(true);
+      }
+
+      // Query backend for authenticated driver's real assigned truck & operating status
+      const myTruck = await resolveMyAssignedTruck();
+      if (myTruck) {
+        setAssignedTruck(myTruck);
+        if (myTruck.driver_name && myTruck.driver_name !== "Unassigned Driver") {
+          setUserName(myTruck.driver_name);
+        }
+        const isServerOnRoute =
+          myTruck.driver_status === "on_route" || myTruck.operating_status === "on_route";
+        const isUnderMaintenance =
+          myTruck.driver_status === "maintenance" || myTruck.operating_status === "maintenance";
+        setIsCollecting(isServerOnRoute);
+        setTruckCondition(isUnderMaintenance ? "maintenance" : "operational");
+        if (myTruck.current_location) {
+          setCurrentLocationText(myTruck.current_location);
+        }
+        await AsyncStorage.setItem("driver_is_collecting", isServerOnRoute ? "true" : "false");
+      }
     } catch (e) {
       console.error(e);
     }
   };
 
+  const handlePickPhoto = () => {
+    Alert.alert("Proof of Pickup / Waste Photo", "Choose photo source:", [
+      {
+        text: "Take Photo (Camera)",
+        onPress: async () => {
+          try {
+            const { status } = await ImagePicker.requestCameraPermissionsAsync();
+            if (status !== "granted") {
+              Alert.alert("Permission Needed", "Camera access is needed to capture pickup proof.");
+              return;
+            }
+            const result = await ImagePicker.launchCameraAsync({
+              allowsEditing: true,
+              quality: 0.7,
+              base64: true,
+            });
+            if (!result.canceled && result.assets?.[0]) {
+              const asset = result.assets[0];
+              if (asset.fileSize && asset.fileSize > 12 * 1024 * 1024) {
+                Alert.alert("File Too Large", "Please select a photo smaller than 12MB.");
+                return;
+              }
+              setPickupPhotoUri(asset.uri);
+              if (asset.base64) setPickupPhotoBase64(asset.base64);
+            }
+          } catch (err: any) {
+            Alert.alert("Photo Error", err?.message || "Could not take photo.");
+          }
+        },
+      },
+      {
+        text: "Select from Gallery",
+        onPress: async () => {
+          try {
+            const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (status !== "granted") {
+              Alert.alert("Permission Needed", "Gallery access is needed to select photos.");
+              return;
+            }
+            const result = await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ["images"],
+              allowsEditing: true,
+              quality: 0.7,
+              base64: true,
+            });
+            if (!result.canceled && result.assets?.[0]) {
+              const asset = result.assets[0];
+              if (asset.fileSize && asset.fileSize > 12 * 1024 * 1024) {
+                Alert.alert("File Too Large", "Please select an image smaller than 12MB.");
+                return;
+              }
+              setPickupPhotoUri(asset.uri);
+              if (asset.base64) setPickupPhotoBase64(asset.base64);
+            }
+          } catch (err: any) {
+            Alert.alert("Photo Error", err?.message || "Could not select photo.");
+          }
+        },
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
+  const loadBarangays = async () => {
+    try {
+      const data = await getBarangays1to40();
+      setBarangaysList(data);
+    } catch (e) {
+      console.warn("Could not load barangays 1-40:", e);
+    }
+  };
+
+  const loadCollectionLogs = async () => {
+    try {
+      setLoadingLogs(true);
+      const logs = await getDriverCollectionLogs({ myLogsOnly: true });
+      setCollectionLogs(logs);
+    } catch (e) {
+      console.warn("Could not load collection logs:", e);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
   const handleStartCollection = async () => {
+    if (truckCondition === "maintenance") {
+      Alert.alert(
+        "Truck Under Maintenance",
+        `Truck ${truckPlate} is flagged for maintenance. Open "Inspect Truck" to clear pre-trip checks before starting a run.`
+      );
+      return;
+    }
+
     setIsCollecting(true);
     setRouteCompleted(false);
     await AsyncStorage.setItem("driver_is_collecting", "true");
+
+    // Update status on CLENRO web dashboard (status-based logging, no live GPS tracking)
+    updateDriverTruckStatus("on_route", assignedTruckId, truckPlate).catch((err) => {
+      console.warn("Could not sync truck on_route status to server:", err);
+    });
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
     setBanner({
       visible: true,
-      title: "Collection Started",
-      message: "GPS telemetry broadcasting. Driving Route #04 (Barangay 1 - 4).",
+      title: "Scheduled Collection Run Active",
+      message: `Truck ${truckPlate} (${truckNumber}) is now ON ROUTE for ${assignedSectorLabel}. Status logged to CLENRO dashboard.`,
       type: "truck",
     });
   };
 
-  const handleEndCollection = async () => {
-    Alert.alert(
-      "End Collection",
-      "Are you sure you want to end current collection run and return to depot?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "End Run",
-          style: "destructive",
-          onPress: async () => {
-            setIsCollecting(false);
-            await AsyncStorage.setItem("driver_is_collecting", "false");
-            setBanner({
-              visible: true,
-              title: "Collection Ended",
-              message: "Run ended. Remember to log your waste disposal weight ticket.",
-              type: "info",
-            });
-          },
-        },
-      ]
-    );
+  const openCurrentLocationModal = () => {
+    setLocationInputDraft(currentLocationText || selectedBrgy || "");
+    setLocationModalVisible(true);
   };
 
-  const handleRouteCompleted = () => {
-    Alert.alert(
-      "Confirm Route Completion",
-      "Mark all assigned 4 collection stops as fully cleared?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Mark Completed",
-          onPress: () => {
-            setRouteCompleted(true);
-            setIsCollecting(false);
-            setBanner({
-              visible: true,
-              title: "Route Cleared",
-              message: "All 4 stops completed successfully. Great job!",
-              type: "success",
-            });
-          },
-        },
-      ]
-    );
-  };
-
-  const handleSaveCollectionRecord = async () => {
-    if (!binsCount.trim() && !weightKg.trim()) {
-      Alert.alert("Validation", "Please specify bins emptied or weight collected.");
+  const handleSaveCurrentLocation = async () => {
+    const trimmed = locationInputDraft.trim();
+    if (trimmed.length < 2) {
+      Alert.alert("Location Required", "Please enter or select your truck's current location.");
       return;
     }
 
     try {
-      const newRecord: CollectionRecord = {
-        id: Date.now().toString(),
-        barangay: selectedBrgy,
-        binsCount: binsCount.trim() || "N/A",
-        weightKg: weightKg.trim() || "N/A",
-        wasteType,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " • " + new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      };
-
-      const existingRaw = await AsyncStorage.getItem("driver_collection_records");
-      const existing = existingRaw ? JSON.parse(existingRaw) : [];
-      existing.unshift(newRecord);
-      await AsyncStorage.setItem("driver_collection_records", JSON.stringify(existing));
-
-      setRecordModalVisible(false);
-      setBinsCount("");
-      setWeightKg("");
-
-      setBanner({
-        visible: true,
-        title: "Collection Recorded",
-        message: `Logged ${newRecord.binsCount} bins for ${newRecord.barangay}.`,
-        type: "success",
-      });
-    } catch (err) {
-      console.error(err);
-      Alert.alert("Error", "Could not save collection record.");
+      setSavingLocation(true);
+      const res = await updateDriverCurrentLocation(trimmed, assignedTruckId, truckPlate);
+      if (res?.success) {
+        setCurrentLocationText(res.current_location || trimmed);
+        setAssignedTruck((prev) =>
+          prev
+            ? {
+                ...prev,
+                current_location: res.current_location || trimmed,
+                current_location_source: "driver_input",
+                location_updated_at: res.location_updated_at || new Date().toISOString(),
+              }
+            : prev
+        );
+        setLocationModalVisible(false);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setBanner({
+          visible: true,
+          title: "Current Location Updated",
+          message: `Truck ${truckPlate} current location is now set to "${trimmed}" on Monitor Truck.`,
+          type: "success",
+        });
+      } else {
+        Alert.alert("Update Failed", res?.message || "Could not update current location.");
+      }
+    } catch (err: any) {
+      Alert.alert("Error", err?.message || "Could not update current location.");
+    } finally {
+      setSavingLocation(false);
     }
   };
 
+  const executeFullCollectionCompletion = async () => {
+    try {
+      setCompletingCollection(true);
+      const res = await completeDriverFullCollection({
+        truckId: assignedTruckId,
+        plateNumber: truckPlate,
+        currentLocation: currentLocationText || undefined,
+      });
+
+      setIsCollecting(false);
+      setRouteCompleted(true);
+      await AsyncStorage.setItem("driver_is_collecting", "false");
+
+      if (res?.success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        const runTons = Number(res.recorded_run_tons ?? 0).toFixed(2);
+        const totalTons = Number(res.total_weight_collected ?? 0).toFixed(2);
+        const count = Number(res.finalized_count ?? 0);
+        setBanner({
+          visible: true,
+          title: "Full Collection Recorded",
+          message:
+            count > 0
+              ? `Finalized ${count} disposal log(s) (${runTons} tons). Total recorded for ${truckPlate}: ${totalTons} tons.`
+              : `Collection run finished for ${truckPlate}. Recorded total: ${totalTons} tons.`,
+          type: "success",
+        });
+        loadCollectionLogs();
+        checkCollectionState();
+      } else {
+        // Fallback status update if endpoint unavailable
+        updateDriverTruckStatus("available", assignedTruckId, truckPlate).catch(() => {});
+        setBanner({
+          visible: true,
+          title: "Collection Run Completed",
+          message: res?.message || `Truck ${truckPlate} status updated to AVAILABLE at depot.`,
+          type: "info",
+        });
+      }
+    } catch (err: any) {
+      Alert.alert("Error", err?.message || "Could not complete full collection.");
+    } finally {
+      setCompletingCollection(false);
+    }
+  };
+
+  const handleEndCollection = async () => {
+    const pendingSummary =
+      unfinalizedLogs.length > 0
+        ? `\n\nThis will also finalize ${unfinalizedLogs.length} logged disposal entr${unfinalizedLogs.length === 1 ? "y" : "ies"} (${unfinalizedTotalTons.toFixed(2)} tons) and record the total amount collected.`
+        : "";
+    Alert.alert(
+      "Complete Full Collection",
+      `Finish the current collection run for ${truckPlate} and record all logged waste as total collected?${pendingSummary}`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Complete & Record Total",
+          style: "default",
+          onPress: executeFullCollectionCompletion,
+        },
+      ]
+    );
+  };
+
+  // Pre-Trip Truck Condition Inspection Handler (Flowchart Fig 3.2)
+  const handleSaveTruckInspection = async () => {
+    const allChecksPass = brakesTiresOk && hydraulicsOk && lightsSafetyOk;
+    const nextCondition: "operational" | "maintenance" =
+      truckCondition === "maintenance" || !allChecksPass ? "maintenance" : "operational";
+    const apiStatus =
+      nextCondition === "maintenance" ? "maintenance" : isCollecting ? "on_route" : "available";
+
+    try {
+      setSavingInspect(true);
+      await updateDriverTruckStatus(apiStatus, assignedTruckId, truckPlate);
+      setTruckCondition(nextCondition);
+      if (nextCondition === "maintenance" && isCollecting) {
+        setIsCollecting(false);
+        await AsyncStorage.setItem("driver_is_collecting", "false");
+      }
+      setInspectModalVisible(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setBanner({
+        visible: true,
+        title:
+          nextCondition === "operational"
+            ? `Truck ${truckPlate} Cleared for Duty`
+            : `Truck ${truckPlate} Flagged for Maintenance`,
+        message:
+          nextCondition === "operational"
+            ? "Pre-trip safety & compactor inspection logged to CLENRO Monitor Truck status."
+            : `Maintenance notice sent to CLENRO dispatch${inspectNotes.trim() ? `: ${inspectNotes.trim()}` : "."}`,
+        type: nextCondition === "operational" ? "success" : "warning",
+      });
+    } catch (err: any) {
+      Alert.alert("Error", err?.message || "Could not update truck status.");
+    } finally {
+      setSavingInspect(false);
+    }
+  };
+
+  // Field Issue / Hazard Submission Handler (Scope p.12 & Use Case Fig 6.3)
+  const handleSubmitFieldIssue = async () => {
+    if (!issueDescription.trim()) {
+      Alert.alert("Details Required", "Please briefly describe the field issue or route obstruction.");
+      return;
+    }
+
+    try {
+      setSubmittingIssue(true);
+      const res = await submitReport({
+        title: `[Driver Field Issue • ${truckPlate}] ${issueCategory}`,
+        description: `[Category: ${issueCategory}] [Truck: ${truckPlate}] ${issueDescription.trim()}`,
+        location: `${issueBrgy}, ${assignedSectorLabel}, Cagayan de Oro City`,
+        barangay_id: issueBrgyId || 31,
+      });
+
+      if (issueCategory === "Vehicle Breakdown") {
+        setTruckCondition("maintenance");
+        setIsCollecting(false);
+        await AsyncStorage.setItem("driver_is_collecting", "false");
+        updateDriverTruckStatus("maintenance", assignedTruckId, truckPlate).catch(() => {});
+      }
+
+      if (res?.success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setIssueModalVisible(false);
+        setIssueDescription("");
+        setBanner({
+          visible: true,
+          title: "Field Issue Reported to CLENRO",
+          message: `${issueCategory} at ${issueBrgy} has been logged for dispatcher action.`,
+          type: "warning",
+        });
+      } else {
+        Alert.alert("Submission Failed", res?.message || "Could not submit field issue.");
+      }
+    } catch (err: any) {
+      Alert.alert("Error", err?.message || "Failed to submit field issue.");
+    } finally {
+      setSubmittingIssue(false);
+    }
+  };
+
+
+  const openRecordLogModal = (preferCurrentLoc = false) => {
+    const liveLoc = currentLocationText.trim();
+    if (preferCurrentLoc && liveLoc) {
+      setUseCurrentLocationForLog(true);
+      setLogLocationDetail(liveLoc);
+    } else {
+      setUseCurrentLocationForLog(false);
+      setLogLocationDetail(liveLoc || "");
+    }
+    setRecordModalVisible(true);
+  };
+
+  // 1. Submit New Collection Log (Insert-Only)
+  const handleSaveCollectionRecord = async () => {
+    const amountVal = parseFloat(amountCollected);
+    if (isNaN(amountVal) || amountVal <= 0) {
+      Alert.alert("Validation Error", "Please enter a valid amount collected (e.g. 3.5 tons).");
+      return;
+    }
+
+    const baseBrgy = selectedBrgy.trim();
+    const specificLoc = (useCurrentLocationForLog ? currentLocationText : logLocationDetail).trim();
+
+    if (!baseBrgy && !specificLoc) {
+      Alert.alert("Location Required", "Please select a barangay or enter your current location.");
+      return;
+    }
+
+    let recordedLocationLabel = baseBrgy || specificLoc;
+    if (specificLoc && baseBrgy) {
+      const same =
+        specificLoc.toLowerCase() === baseBrgy.toLowerCase() ||
+        specificLoc.toLowerCase().includes(baseBrgy.toLowerCase());
+      recordedLocationLabel = same ? specificLoc : `${specificLoc} (${baseBrgy})`;
+    } else if (specificLoc) {
+      recordedLocationLabel = specificLoc;
+    }
+
+    const effectiveCurrentLoc = specificLoc || baseBrgy;
+
+    try {
+      setSubmittingLog(true);
+      const photoPayload = pickupPhotoBase64
+        ? `data:image/jpeg;base64,${pickupPhotoBase64}`
+        : (pickupPhotoUri && pickupPhotoUri.startsWith("http") ? pickupPhotoUri : undefined);
+
+      const res = await submitCollectionLog({
+        amount_collected: amountVal,
+        unit,
+        barangay_name: recordedLocationLabel,
+        current_location: effectiveCurrentLoc,
+        barangay_id: selectedBrgyId,
+        truck_id: assignedTruckId,
+        plate_number: truckPlate,
+        waste_type: wasteType,
+        notes: notes.trim() || undefined,
+        photo_url: photoPayload,
+      });
+
+      if (res?.success) {
+        try {
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          // Haptics fallback
+        }
+        setRecordModalVisible(false);
+        setAmountCollected("");
+        setNotes("");
+        setLogLocationDetail("");
+        setUseCurrentLocationForLog(false);
+        setPickupPhotoUri(null);
+        setPickupPhotoBase64(null);
+        setCurrentLocationText(effectiveCurrentLoc);
+
+        setBanner({
+          visible: true,
+          title: "Disposal Logged & Location Synced",
+          message: `Saved ${amountVal} ${unit} at ${recordedLocationLabel}. Visible live on Monitor Truck & Disposal Logs.`,
+          type: "success",
+        });
+
+        // Reload logs list & truck status
+        loadCollectionLogs();
+        checkCollectionState();
+      } else {
+        Alert.alert("Submission Failed", res?.message || "Could not save collection log.");
+      }
+    } catch (err: any) {
+      console.error(err);
+      Alert.alert("Network/Server Error", err?.message || "Could not record collection.");
+    } finally {
+      setSubmittingLog(false);
+    }
+  };
+
+  // 2. Open Typo Correction Modal
+  const openTypoEditModal = (log: CollectionLogItem) => {
+    if (log.is_finalized) {
+      Alert.alert("Record Locked", "This collection entry is finalized and cannot be modified.");
+      return;
+    }
+    setEditingLog(log);
+    setCorrectedAmount(String(log.amount_collected));
+    setCorrectionReason("Driver corrected typographical error prior to finalization");
+    setEditModalVisible(true);
+  };
+
+  // 3. Save Typo Correction
+  const handleSaveCorrection = async () => {
+    if (!editingLog) return;
+    const newAmt = parseFloat(correctedAmount);
+    if (isNaN(newAmt) || newAmt <= 0) {
+      Alert.alert("Validation", "Please enter a valid corrected amount.");
+      return;
+    }
+
+    try {
+      setSavingCorrection(true);
+      const res = await correctTypoCollectionLog(editingLog.id, {
+        amount_collected: newAmt,
+        reason: correctionReason,
+      });
+
+      if (res?.success) {
+        setEditModalVisible(false);
+        setEditingLog(null);
+        setBanner({
+          visible: true,
+          title: "Correction Saved",
+          message: `Updated amount to ${newAmt} tons. Audit trail logged.`,
+          type: "info",
+        });
+        loadCollectionLogs();
+      } else {
+        Alert.alert("Correction Failed", res?.message || "Could not save correction.");
+      }
+    } catch (err: any) {
+      Alert.alert("Error", err?.message || "Could not save typographical correction.");
+    } finally {
+      setSavingCorrection(false);
+    }
+  };
+
+  // 4. Finalize & Permanently Lock Log
+  const handleFinalizeLog = (log: CollectionLogItem) => {
+    if (log.is_finalized) {
+      Alert.alert("Already Finalized", "This log is already locked permanently.");
+      return;
+    }
+
+    Alert.alert(
+      "Finalize & Permanently Lock",
+      `Are you sure you want to finalize ${log.amount_collected} ${log.unit} for ${log.barangay_name}?\n\nOnce finalized, this entry is locked and can NEVER be edited or deleted.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Yes, Finalize & Lock",
+          style: "default",
+          onPress: async () => {
+            try {
+              const res = await finalizeCollectionLog(log.id);
+              if (res?.success) {
+                try {
+                  await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                } catch {
+                  // Haptics fallback
+                }
+                setBanner({
+                  visible: true,
+                  title: "Record Locked",
+                  message: `Collection log #${log.id} is now permanently finalized.`,
+                  type: "success",
+                });
+                loadCollectionLogs();
+              } else {
+                Alert.alert("Finalize Failed", res?.message || "Could not finalize record.");
+              }
+            } catch (err: any) {
+              Alert.alert("Error", err?.message || "Could not finalize collection record.");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+
   return (
     <View style={styles.container}>
-      {/* Top Banner Alert Component (Requirement 14) */}
       <TopNotificationBanner
         visible={banner.visible}
         title={banner.title}
@@ -180,47 +714,75 @@ export default function DriverDashboard() {
         onDismiss={() => setBanner((prev) => ({ ...prev, visible: false }))}
       />
 
-      {/* 1. TOP BRAND & GREETING HEADER */}
+      {/* TOP HEADER */}
       <View style={styles.topHeader}>
         <KatokLogo variant="header" showTagline={false} />
 
-        <TouchableOpacity
-          style={styles.greetingRight}
-          activeOpacity={0.85}
-          onPress={() => router.push("/driver/profile" as any)}
-        >
-          <View style={styles.greetingTextContainer}>
-            <Text style={styles.greetingTitle}>Hello, {userName}!</Text>
-            <View style={styles.statusBadgeRow}>
-              <View style={[styles.statusDot, isCollecting ? styles.statusDotActive : styles.statusDotIdle]} />
-              <Text style={styles.greetingSub}>
-                {routeCompleted ? "Route Done" : isCollecting ? "Collecting" : "On Standby"}
-              </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <TouchableOpacity
+            style={styles.headerBellBtn}
+            onPress={() => router.push("/notifications" as any)}
+            activeOpacity={0.8}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <MaterialCommunityIcons name="bell-outline" size={22} color="#1E331B" />
+            {unreadNotifCount > 0 ? (
+              <View style={styles.headerBellBadge}>
+                <Text style={styles.headerBellBadgeText}>
+                  {unreadNotifCount > 9 ? "9+" : unreadNotifCount}
+                </Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.greetingRight}
+            activeOpacity={0.85}
+            onPress={() => router.push("/driver/profile" as any)}
+          >
+            <View style={styles.greetingTextContainer}>
+              <Text style={styles.greetingTitle}>Hello, {userName}!</Text>
+              <View style={styles.statusBadgeRow}>
+                <View style={[styles.statusDot, isCollecting ? styles.statusDotActive : styles.statusDotIdle]} />
+                <Text style={styles.greetingSub}>
+                  {routeCompleted ? "Route Done" : isCollecting ? "Collecting" : "On Standby"}
+                </Text>
+              </View>
             </View>
-          </View>
-          <View style={styles.avatarCircle}>
-            <MaterialCommunityIcons name="account" size={22} color="#2E7D32" />
-          </View>
-        </TouchableOpacity>
+            <View style={styles.avatarCircle}>
+              <InitialsAvatar
+                name={userName}
+                avatarUri={avatarUri}
+                size={36}
+                style={{ borderRadius: 18 }}
+              />
+            </View>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. DRIVER DISPATCH INFO HERO CARD */}
+        {/* HERO CARD */}
         <View style={styles.heroCard}>
           <View style={styles.heroLeft}>
             <View style={styles.truckPlateBadge}>
               <MaterialCommunityIcons name="truck-check" size={14} color="#2E7D32" />
-              <Text style={styles.truckPlateText}>Truck {truckPlate}</Text>
+              <Text style={styles.truckPlateText}>
+                {truckNumber} • {truckPlate}
+              </Text>
             </View>
-            <Text style={styles.heroTitle}>Compactor Route #04</Text>
-            <Text style={styles.heroSubtitle}>Barangays 1, 2, 3, 4 • Poblacion Hub</Text>
+            <Text style={styles.heroTitle}>{assignedTruck?.truck_type || "Compactor Route"}</Text>
+            <Text style={styles.heroSubtitle}>
+              {assignedSectorLabel}
+              {assignedTruck?.driver_employee_code ? ` • ${assignedTruck.driver_employee_code}` : ""}
+            </Text>
             <View style={styles.stopsIndicatorRow}>
               <MaterialCommunityIcons name="map-marker-path" size={14} color="#1E5E22" />
               <Text style={styles.stopsIndicatorText}>
-                {routeCompleted ? "4 of 4 Stops Cleared" : isCollecting ? "Active at Stop 2 of 4" : "4 Scheduled Stops Today"}
+                {routeCompleted ? "All Stops Cleared" : isCollecting ? "Active Collection Run" : "Standby for Run"}
               </Text>
             </View>
           </View>
@@ -238,108 +800,364 @@ export default function DriverDashboard() {
                   routeCompleted ? styles.liveStatusTextCompleted : isCollecting ? styles.liveStatusTextCollecting : styles.liveStatusTextStandby,
                 ]}
               >
-                {routeCompleted ? "COMPLETED" : isCollecting ? "ACTIVE RUN" : "READY"}
+                {routeCompleted ? "COMPLETED" : isCollecting ? "ACTIVE" : "READY"}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* 3. QUICK ACTIONS (Requirement 11) */}
+        {/* SCHEDULED CORRIDOR & TRUCK CONDITION SUMMARY CARD (Status-Based, No Live GPS) */}
+        <View style={styles.routeSummaryCard}>
+          <View style={styles.routeSummaryHeader}>
+            <View style={styles.routeSummaryTitleRow}>
+              <MaterialCommunityIcons
+                name={truckCondition === "maintenance" ? "wrench-clock" : "calendar-clock"}
+                size={16}
+                color={truckCondition === "maintenance" ? "#C62828" : "#15803D"}
+              />
+              <Text style={styles.routeSummaryTitle}>
+                Schedule: Mon • Wed • Fri (08:00–11:00 AM)
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.routeSummaryStatsRow}>
+            <View style={styles.routeSummaryCol}>
+              <Text style={styles.routeSummaryLabel}>ASSIGNED SECTOR</Text>
+              <Text style={styles.routeSummaryVal}>{assignedSectorLabel}</Text>
+            </View>
+            <View style={styles.routeSummaryCol}>
+              <Text style={styles.routeSummaryLabel}>TRUCK CONDITION</Text>
+              <Text
+                style={[
+                  styles.routeSummaryVal,
+                  { color: truckCondition === "maintenance" ? "#C62828" : "#2E7D32" },
+                ]}
+              >
+                {truckCondition === "maintenance" ? "Maintenance" : "Operational"}
+              </Text>
+            </View>
+            <View style={styles.routeSummaryCol}>
+              <Text style={styles.routeSummaryLabel}>DISPATCH SYNC</Text>
+              <Text style={[styles.routeSummaryVal, { color: "#1976D2" }]}>
+                {isCollecting ? "On Route" : routeCompleted ? "Completed" : "Standby"}
+              </Text>
+            </View>
+          </View>
+
+          {/* Driver-Inputted Current Location Bar */}
+          <View style={styles.currentLocationBar}>
+            <TouchableOpacity
+              style={styles.currentLocationLeft}
+              activeOpacity={0.85}
+              onPress={openCurrentLocationModal}
+            >
+              <View style={styles.currentLocationIcon}>
+                <MaterialCommunityIcons name="map-marker-check" size={16} color="#15803D" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.currentLocationLabel}>CURRENT LOCATION (DRIVER INPUT)</Text>
+                <Text style={styles.currentLocationValue} numberOfLines={1}>
+                  {currentLocationText || "Not set yet — tap Update to report location"}
+                </Text>
+              </View>
+            </TouchableOpacity>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {currentLocationText ? (
+                <TouchableOpacity
+                  style={styles.currentLocationLogBtn}
+                  activeOpacity={0.85}
+                  onPress={() => openRecordLogModal(true)}
+                >
+                  <Text style={styles.currentLocationLogBtnText}>Log Waste</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                style={styles.currentLocationBtn}
+                activeOpacity={0.85}
+                onPress={openCurrentLocationModal}
+              >
+                <Text style={styles.currentLocationBtnText}>Update</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* QUICK ACTIONS (6 Capstone Driver Workflows in 2x3 Grid) */}
         <Text style={styles.sectionTitle}>Driver Quick Actions</Text>
 
         <View style={styles.quickActionsGrid}>
-          {/* Action 1: View Schedule */}
+          {/* Action 1: Record Collection */}
+          <TouchableOpacity
+            style={[styles.actionGridCard, { borderColor: "#81C784" }]}
+            activeOpacity={0.85}
+            onPress={() => openRecordLogModal(false)}
+          >
+            <View style={[styles.actionIconBox, { backgroundColor: "#E8F5E9" }]}>
+              <MaterialCommunityIcons name="plus-box" size={24} color="#2E7D32" />
+            </View>
+            <Text style={[styles.actionLabel, { fontWeight: "800", color: "#1E331B" }]}>Record Log</Text>
+          </TouchableOpacity>
+
+          {/* Action 2: Inspect Truck Status */}
           <TouchableOpacity
             style={styles.actionGridCard}
             activeOpacity={0.85}
-            onPress={() => router.push("/schedule")}
+            onPress={() => setInspectModalVisible(true)}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: "#E3F2FD" }]}>
-              <MaterialCommunityIcons name="calendar-clock-outline" size={24} color="#1976D2" />
+            <View style={[styles.actionIconBox, { backgroundColor: "#E1F5FE" }]}>
+              <MaterialCommunityIcons name="truck-check-outline" size={24} color="#0277BD" />
             </View>
-            <Text style={styles.actionLabel}>View Schedule</Text>
+            <Text style={styles.actionLabel}>Inspect Truck</Text>
           </TouchableOpacity>
 
-          {/* Action 2: Start Collection */}
+          {/* Action 3: Report Field Issue (Refined Muted Rose-Crimson Palette) */}
+          <TouchableOpacity
+            style={[styles.actionGridCard, { borderColor: "#FECDD3" }]}
+            activeOpacity={0.85}
+            onPress={() => {
+              if (currentLocationText) setIssueBrgy(currentLocationText);
+              setIssueModalVisible(true);
+            }}
+          >
+            <View style={[styles.actionIconBox, { backgroundColor: "#FFF1F2" }]}>
+              <MaterialCommunityIcons name="alert-rhombus-outline" size={24} color="#9F1239" />
+            </View>
+            <Text style={[styles.actionLabel, { color: "#881337" }]}>Report Issue</Text>
+          </TouchableOpacity>
+
+          {/* Action 4: Start Collection */}
           <TouchableOpacity
             style={[styles.actionGridCard, isCollecting && styles.actionGridCardDisabled]}
             activeOpacity={0.85}
             onPress={handleStartCollection}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: "#E8F8EE" }]}>
-              <MaterialCommunityIcons name="play-circle-outline" size={26} color="#2E7D32" />
+            <View style={[styles.actionIconBox, { backgroundColor: "#E3F2FD" }]}>
+              <MaterialCommunityIcons name="play-circle-outline" size={24} color="#1976D2" />
             </View>
-            <Text style={styles.actionLabel}>Start Collection</Text>
+            <Text style={styles.actionLabel}>Start Run</Text>
           </TouchableOpacity>
 
-          {/* Action 3: Record Collection */}
-          <TouchableOpacity
-            style={styles.actionGridCard}
-            activeOpacity={0.85}
-            onPress={() => setRecordModalVisible(true)}
-          >
-            <View style={[styles.actionIconBox, { backgroundColor: "#FFF3E0" }]}>
-              <MaterialCommunityIcons name="clipboard-edit-outline" size={24} color="#E65100" />
-            </View>
-            <Text style={styles.actionLabel}>Record Collection</Text>
-          </TouchableOpacity>
-
-          {/* Action 4: End Collection */}
+          {/* Action 5: End Collection */}
           <TouchableOpacity
             style={[styles.actionGridCard, !isCollecting && styles.actionGridCardDisabled]}
             activeOpacity={0.85}
             onPress={handleEndCollection}
           >
             <View style={[styles.actionIconBox, { backgroundColor: "#FFEBEE" }]}>
-              <MaterialCommunityIcons name="stop-circle-outline" size={26} color="#C62828" />
+              <MaterialCommunityIcons name="stop-circle-outline" size={24} color="#C62828" />
             </View>
-            <Text style={styles.actionLabel}>End Collection</Text>
+            <Text style={styles.actionLabel}>End Run</Text>
           </TouchableOpacity>
 
-          {/* Action 5: Route Completed */}
-          <TouchableOpacity
-            style={[styles.actionGridCard, routeCompleted && styles.actionGridCardDisabled]}
-            activeOpacity={0.85}
-            onPress={handleRouteCompleted}
-          >
-            <View style={[styles.actionIconBox, { backgroundColor: "#EDE7F6" }]}>
-              <MaterialCommunityIcons name="check-all" size={26} color="#512DA8" />
-            </View>
-            <Text style={styles.actionLabel}>Route Completed</Text>
-          </TouchableOpacity>
-
-          {/* Action 6: View Route Map Screen */}
+          {/* Action 6: Assigned Routes */}
           <TouchableOpacity
             style={styles.actionGridCard}
             activeOpacity={0.85}
             onPress={() => router.push("/driver/map" as any)}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: "#E0F2F1" }]}>
-              <MaterialCommunityIcons name="map-marker-radius" size={24} color="#00796B" />
+            <View style={[styles.actionIconBox, { backgroundColor: "#F3E5F5" }]}>
+              <MaterialCommunityIcons name="map-marker-path" size={24} color="#6A1B9A" />
             </View>
-            <Text style={styles.actionLabel}>Route Map</Text>
+            <Text style={styles.actionLabel}>Assigned Routes</Text>
           </TouchableOpacity>
         </View>
 
-        {/* 4. DEDICATED ROUTE MAP SECTION (Requirement 11 & 9) */}
-        <Text style={[styles.sectionTitle, { marginTop: 22 }]}>Route Map & Navigation</Text>
 
-        <PhilippinesMapView
-          truckName="Compactor Truck #04"
-          truckPlate={truckPlate}
-          activeBarangay="Barangay 2, Cagayan de Oro"
-          nextStopName="Barangay 3 Residential Zone"
-          height={320}
-          showControls={true}
-        />
+        {/* ACTUAL COLLECTION LOGS SECTION */}
+        <View style={[styles.sectionHeaderRow, { marginTop: 18 }]}>
+          <View>
+            <Text style={styles.sectionTitle}>Actual Collection Logs</Text>
+            <Text style={styles.sectionSub}>Connected to Current Location • Total recorded on full collection</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.refreshBtn}
+            onPress={loadCollectionLogs}
+            disabled={loadingLogs}
+          >
+            {loadingLogs ? (
+              <ActivityIndicator size="small" color="#2E7D32" />
+            ) : (
+              <MaterialCommunityIcons name="refresh" size={20} color="#2E7D32" />
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {unfinalizedLogs.length > 0 ? (
+          <TouchableOpacity
+            style={[styles.completeCollectionBanner, completingCollection && { opacity: 0.7 }]}
+            activeOpacity={0.88}
+            disabled={completingCollection}
+            onPress={handleEndCollection}
+          >
+            <View style={styles.completeCollectionLeft}>
+              <MaterialCommunityIcons name="check-decagram" size={22} color="#FFFFFF" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.completeCollectionTitle}>
+                  Complete Full Collection &amp; Record Total
+                </Text>
+                <Text style={styles.completeCollectionSub}>
+                  {unfinalizedLogs.length} active log{unfinalizedLogs.length === 1 ? "" : "s"} • {unfinalizedTotalTons.toFixed(2)} tons ready to total
+                </Text>
+              </View>
+            </View>
+            {completingCollection ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <MaterialCommunityIcons name="chevron-right" size={22} color="#FFFFFF" />
+            )}
+          </TouchableOpacity>
+        ) : null}
+
+        {collectionLogs.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <MaterialCommunityIcons name="clipboard-text-outline" size={36} color="#A5B8A3" />
+            <Text style={styles.emptyTitle}>No Collection Logs Yet</Text>
+            <Text style={styles.emptySub}>
+              All garbage collection data is recorded directly from driver mobile submissions. Tap &quot;Record Log&quot; to submit your first entry.
+            </Text>
+          </View>
+        ) : (
+          collectionLogs.map((log) => {
+            const isFinalized = Boolean(log.is_finalized);
+            const serverDate = new Date(log.server_timestamp || log.created_at);
+            const timeStr = !isNaN(serverDate.getTime())
+              ? serverDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
+                " • " +
+                serverDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+              : "Just now";
+
+            return (
+              <View key={log.id} style={styles.logCard}>
+                <View style={styles.logHeader}>
+                  <View style={[styles.logBrgyBox, { flex: 1, marginRight: 8 }]}>
+                    <MaterialCommunityIcons name="map-marker" size={16} color="#2E7D32" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.logBrgyTitle} numberOfLines={2}>{log.barangay_name}</Text>
+                      <Text style={styles.logLocationSub}>Inputted Location • Synced to Disposal Logs</Text>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.logStatusBadge,
+                      isFinalized ? styles.logStatusFinalized : styles.logStatusPending,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={isFinalized ? "lock" : "lock-open-outline"}
+                      size={12}
+                      color={isFinalized ? "#2E7D32" : "#E65100"}
+                    />
+                    <Text
+                      style={[
+                        styles.logStatusText,
+                        { color: isFinalized ? "#2E7D32" : "#E65100" },
+                      ]}
+                    >
+                      {isFinalized ? "FINALIZED & LOCKED" : "UNFINALIZED"}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Amount and Waste Type */}
+                <View style={styles.logDataRow}>
+                  <View style={styles.logStatItem}>
+                    <Text style={styles.logStatLabel}>AMOUNT COLLECTED</Text>
+                    <Text style={styles.logStatValue}>
+                      {log.amount_collected} <Text style={styles.logStatUnit}>{log.unit}</Text>
+                    </Text>
+                  </View>
+
+                  <View style={styles.logStatItem}>
+                    <Text style={styles.logStatLabel}>WASTE TYPE</Text>
+                    <Text style={styles.logStatValue}>{log.waste_type || "Residual"}</Text>
+                  </View>
+
+                  <View style={styles.logStatItem}>
+                    <Text style={styles.logStatLabel}>SERVER TIMESTAMP</Text>
+                    <Text style={styles.logTimestamp}>{timeStr}</Text>
+                  </View>
+                </View>
+
+                {log.notes ? (
+                  <Text style={styles.logNotes}>Note: {log.notes}</Text>
+                ) : null}
+
+                {log.photo_url ? (
+                  <TouchableOpacity
+                    style={styles.logPhotoRow}
+                    activeOpacity={0.85}
+                    onPress={() => setFullPhotoModalUri(resolveMediaUrl(log.photo_url))}
+                  >
+                    <Image
+                      source={{ uri: resolveMediaUrl(log.photo_url) || undefined }}
+                      style={styles.logPhotoThumbnail}
+                    />
+                    <View style={styles.logPhotoMeta}>
+                      <Text style={styles.logPhotoTitle}>Proof of Pickup Photo</Text>
+                      <Text style={styles.logPhotoTap}>Tap to preview full photo</Text>
+                    </View>
+                    <MaterialCommunityIcons name="image-search-outline" size={20} color="#2E7D32" />
+                  </TouchableOpacity>
+                ) : null}
+
+                {/* ACTION BUTTONS (TYPO CORRECTION & FINALIZE) */}
+                <View style={styles.logActionsRow}>
+                  {/* Audit Trail Button */}
+                  <TouchableOpacity
+                    style={styles.auditBtn}
+                    onPress={() => {
+                      setViewingAuditsLog(log);
+                      setAuditModalVisible(true);
+                    }}
+                  >
+                    <MaterialCommunityIcons name="history" size={14} color="#556655" />
+                    <Text style={styles.auditBtnText}>Audit Trail ({log.audits?.length || 1})</Text>
+                  </TouchableOpacity>
+
+                  {!isFinalized ? (
+                    <View style={styles.actionButtonGroup}>
+                      {/* Typo Edit Button */}
+                      <TouchableOpacity
+                        style={styles.typoBtn}
+                        onPress={() => openTypoEditModal(log)}
+                      >
+                        <MaterialCommunityIcons name="pencil-outline" size={14} color="#1976D2" />
+                        <Text style={styles.typoBtnText}>Fix Typo</Text>
+                      </TouchableOpacity>
+
+                      {/* Finalize Button */}
+                      <TouchableOpacity
+                        style={styles.finalizeBtn}
+                        onPress={() => handleFinalizeLog(log)}
+                      >
+                        <MaterialCommunityIcons name="check-decagram" size={14} color="#FFFFFF" />
+                        <Text style={styles.finalizeBtnText}>Finalize</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <View style={styles.lockedIndicator}>
+                      <MaterialCommunityIcons name="shield-check" size={14} color="#2E7D32" />
+                      <Text style={styles.lockedIndicatorText}>Locked at DB Level</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            );
+          })
+        )}
       </ScrollView>
 
-      {/* RECORD COLLECTION MODAL */}
+      {/* MODAL 1: RECORD NEW COLLECTION (INSERT-ONLY) */}
       <Modal visible={recordModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Record Collection Run</Text>
+              <View>
+                <Text style={styles.modalTitle}>Record Collection Log</Text>
+                <Text style={styles.modalSubTitle}>Insert-Only • Server Timestamp Enforced</Text>
+              </View>
               <TouchableOpacity
                 onPress={() => setRecordModalVisible(false)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -348,104 +1166,555 @@ export default function DriverDashboard() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
-              <Text style={styles.modalLabel}>Collection Stop</Text>
-              <View style={styles.modalSelectRow}>
-                {["Barangay 1", "Barangay 2", "Barangay 3", "Barangay 4"].map((b) => (
-                  <TouchableOpacity
-                    key={b}
-                    style={[styles.modalChip, selectedBrgy.includes(b) && styles.modalChipActive]}
-                    onPress={() => setSelectedBrgy(`${b} Main Ave`)}
-                  >
-                    <Text style={[styles.modalChipText, selectedBrgy.includes(b) && styles.modalChipTextActive]}>
-                      {b}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+              {/* Quick Option: Log Waste Directly in Current Location */}
+              <TouchableOpacity
+                style={[
+                  styles.useCurrentLocToggle,
+                  useCurrentLocationForLog && styles.useCurrentLocToggleActive,
+                ]}
+                activeOpacity={0.85}
+                onPress={() => {
+                  if (!currentLocationText.trim()) {
+                    Alert.alert(
+                      "No Current Location Set",
+                      "Tap 'Update' on your Current Location bar first, or type your current location below."
+                    );
+                    return;
+                  }
+                  const nextVal = !useCurrentLocationForLog;
+                  setUseCurrentLocationForLog(nextVal);
+                  if (nextVal) {
+                    setLogLocationDetail(currentLocationText.trim());
+                  }
+                }}
+              >
+                <MaterialCommunityIcons
+                  name={useCurrentLocationForLog ? "checkbox-marked-circle" : "checkbox-blank-circle-outline"}
+                  size={20}
+                  color={useCurrentLocationForLog ? "#15803D" : "#64748B"}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.useCurrentLocTitle}>Log Waste at Current Location</Text>
+                  <Text style={styles.useCurrentLocSub} numberOfLines={1}>
+                    {currentLocationText
+                      ? `Live Location: ${currentLocationText}`
+                      : "Set Current Location on dashboard to auto-fill"}
+                  </Text>
+                </View>
+              </TouchableOpacity>
 
-              <Text style={styles.modalLabel}>Bins Emptied</Text>
+              <Text style={styles.modalLabel}>Barangay / District (Search or Dropdown)</Text>
+              <LocationDropdownPicker
+                value={selectedBrgy}
+                onChange={(val, id) => {
+                  setSelectedBrgy(val);
+                  setSelectedBrgyId(id);
+                }}
+                currentLocation={currentLocationText}
+                barangays={barangaysList}
+                placeholder="Search Barangay 1–40 or Public Market..."
+              />
+
+              <Text style={styles.modalLabel}>Current Location / Exact Collection Point</Text>
               <View style={styles.modalInputBox}>
-                <MaterialCommunityIcons name="trash-can-outline" size={18} color="#7A8D78" />
+                <MaterialCommunityIcons name="crosshairs-gps" size={18} color="#15803D" />
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="e.g. 18 commercial bins"
+                  placeholder="e.g. Carmen Public Market Gate 2 or Velez St."
                   placeholderTextColor="#9AA998"
-                  value={binsCount}
-                  onChangeText={setBinsCount}
-                  keyboardType="numeric"
+                  value={useCurrentLocationForLog ? currentLocationText : logLocationDetail}
+                  onChangeText={(txt) => {
+                    if (useCurrentLocationForLog) setUseCurrentLocationForLog(false);
+                    setLogLocationDetail(txt);
+                  }}
                 />
               </View>
 
-              <Text style={styles.modalLabel}>Estimated Weight (kg)</Text>
+              <Text style={styles.modalLabel}>Amount Collected (Tons / Volume)</Text>
               <View style={styles.modalInputBox}>
-                <MaterialCommunityIcons name="scale" size={18} color="#7A8D78" />
+                <MaterialCommunityIcons name="scale" size={18} color="#2E7D32" />
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="e.g. 850 kg"
+                  placeholder="e.g. 4.50"
                   placeholderTextColor="#9AA998"
-                  value={weightKg}
-                  onChangeText={setWeightKg}
+                  value={amountCollected}
+                  onChangeText={setAmountCollected}
                   keyboardType="numeric"
                 />
+                <Text style={styles.unitBadge}>tons</Text>
               </View>
 
-              <Text style={styles.modalLabel}>Waste Type</Text>
+              <Text style={styles.modalLabel}>Waste Classification</Text>
               <View style={styles.modalSelectRow}>
                 {["Residual", "Biodegradable", "Recyclable", "Commercial"].map((t) => (
                   <TouchableOpacity
                     key={t}
-                    style={[styles.modalChip, wasteType.includes(t) && styles.modalChipActive]}
+                    style={[styles.modalChip, wasteType === t && styles.modalChipActive]}
                     onPress={() => setWasteType(t)}
                   >
-                    <Text style={[styles.modalChipText, wasteType.includes(t) && styles.modalChipTextActive]}>
+                    <Text style={[styles.modalChipText, wasteType === t && styles.modalChipTextActive]}>
                       {t}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
+              <Text style={styles.modalLabel}>Operational Notes (Optional)</Text>
+              <View style={[styles.modalInputBox, { height: 65, alignItems: "flex-start", paddingTop: 8 }]}>
+                <TextInput
+                  style={[styles.modalInput, { height: "100%" }]}
+                  placeholder="e.g. Cleared commercial junction at Main Ave."
+                  placeholderTextColor="#9AA998"
+                  value={notes}
+                  onChangeText={setNotes}
+                  multiline
+                />
+              </View>
+
+              <Text style={styles.modalLabel}>Proof of Pickup Photo (Optional)</Text>
+              {pickupPhotoUri ? (
+                <View style={styles.photoPreviewCard}>
+                  <Image source={{ uri: pickupPhotoUri }} style={styles.photoPreviewImg} />
+                  <View style={styles.photoPreviewMeta}>
+                    <Text style={styles.photoAttachedTitle}>Photo Captured</Text>
+                    <Text style={styles.photoAttachedSub}>Ready for upload to server</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.photoRemoveBtn}
+                    onPress={() => {
+                      setPickupPhotoUri(null);
+                      setPickupPhotoBase64(null);
+                    }}
+                  >
+                    <MaterialCommunityIcons name="trash-can-outline" size={18} color="#C62828" />
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={styles.photoPickerBox}
+                  onPress={handlePickPhoto}
+                  activeOpacity={0.82}
+                >
+                  <MaterialCommunityIcons name="camera-plus-outline" size={24} color="#2E7D32" />
+                  <View style={{ marginLeft: 10 }}>
+                    <Text style={styles.photoPickerTitle}>Attach Photo Evidence</Text>
+                    <Text style={styles.photoPickerSub}>Tap to capture or choose from gallery</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+
               <TouchableOpacity
-                style={styles.modalSubmitBtn}
+                style={[styles.modalSubmitBtn, submittingLog && { opacity: 0.7 }]}
                 onPress={handleSaveCollectionRecord}
                 activeOpacity={0.88}
+                disabled={submittingLog}
               >
-                <Text style={styles.modalSubmitText}>Save to Collection History</Text>
+                {submittingLog ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSubmitText}>Submit Actual Collection Log</Text>
+                )}
               </TouchableOpacity>
             </ScrollView>
           </View>
         </View>
       </Modal>
 
-      {/* 5. BOTTOM NAVIGATION BAR (Requirement 13: Exactly 3 Tabs) */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/driver/map" as any)}
-        >
-          <MaterialCommunityIcons name="map-marker-distance" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Route</Text>
-        </TouchableOpacity>
+      {/* MODAL 2: EDIT TYPOGRAPHICAL ERROR (BEFORE FINALIZATION ONLY) */}
+      <Modal visible={editModalVisible} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Fix Typographical Error</Text>
+                <Text style={[styles.modalSubTitle, { color: "#C62828" }]}>
+                  Only allowed prior to finalization • Audited
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setEditModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialCommunityIcons name="close" size={22} color="#556655" />
+              </TouchableOpacity>
+            </View>
 
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/schedule")}
-        >
-          <MaterialCommunityIcons name="truck-fast" size={24} color="#2E7D32" />
-          <Text style={[styles.navItemText, styles.navItemTextActive]}>Collection</Text>
-        </TouchableOpacity>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
+              <Text style={styles.modalInfoNotice}>
+                Log #{editingLog?.id} • {editingLog?.barangay_name}. This update is only to fix typographical mistakes (e.g. 5 tons corrected to 4 tons). Both original and new values will be preserved in the audit trail.
+              </Text>
 
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/driver/profile" as any)}
-        >
-          <MaterialCommunityIcons name="account-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Profile</Text>
-        </TouchableOpacity>
-      </View>
+              <Text style={styles.modalLabel}>Correct Amount (Tons)</Text>
+              <View style={styles.modalInputBox}>
+                <MaterialCommunityIcons name="scale" size={18} color="#1976D2" />
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="e.g. 4.00"
+                  placeholderTextColor="#9AA998"
+                  value={correctedAmount}
+                  onChangeText={setCorrectedAmount}
+                  keyboardType="numeric"
+                />
+                <Text style={styles.unitBadge}>tons</Text>
+              </View>
+
+              <Text style={styles.modalLabel}>Reason for Correction</Text>
+              <View style={[styles.modalInputBox, { height: 60 }]}>
+                <TextInput
+                  style={styles.modalInput}
+                  value={correctionReason}
+                  onChangeText={setCorrectionReason}
+                  placeholder="Explain why this entry is being modified"
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.modalSubmitBtn, { backgroundColor: "#1976D2" }, savingCorrection && { opacity: 0.7 }]}
+                onPress={handleSaveCorrection}
+                activeOpacity={0.88}
+                disabled={savingCorrection}
+              >
+                {savingCorrection ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSubmitText}>Save Typo Correction & Audit</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL 3: AUDIT TRAIL VIEWER */}
+      <Modal visible={auditModalVisible} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Permanent Audit Trail</Text>
+                <Text style={styles.modalSubTitle}>
+                  Log #{viewingAuditsLog?.id} • {viewingAuditsLog?.barangay_name}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setAuditModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialCommunityIcons name="close" size={22} color="#556655" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
+              <View style={styles.auditList}>
+                {viewingAuditsLog?.audits && viewingAuditsLog.audits.length > 0 ? (
+                  viewingAuditsLog.audits.map((a, idx) => (
+                    <View key={a.id || idx} style={styles.auditItem}>
+                      <View style={styles.auditItemHeader}>
+                        <View style={styles.actionChip}>
+                          <Text style={styles.actionChipText}>{a.action}</Text>
+                        </View>
+                        <Text style={styles.auditDate}>
+                          {new Date(a.created_at).toLocaleString()}
+                        </Text>
+                      </View>
+                      <Text style={styles.auditReason}>{a.reason || "Action logged"}</Text>
+                      {a.old_values && (
+                        <Text style={styles.auditDiff}>
+                          Old Value: {JSON.stringify(a.old_values)}
+                        </Text>
+                      )}
+                      {a.new_values && (
+                        <Text style={styles.auditDiffNew}>
+                          New Value: {JSON.stringify(a.new_values)}
+                        </Text>
+                      )}
+                    </View>
+                  ))
+                ) : (
+                  <Text style={styles.noAuditsText}>
+                    Initial entry submitted at {new Date(viewingAuditsLog?.server_timestamp || Date.now()).toLocaleString()}.
+                  </Text>
+                )}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL 4: FULL PHOTO LIGHTBOX */}
+      <Modal visible={Boolean(fullPhotoModalUri)} transparent animationType="fade">
+        <View style={styles.lightboxBackdrop}>
+          <TouchableOpacity
+            style={styles.lightboxCloseBtn}
+            onPress={() => setFullPhotoModalUri(null)}
+          >
+            <MaterialCommunityIcons name="close" size={26} color="#FFFFFF" />
+          </TouchableOpacity>
+          {fullPhotoModalUri && (
+            <Image
+              source={{ uri: fullPhotoModalUri }}
+              style={styles.lightboxImage}
+              resizeMode="contain"
+            />
+          )}
+        </View>
+      </Modal>
+
+      {/* MODAL 5: INSPECT TRUCK STATUS (Capstone Flowchart Fig 3.2) */}
+      <Modal visible={inspectModalVisible} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Inspect Truck Status ({truckPlate})</Text>
+                <Text style={styles.modalSubTitle}>Pre-Trip Compactor & Safety Verification</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setInspectModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialCommunityIcons name="close" size={22} color="#556655" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
+              <Text style={styles.modalLabel}>Pre-Trip Safety Checklist</Text>
+
+              {[
+                {
+                  label: "Brakes, Tires & Steering Clearance",
+                  value: brakesTiresOk,
+                  toggle: () => setBrakesTiresOk(!brakesTiresOk),
+                },
+                {
+                  label: "Hydraulic Compactor & Tailgate Seal",
+                  value: hydraulicsOk,
+                  toggle: () => setHydraulicsOk(!hydraulicsOk),
+                },
+                {
+                  label: "Warning Lights, Horn & Crew PPE Gear",
+                  value: lightsSafetyOk,
+                  toggle: () => setLightsSafetyOk(!lightsSafetyOk),
+                },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.label}
+                  style={[styles.checkItemRow, item.value && styles.checkItemRowActive]}
+                  onPress={item.toggle}
+                  activeOpacity={0.8}
+                >
+                  <MaterialCommunityIcons
+                    name={item.value ? "checkbox-marked-circle" : "checkbox-blank-circle-outline"}
+                    size={20}
+                    color={item.value ? "#2E7D32" : "#9AA998"}
+                  />
+                  <Text style={styles.checkItemText}>{item.label}</Text>
+                </TouchableOpacity>
+              ))}
+
+              <Text style={styles.modalLabel}>Overall Vehicle Readiness</Text>
+              <View style={styles.modalSelectRow}>
+                {[
+                  { key: "operational" as const, label: "Operational / Ready" },
+                  { key: "maintenance" as const, label: "Needs Maintenance" },
+                ].map((opt) => (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.modalChip,
+                      truckCondition === opt.key &&
+                        (opt.key === "maintenance"
+                          ? { backgroundColor: "#C62828", borderColor: "#C62828" }
+                          : styles.modalChipActive),
+                    ]}
+                    onPress={() => setTruckCondition(opt.key)}
+                  >
+                    <Text
+                      style={[
+                        styles.modalChipText,
+                        truckCondition === opt.key && styles.modalChipTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.modalLabel}>Inspection Remarks (Optional)</Text>
+              <View style={[styles.modalInputBox, { height: 65, alignItems: "flex-start", paddingTop: 8 }]}>
+                <TextInput
+                  style={[styles.modalInput, { height: "100%" }]}
+                  placeholder="e.g. Tire pressure verified; hydraulic bin lifter cleared."
+                  placeholderTextColor="#9AA998"
+                  value={inspectNotes}
+                  onChangeText={setInspectNotes}
+                  multiline
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.modalSubmitBtn,
+                  { backgroundColor: "#0277BD" },
+                  savingInspect && { opacity: 0.7 },
+                ]}
+                onPress={handleSaveTruckInspection}
+                activeOpacity={0.88}
+                disabled={savingInspect}
+              >
+                {savingInspect ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSubmitText}>Log Truck Inspection Status</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL 6: REPORT FIELD ISSUE / HAZARD (Capstone Scope p.12 & Use Case 6.3) */}
+      <Modal visible={issueModalVisible} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Report Field Issue</Text>
+                <Text style={styles.modalSubTitle}>Notify CLENRO Dispatch of Route Obstructions or Breakdowns</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIssueModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialCommunityIcons name="close" size={22} color="#556655" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalLabel}>Issue Category</Text>
+              <View style={styles.modalSelectRow}>
+                {[
+                  "Vehicle Breakdown",
+                  "Blocked / Narrow Road",
+                  "Missed Pickup",
+                  "Sanitation Hazard",
+                ].map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[
+                      styles.modalChip,
+                      issueCategory === cat && { backgroundColor: "#9F1239", borderColor: "#9F1239" },
+                    ]}
+                    onPress={() => setIssueCategory(cat)}
+                  >
+                    <Text
+                      style={[
+                        styles.modalChipText,
+                        issueCategory === cat && styles.modalChipTextActive,
+                      ]}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.modalLabel}>Affected Barangay / Location (Search or Dropdown)</Text>
+              <LocationDropdownPicker
+                value={issueBrgy}
+                onChange={(val, id) => {
+                  setIssueBrgy(val);
+                  if (id) setIssueBrgyId(id);
+                }}
+                currentLocation={currentLocationText}
+                barangays={barangaysList}
+                accentColor="#9F1239"
+                placeholder="Search Barangay, District, or Current Location..."
+              />
+
+              <Text style={styles.modalLabel}>Field Situation Details</Text>
+              <View style={[styles.modalInputBox, { height: 78, alignItems: "flex-start", paddingTop: 8 }]}>
+                <TextInput
+                  style={[styles.modalInput, { height: "100%" }]}
+                  placeholder="Describe road obstruction, mechanical issue, or unsegregated waste hazard..."
+                  placeholderTextColor="#9AA998"
+                  value={issueDescription}
+                  onChangeText={setIssueDescription}
+                  multiline
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.modalSubmitBtn,
+                  { backgroundColor: "#9F1239" },
+                  submittingIssue && { opacity: 0.7 },
+                ]}
+                onPress={handleSubmitFieldIssue}
+                activeOpacity={0.88}
+                disabled={submittingIssue}
+              >
+                {submittingIssue ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSubmitText}>Submit Field Issue to CLENRO</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL 7: UPDATE CURRENT LOCATION (Direct Driver Input) */}
+      <Modal visible={locationModalVisible} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Update Current Location</Text>
+                <Text style={styles.modalSubTitle}>
+                  Directly updates Monitor Truck &amp; Route Location for {truckPlate}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setLocationModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialCommunityIcons name="close" size={22} color="#556655" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalLabel}>Search or Enter Exact Current Location</Text>
+              <LocationDropdownPicker
+                value={locationInputDraft}
+                onChange={(val) => setLocationInputDraft(val)}
+                currentLocation={currentLocationText}
+                barangays={barangaysList}
+                placeholder="Type street, Public Market, or Barangay 1–40..."
+              />
+
+              <TouchableOpacity
+                style={[styles.modalSubmitBtn, savingLocation && { opacity: 0.7 }]}
+                onPress={handleSaveCurrentLocation}
+                activeOpacity={0.88}
+                disabled={savingLocation}
+              >
+                {savingLocation ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSubmitText}>Save Current Location</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* BOTTOM NAVIGATION */}
+      <DriverHotbar activeTab="collection" />
     </View>
   );
 }
@@ -502,34 +1771,34 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   avatarCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: "#E8F8EE",
-    justifyContent: "center",
     alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: "#C5E6CE",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#C5EBD2",
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 95,
   },
   heroCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 16,
     padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     borderWidth: 1,
-    borderColor: "#EDF4EC",
-    elevation: 3,
-    shadowColor: "#1A3816",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    borderColor: "#E5ECE4",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
     marginBottom: 16,
   },
   heroLeft: {
@@ -539,10 +1808,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#E8F8EE",
-    alignSelf: "flex-start",
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: 6,
+    alignSelf: "flex-start",
     marginBottom: 6,
     gap: 4,
   },
@@ -552,51 +1821,52 @@ const styles = StyleSheet.create({
     color: "#2E7D32",
   },
   heroTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "900",
     color: "#1E331B",
   },
   heroSubtitle: {
-    fontSize: 12,
-    color: "#6B8468",
+    fontSize: 11,
+    color: "#688264",
     marginTop: 2,
   },
   stopsIndicatorRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 8,
+    marginTop: 6,
     gap: 4,
   },
   stopsIndicatorText: {
     fontSize: 11,
-    fontWeight: "700",
-    color: "#2E7D32",
+    fontWeight: "600",
+    color: "#1E5E22",
   },
   heroRightStatus: {
-    alignItems: "flex-end",
-    marginLeft: 10,
+    marginLeft: 8,
   },
   liveStatusPill: {
+    paddingVertical: 6,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  liveStatusStandby: {
-    backgroundColor: "#FFF3E0",
+    borderRadius: 8,
   },
   liveStatusCollecting: {
     backgroundColor: "#E8F8EE",
+    borderWidth: 1,
+    borderColor: "#A5D6A7",
   },
   liveStatusCompleted: {
     backgroundColor: "#EDE7F6",
+    borderWidth: 1,
+    borderColor: "#D1C4E9",
+  },
+  liveStatusStandby: {
+    backgroundColor: "#FFF8E1",
+    borderWidth: 1,
+    borderColor: "#FFE082",
   },
   liveStatusPillText: {
     fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.5,
-  },
-  liveStatusTextStandby: {
-    color: "#E65100",
+    fontWeight: "800",
   },
   liveStatusTextCollecting: {
     color: "#2E7D32",
@@ -604,109 +1874,322 @@ const styles = StyleSheet.create({
   liveStatusTextCompleted: {
     color: "#512DA8",
   },
+  liveStatusTextStandby: {
+    color: "#F57F17",
+  },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "800",
     color: "#1E331B",
-    marginBottom: 12,
+  },
+  sectionSub: {
+    fontSize: 10,
+    color: "#688264",
+    marginTop: 1,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  sectionBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#2E7D32",
   },
   quickActionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 12,
+    marginTop: 10,
+    marginBottom: 16,
+    rowGap: 10,
   },
   actionGridCard: {
-    width: (SCREEN_WIDTH - 36 - 12) / 2,
+    width: "31.5%",
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#EDF4EC",
-    elevation: 2,
+    borderColor: "#E5ECE4",
+    elevation: 1,
+  },
+  actionGridCardDisabled: {
+    opacity: 0.45,
+  },
+  actionIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  actionLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#3F563E",
+    textAlign: "center",
+  },
+  refreshBtn: {
+    padding: 6,
+    backgroundColor: "#E8F8EE",
+    borderRadius: 8,
+  },
+  emptyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 24,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E5ECE4",
+    marginTop: 8,
+  },
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#1E331B",
+    marginTop: 8,
+  },
+  emptySub: {
+    fontSize: 11,
+    color: "#688264",
+    textAlign: "center",
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  logCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#E0EAE0",
+    marginBottom: 10,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
+    elevation: 1,
   },
-  actionGridCardDisabled: {
-    opacity: 0.5,
-  },
-  actionIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  logHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0F4EF",
+    paddingBottom: 8,
   },
-  actionLabel: {
-    fontSize: 12,
+  logBrgyBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  logBrgyTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#1E331B",
+  },
+  logStatusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    borderRadius: 6,
+    gap: 3,
+  },
+  logStatusFinalized: {
+    backgroundColor: "#E8F8EE",
+    borderWidth: 1,
+    borderColor: "#C5EBD2",
+  },
+  logStatusPending: {
+    backgroundColor: "#FFF3E0",
+    borderWidth: 1,
+    borderColor: "#FFE0B2",
+  },
+  logStatusText: {
+    fontSize: 9,
+    fontWeight: "800",
+  },
+  logDataRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 10,
+  },
+  logStatItem: {
+    flex: 1,
+  },
+  logStatLabel: {
+    fontSize: 9,
     fontWeight: "700",
-    color: "#273824",
-    textAlign: "center",
+    color: "#7A8D78",
+  },
+  logStatValue: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#1E331B",
+    marginTop: 2,
+  },
+  logStatUnit: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#688264",
+  },
+  logTimestamp: {
+    fontSize: 10,
+    color: "#556655",
+    marginTop: 2,
+    fontWeight: "600",
+  },
+  logNotes: {
+    fontSize: 11,
+    color: "#4A6148",
+    marginTop: 8,
+    fontStyle: "italic",
+  },
+  logActionsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#F4F7F3",
+  },
+  auditBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    backgroundColor: "#F0F4EF",
+  },
+  auditBtnText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#4A6148",
+  },
+  actionButtonGroup: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  typoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#E3F2FD",
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    gap: 3,
+  },
+  typoBtnText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1976D2",
+  },
+  finalizeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#2E7D32",
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    gap: 3,
+  },
+  finalizeBtnText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  lockedIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  lockedIndicatorText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#2E7D32",
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(10,20,10,0.55)",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "center",
     alignItems: "center",
-    padding: 18,
+    padding: 16,
   },
   modalCard: {
     width: "100%",
     maxHeight: "85%",
     backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: 20,
-    elevation: 8,
+    borderRadius: 18,
+    padding: 18,
   },
   modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#EEF4ED",
+    alignItems: "flex-start",
+    marginBottom: 12,
   },
   modalTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "900",
     color: "#1E331B",
   },
+  modalSubTitle: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#688264",
+    marginTop: 2,
+  },
   modalScroll: {
-    paddingTop: 12,
+    paddingBottom: 10,
+  },
+  modalInfoNotice: {
+    fontSize: 11,
+    color: "#556655",
+    backgroundColor: "#FFF9C4",
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 12,
+    lineHeight: 16,
   },
   modalLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#4A6146",
-    marginBottom: 6,
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#3F563E",
     marginTop: 10,
+    marginBottom: 6,
+  },
+  chipScroll: {
+    flexDirection: "row",
+    marginBottom: 6,
   },
   modalSelectRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8,
+    gap: 6,
   },
   modalChip: {
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: "#F2F7F1",
+    borderRadius: 8,
+    backgroundColor: "#F0F4EF",
     borderWidth: 1,
-    borderColor: "#D8E6D6",
+    borderColor: "#D8E6D7",
   },
   modalChipActive: {
     backgroundColor: "#2E7D32",
     borderColor: "#2E7D32",
   },
   modalChipText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
-    color: "#4A6146",
+    color: "#4A6148",
   },
   modalChipTextActive: {
     color: "#FFFFFF",
@@ -714,31 +2197,88 @@ const styles = StyleSheet.create({
   modalInputBox: {
     flexDirection: "row",
     alignItems: "center",
-    height: 48,
-    backgroundColor: "#F2F7F1",
-    borderRadius: 14,
-    paddingHorizontal: 12,
+    backgroundColor: "#F7FAF6",
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#D8E6D6",
+    borderColor: "#D8E6D7",
+    paddingHorizontal: 12,
+    height: 44,
   },
   modalInput: {
     flex: 1,
+    marginLeft: 8,
     fontSize: 13,
     color: "#1E331B",
-    marginLeft: 8,
+    fontWeight: "600",
+  },
+  unitBadge: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#688264",
   },
   modalSubmitBtn: {
     backgroundColor: "#2E7D32",
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 12,
+    paddingVertical: 13,
     alignItems: "center",
     marginTop: 18,
-    marginBottom: 6,
   },
   modalSubmitText: {
-    color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  auditList: {
+    gap: 8,
+  },
+  auditItem: {
+    backgroundColor: "#F7FAF6",
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: "#E5ECE4",
+  },
+  auditItemHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  actionChip: {
+    backgroundColor: "#E8F8EE",
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 4,
+  },
+  actionChipText: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: "#2E7D32",
+  },
+  auditDate: {
+    fontSize: 10,
+    color: "#7A8D78",
+  },
+  auditReason: {
+    fontSize: 11,
+    color: "#1E331B",
+    fontWeight: "600",
+  },
+  auditDiff: {
+    fontSize: 10,
+    color: "#C62828",
+    marginTop: 2,
+  },
+  auditDiffNew: {
+    fontSize: 10,
+    color: "#2E7D32",
+    marginTop: 1,
+  },
+  noAuditsText: {
+    fontSize: 11,
+    color: "#688264",
+    textAlign: "center",
+    marginVertical: 12,
   },
   bottomNav: {
     position: "absolute",
@@ -767,5 +2307,332 @@ const styles = StyleSheet.create({
   navItemTextActive: {
     color: "#2E7D32",
     fontWeight: "800",
+  },
+  photoPreviewCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F1F8F1",
+    borderRadius: 10,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: "#C8E6C9",
+    marginBottom: 14,
+  },
+  photoPreviewImg: {
+    width: 52,
+    height: 52,
+    borderRadius: 8,
+    backgroundColor: "#E0E0E0",
+  },
+  photoPreviewMeta: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  photoAttachedTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#2E7D32",
+  },
+  photoAttachedSub: {
+    fontSize: 11,
+    color: "#688264",
+    marginTop: 1,
+  },
+  photoRemoveBtn: {
+    padding: 8,
+  },
+  photoPickerBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F7FAF6",
+    borderWidth: 1.5,
+    borderColor: "#81C784",
+    borderStyle: "dashed",
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    marginBottom: 14,
+  },
+  photoPickerTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#2E7D32",
+  },
+  photoPickerSub: {
+    fontSize: 11,
+    color: "#7A8D78",
+  },
+  logPhotoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F7FAF6",
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: "#E5ECE4",
+  },
+  logPhotoThumbnail: {
+    width: 44,
+    height: 44,
+    borderRadius: 6,
+    backgroundColor: "#E0E0E0",
+  },
+  logPhotoMeta: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  logPhotoTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1E331B",
+  },
+  logPhotoTap: {
+    fontSize: 11,
+    color: "#2E7D32",
+    marginTop: 1,
+  },
+  lightboxBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.92)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  lightboxCloseBtn: {
+    position: "absolute",
+    top: 50,
+    right: 20,
+    zIndex: 10,
+    backgroundColor: "rgba(255,255,255,0.25)",
+    padding: 8,
+    borderRadius: 20,
+  },
+  lightboxImage: {
+    width: "92%",
+    height: "75%",
+  },
+  headerBellBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#F2F5F2",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  headerBellBadge: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    backgroundColor: "#C62828",
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 3,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerBellBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "800",
+  },
+  routeSummaryCard: {
+    backgroundColor: "#F4FBF6",
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#CBE8D2",
+  },
+  routeSummaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  routeSummaryTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+  },
+  routeSummaryTitle: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: "#166534",
+    flexShrink: 1,
+  },
+  routeSummaryStatsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#DCFCE7",
+  },
+  routeSummaryCol: {
+    flex: 1,
+    alignItems: "center",
+  },
+  routeSummaryLabel: {
+    fontSize: 8.5,
+    fontWeight: "800",
+    color: "#688264",
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
+  routeSummaryVal: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: "#1E331B",
+  },
+  checkItemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#F7FAF6",
+    borderWidth: 1,
+    borderColor: "#E2ECE1",
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 6,
+  },
+  checkItemRowActive: {
+    backgroundColor: "#ECFDF3",
+    borderColor: "#A7F3D0",
+  },
+  checkItemText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1E331B",
+    flex: 1,
+  },
+  currentLocationBar: {
+    marginTop: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  currentLocationLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
+  currentLocationIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: "#DCFCE7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  currentLocationLabel: {
+    fontSize: 8.5,
+    fontWeight: "800",
+    color: "#15803D",
+    letterSpacing: 0.4,
+  },
+  currentLocationValue: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1E331B",
+    marginTop: 1,
+  },
+  currentLocationBtn: {
+    backgroundColor: "#15803D",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  currentLocationBtnText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  currentLocationLogBtn: {
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#86EFAC",
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  currentLocationLogBtnText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#15803D",
+  },
+  logLocationSub: {
+    fontSize: 9.5,
+    fontWeight: "600",
+    color: "#52796F",
+    marginTop: 1,
+  },
+  useCurrentLocToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    backgroundColor: "#F8FAF8",
+    borderWidth: 1,
+    borderColor: "#D8E6D7",
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    marginBottom: 8,
+  },
+  useCurrentLocToggleActive: {
+    backgroundColor: "#ECFDF5",
+    borderColor: "#86EFAC",
+  },
+  useCurrentLocTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#1E331B",
+  },
+  useCurrentLocSub: {
+    fontSize: 10.5,
+    color: "#4A6148",
+    marginTop: 1,
+  },
+  completeCollectionBanner: {
+    backgroundColor: "#15803D",
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  completeCollectionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  completeCollectionTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  completeCollectionSub: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#DCFCE7",
+    marginTop: 2,
   },
 });

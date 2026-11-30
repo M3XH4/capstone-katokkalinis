@@ -2,11 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   Image,
   Platform,
   ScrollView,
@@ -21,14 +21,11 @@ import BarangayPickerModal, {
 } from "../components/BarangayPickerModal";
 import { submitReport } from "../services/resident";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const isSmall = SCREEN_WIDTH < 360;
-
 const issueCategories = [
   { id: "uncollected", label: "Uncollected Waste", icon: "trash-can-outline" },
+  { id: "missed_schedules", label: "Missed Schedules", icon: "calendar-alert" },
   { id: "illegal_dumping", label: "Illegal Dumping", icon: "alert-octagon-outline" },
-  { id: "damaged_bin", label: "Damaged Bin", icon: "delete-restore" },
-  { id: "spill", label: "Waste Spill / Odor", icon: "scent-off" },
+  { id: "other_concerns", label: "Other Sanitation Concerns", icon: "clipboard-alert-outline" },
 ];
 
 export default function Post() {
@@ -41,23 +38,24 @@ export default function Post() {
   const [photoUri, setPhotoUri] = useState(null);
   const [photoBase64, setPhotoBase64] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [userRole, setUserRole] = useState("resident");
 
   useEffect(() => {
     const loadStoredData = async () => {
       try {
-        const storedRole = await AsyncStorage.getItem("userRole");
-        if (storedRole) setUserRole(storedRole);
 
         const stored = await AsyncStorage.getItem("userBarangay");
+        const storedIdStr = await AsyncStorage.getItem("userBarangayId");
         if (stored) {
-          const match = stored.match(/(\d+)/);
+          const parsedId = storedIdStr ? parseInt(storedIdStr, 10) : 0;
+          const match = stored.match(/^Barangay\s+(\d+)$/i);
           if (match) {
             const id = parseInt(match[1], 10);
             if (id >= 1 && id <= 40) {
               setSelectedBarangay(BARANGAYS_1_TO_40[id - 1]);
+              return;
             }
           }
+          setSelectedBarangay({ id: Number.isFinite(parsedId) ? parsedId : 0, name: stored });
         }
       } catch (e) {
         console.error(e);
@@ -78,11 +76,16 @@ export default function Post() {
 
     try {
       setLoading(true);
+      const activeCat = issueCategories.find((c) => c.id === selectedCategory);
+      const categoryLabel = activeCat ? activeCat.label : "Uncollected Waste";
       const data = {
-        title: title.trim(),
+        title: `[${categoryLabel}] ${title.trim()}`,
+        category: categoryLabel,
         description: description.trim(),
         location: `${selectedBarangay.name}, Cagayan de Oro City`,
-        barangay_id: selectedBarangay.id,
+        ...(selectedBarangay.id > 0
+          ? { barangay_id: selectedBarangay.id }
+          : { barangay_name: selectedBarangay.name }),
         image_url: photoBase64
           ? `data:image/jpeg;base64,${photoBase64}`
           : (photoUri && photoUri.startsWith("http") ? photoUri : undefined),
@@ -91,6 +94,20 @@ export default function Post() {
       const response = await submitReport(data);
 
       if (response.success) {
+        try {
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+          // Haptics fallback
+        }
+
+        try {
+          const currentCountStr = await AsyncStorage.getItem("userReportsCount");
+          const nextCount = parseInt(currentCountStr || "0", 10) + 1;
+          await AsyncStorage.setItem("userReportsCount", String(nextCount));
+        } catch (e) {
+          console.warn("Could not update local report count:", e);
+        }
+
         Alert.alert(
           "Report Submitted",
           "Your report has been logged and sent to municipal sanitation dispatchers.",
@@ -359,73 +376,6 @@ export default function Post() {
           )}
         </TouchableOpacity>
       </ScrollView>
-
-      {/* 5. BOTTOM NAVIGATION BAR (Matching Dashboard / Profile Green Bar) */}
-      <View style={styles.bottomNav}>
-        {userRole === "inspector" ? (
-          <>
-            <TouchableOpacity
-              style={styles.navItem}
-              onPress={() => router.push("/inspector/dashboard")}
-            >
-              <MaterialCommunityIcons name="home-outline" size={24} color="rgba(255, 255, 255, 0.85)" />
-              <Text style={styles.navText}>Home</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.navItem} onPress={() => {}}>
-              <MaterialCommunityIcons name="clipboard-check" size={24} color="#FFFFFF" />
-              <Text style={[styles.navText, { fontWeight: "800" }]}>Report</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.navItem}
-              onPress={() => router.push("/inspector/scan")}
-            >
-              <MaterialCommunityIcons name="qrcode-scan" size={22} color="rgba(255, 255, 255, 0.85)" />
-              <Text style={styles.navText}>Scan</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.navItem}
-              onPress={() => router.push("/inspector/profile")}
-            >
-              <MaterialCommunityIcons name="account-outline" size={22} color="rgba(255, 255, 255, 0.85)" />
-              <Text style={styles.navText}>Profile</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <>
-            <TouchableOpacity
-              style={styles.navItem}
-              onPress={() => router.push("/dashboard")}
-            >
-              <MaterialCommunityIcons name="home-outline" size={24} color="rgba(255, 255, 255, 0.85)" />
-              <Text style={styles.navText}>Home</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.navItem} onPress={() => router.push("/report")}>
-              <MaterialCommunityIcons name="clipboard-check" size={24} color="#FFFFFF" />
-              <Text style={[styles.navText, { fontWeight: "800" }]}>Report</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.navItem}
-              onPress={() => router.push("/schedule")}
-            >
-              <MaterialCommunityIcons name="calendar-month-outline" size={22} color="rgba(255, 255, 255, 0.85)" />
-              <Text style={styles.navText}>Schedule</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.navItem}
-              onPress={() => router.push("/profile")}
-            >
-              <MaterialCommunityIcons name="account-outline" size={22} color="rgba(255, 255, 255, 0.85)" />
-              <Text style={styles.navText}>Profile</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
     </View>
   );
 }
@@ -470,7 +420,7 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingBottom: 95,
+    paddingBottom: 40,
   },
 
   // Greeting Section matching Dashboard
@@ -713,29 +663,5 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 16,
     letterSpacing: 0.2,
-  },
-
-  // Bottom Navigation Bar
-  bottomNav: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 65,
-    backgroundColor: "#68B93C",
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-
-  navItem: {
-    alignItems: "center",
-    paddingVertical: 4,
-  },
-
-  navText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    marginTop: 2,
   },
 });

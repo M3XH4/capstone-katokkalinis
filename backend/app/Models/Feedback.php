@@ -15,6 +15,13 @@ class Feedback extends Model
         'resident_id',
         'content',
         'status',
+        'admin_response',
+        'responded_by',
+        'responded_at',
+    ];
+
+    protected $casts = [
+        'responded_at' => 'datetime',
     ];
 
     public function resident()

@@ -1,32 +1,155 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Residents - KatokKalinis</title>
+    <title>Resident Accounts - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
-        .role-badge {
-            display: inline-block;
-            padding: 2px 8px;
-            margin: 2px;
-            border-radius: 12px;
-            background: var(--surface-alt);
-            color: var(--green-800);
-            font-size: 12px;
+        .exec-command-center { gap: 12px !important; }
+        .exec-header-banner { padding: 13px 18px !important; margin-bottom: 0 !important; }
+        .exec-stats-grid { gap: 12px !important; margin-bottom: 0 !important; }
+        .exec-kpi-card {
+            padding: 13px 16px !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px !important;
+            transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
         }
-        .filter-bar { display: flex; gap: 10px; margin-bottom: 15px; }
-        .filter-bar input {
-            padding: 8px;
+        .exec-kpi-card.kpi-clickable { cursor: pointer; }
+        .exec-kpi-card.kpi-clickable:hover {
+            border-color: var(--green-600);
+            transform: translateY(-1px);
+        }
+        .exec-kpi-card.kpi-active {
+            border-color: var(--green-600);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.16);
+        }
+        .exec-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .exec-kpi-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 11px !important;
+            letter-spacing: 0.45px;
+        }
+        .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 2px 0 !important;
+        }
+        .exec-kpi-val {
+            font-size: 25px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-card .exec-tag {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            padding-top: 8px !important;
+            margin-top: 0 !important;
+            font-size: 11.5px !important;
+            white-space: nowrap;
+        }
+        .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .exec-kpi-bottom span:last-child {
+            flex-shrink: 0;
+        }
+        .module-card { padding: 15px 18px !important; margin-bottom: 0 !important; }
+        .module-card .card-header { margin-bottom: 10px !important; padding-bottom: 0 !important; border-bottom: none !important; }
+        .res-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .res-toolbar-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .res-toolbar-left select {
+            height: 36px;
+            padding: 0 10px;
+            border-radius: 8px;
             border: 1px solid var(--border);
-            border-radius: 6px;
             background: var(--surface);
             color: var(--text);
+            font-size: 12.5px;
+            font-weight: 500;
+            width: 185px;
         }
-        .checkbox-list label { display: block; font-weight: normal; margin-bottom: 6px; }
-        .checkbox-list input { width: auto; margin-right: 8px; }
+        .res-toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1 1 260px;
+            justify-content: flex-end;
+        }
+        .res-toolbar-right input {
+            height: 36px;
+            max-width: 340px;
+            width: 100%;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12.5px;
+        }
+        .role-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            margin: 2px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #166534;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+
+        [data-theme="dark"] .role-badge {
+            background: rgba(34, 197, 94, 0.16);
+            color: #86efac;
+        }
+
+        .checkbox-list label {
+            display: block;
+            font-weight: normal;
+            margin-bottom: 6px;
+            color: var(--text);
+        }
+
+        .checkbox-list input {
+            width: auto;
+            margin-right: 8px;
+        }
     </style>
 </head>
+
 <body>
 
     <div class="dashboard-layout">
@@ -34,41 +157,164 @@
             <div class="sidebar-header">KatokKalinis</div>
             <div class="sidebar-role" id="sidebar-role"></div>
             <nav class="sidebar-nav" id="sidebar-nav"></nav>
-            <div class="sidebar-footer">
-                
-            </div>
+            <div class="sidebar-footer"></div>
         </aside>
 
         <main class="main-content">
             <header class="topbar">
-                <h2>Resident Management</h2>
+                <h2>Resident Accounts</h2>
                 <div id="topbar-user"></div>
             </header>
 
             <section class="content">
-                <div class="card">
-                    <div class="card-header">
-                        <h3>Residents in this Barangay</h3>
+                <div class="exec-command-center">
+                    <div class="exec-header-banner">
+                        <div class="exec-header-left">
+                            <div class="exec-shield-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
+                            </div>
+                            <div class="exec-header-title-wrap">
+                                <div class="exec-header-title-row">
+                                    <h2>Barangay Resident Accounts</h2>
+                                    <span class="exec-clenro-pill">RESIDENT REGISTRY</span>
+                                </div>
+                                <p class="exec-header-subtitle">Community Engagement &amp; Verified Resident Accounts
+                                    &bull; Cagayan de Oro City</p>
+                            </div>
+                        </div>
+                        <div class="exec-header-right">
+                            <button type="button" class="exec-btn-brief" onclick="loadData(true)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2">
+                                    <path
+                                        d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
+                                </svg>
+                                Refresh Directory
+                            </button>
+                        </div>
                     </div>
-                    <div class="filter-bar">
-                        <input type="text" id="search-box" placeholder="Search by name or email...">
-                        <button class="btn" onclick="loadData()" style="width: auto;">Search</button>
+
+                    <!-- 4 Compact Single-Line Live KPI Cards -->
+                    <div class="exec-stats-grid">
+                        <div class="exec-kpi-card kpi-clickable kpi-active" id="res-kpi-all" onclick="setResidentFilter('all')">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">TOTAL RESIDENTS</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-total-residents">0</span>
+                                <span class="exec-tag green">Registered</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Barangay roster</span>
+                                <span class="bold-dark">Citizen Accounts</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card kpi-clickable" id="res-kpi-active" onclick="setResidentFilter('active')">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">ACTIVE ACCOUNTS</span>
+                                <div class="exec-icon-circle blue">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-active-residents">0</span>
+                                <span class="exec-tag blue" id="stat-active-pct">0% Active</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Mobile app access</span>
+                                <span class="bold-green">Verified</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card kpi-clickable" id="res-kpi-archived" onclick="setResidentFilter('archived')">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">ARCHIVED ACCOUNTS</span>
+                                <div class="exec-icon-circle amber">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-archived-residents">0</span>
+                                <span class="exec-tag amber">Inactive</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Deactivated access</span>
+                                <span class="bold-dark">Archived</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">NEW THIS MONTH</span>
+                                <div class="exec-icon-circle purple">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-monthly-residents">0</span>
+                                <span class="exec-tag purple">30-Day Signups</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Recent registrations</span>
+                                <span class="bold-green">Live Sync</span>
+                            </div>
+                        </div>
                     </div>
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Name</th>
-                                <th>Email</th>
-                                <th>Roles / Permissions</th>
-                                <th>Joined</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="table-body">
-                            <tr><td colspan="6">Loading...</td></tr>
-                        </tbody>
-                    </table>
+
+                    <div class="card module-card">
+                        <div class="card-header">
+                            <div class="card-header-left">
+                                <h3 style="margin: 0;">Resident Accounts Directory</h3>
+                                <span class="module-count-pill green" id="resident-count-pill">0 Residents</span>
+                            </div>
+                            <span class="module-card-subtitle">Verified barangay resident accounts and delegated permissions</span>
+                        </div>
+
+                        <div class="res-toolbar">
+                            <div class="res-toolbar-left">
+                                <select id="res-status-filter" aria-label="Filter resident status" onchange="onFilterChange()">
+                                    <option value="all" selected>All Account Statuses</option>
+                                    <option value="active">Active Accounts Only</option>
+                                    <option value="archived">Archived Accounts Only</option>
+                                </select>
+                            </div>
+                            <div class="res-toolbar-right">
+                                <input type="text" id="search-box" placeholder="Search by name, email, or phone..." oninput="onSearchInput()">
+                                <button type="button" class="btn-sm btn-accept" style="height:36px;" onclick="onFilterChange()">Search</button>
+                                <button type="button" class="btn-sm btn-outline-action" style="height:36px; width:36px; padding:0; display:inline-flex; align-items:center; justify-content:center;" onclick="resetFilters()" title="Reset filters">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table module-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Resident Name</th>
+                                        <th>Email &amp; Phone</th>
+                                        <th>Roles / Permissions</th>
+                                        <th>Status</th>
+                                        <th>Joined</th>
+                                        <th style="text-align: right;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-body">
+                                    <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Loading resident accounts...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="pagination-container" class="pagination-container"></div>
+                    </div>
                 </div>
             </section>
         </main>
@@ -76,21 +322,24 @@
 
     <!-- Edit Permissions Modal -->
     <div id="form-modal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content" style="max-width: 440px;">
             <div class="modal-header">
-                <h3>Edit Permissions</h3>
+                <h3>Edit Resident Permissions</h3>
                 <span class="close-btn" onclick="closeModal()">&times;</span>
             </div>
             <form id="data-form">
                 <input type="hidden" id="item-id">
                 <p style="margin-bottom: 12px; color: var(--text-muted); font-size: 13px;">
-                    Customize this resident's access by assigning or removing roles.
+                    Customize <strong id="edit-res-name" style="color:var(--text);">this resident's</strong> access by assigning or removing non-administrative roles.
                 </p>
                 <div class="form-group">
                     <label>Roles / Permissions</label>
                     <div class="checkbox-list" id="roles-checklist"></div>
                 </div>
-                <button type="submit" class="btn">Save Permissions</button>
+                <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:12px; border-top:1px solid var(--border);">
+                    <button type="button" class="btn" style="width:auto; background:var(--surface-alt); color:var(--text); border:1px solid var(--border);" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn" style="width:auto; display:inline-flex; align-items:center; gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>Save Permissions</button>
+                </div>
             </form>
         </div>
     </div>
@@ -98,50 +347,157 @@
     <script src="js/app.js"></script>
     <script>
         let allRoles = [];
+        let residentsData = [];
+        let currentPage = 1;
+        let rowsPerPage = 10;
+        let paginationHelper = null;
+        let searchTimer = null;
 
         async function loadRoles() {
             try {
                 const res = await apiRequest('/roles');
                 allRoles = res.roles || [];
             } catch (error) {
-                console.error('Failed to load roles', error);
+                allRoles = [
+                    { id: 7, name: 'vendor' },
+                    { id: 8, name: 'resident' }
+                ];
             }
         }
 
-        async function loadData() {
+        async function loadData(forceFresh = false) {
             const tbody = document.getElementById('table-body');
-            const search = document.getElementById('search-box').value;
-
-            let query = ['role=resident'];
-            if (search) query.push(`search=${encodeURIComponent(search)}`);
-            const qs = `?${query.join('&')}`;
-
             try {
-                const res = await apiRequest('/users' + qs);
-                const data = res.users || [];
+                const res = await apiRequest('/users?role=resident', 'GET', null, forceFresh ? { fresh: true } : {});
+                residentsData = Array.isArray(res?.users) ? res.users : [];
+                updateKpis();
+                renderTable();
+            } catch (error) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Unable to load residents: ${escapeHtml(error.message)}</td></tr>`;
+            }
+        }
 
-                if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6">No residents found.</td></tr>';
-                    return;
+        function updateKpis() {
+            const total = residentsData.length;
+            const archived = residentsData.filter(u => Boolean(u.is_archived || u.archived_at)).length;
+            const active = total - archived;
+            const pct = total > 0 ? Math.round((active / total) * 100) : 0;
+            const cutoff = Date.now() - 30 * 86400000;
+            const recent = residentsData.filter(u => u.created_at && new Date(u.created_at).getTime() >= cutoff).length;
+
+            document.getElementById('stat-total-residents').textContent = String(total);
+            document.getElementById('stat-active-residents').textContent = String(active);
+            document.getElementById('stat-active-pct').textContent = `${pct}% Active`;
+            document.getElementById('stat-archived-residents').textContent = String(archived);
+            document.getElementById('stat-monthly-residents').textContent = String(recent);
+        }
+
+        function setResidentFilter(status) {
+            document.getElementById('res-status-filter').value = status;
+            document.querySelectorAll('.exec-kpi-card.kpi-clickable').forEach(c => c.classList.remove('kpi-active'));
+            document.getElementById(`res-kpi-${status}`)?.classList.add('kpi-active');
+            currentPage = 1;
+            renderTable();
+        }
+
+        function onSearchInput() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                currentPage = 1;
+                renderTable();
+            }, 200);
+        }
+
+        function onFilterChange() {
+            currentPage = 1;
+            renderTable();
+        }
+
+        function resetFilters() {
+            document.getElementById('res-status-filter').value = 'all';
+            document.getElementById('search-box').value = '';
+            setResidentFilter('all');
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            const statusVal = document.getElementById('res-status-filter').value;
+            const q = document.getElementById('search-box').value.trim().toLowerCase();
+
+            const filtered = residentsData.filter(u => {
+                const isArchived = Boolean(u.is_archived || u.archived_at);
+                if (statusVal === 'active' && isArchived) return false;
+                if (statusVal === 'archived' && !isArchived) return false;
+                if (q) {
+                    const match = (u.name || '').toLowerCase().includes(q)
+                        || (u.email || '').toLowerCase().includes(q)
+                        || (u.phone || '').toLowerCase().includes(q);
+                    if (!match) return false;
                 }
+                return true;
+            });
 
-                tbody.innerHTML = data.map(item => {
-                    const roleBadges = (item.roles || []).map(r => `<span class="role-badge">${r.name}</span>`).join('');
-                    const joined = item.created_at ? item.created_at.substring(0, 10) : '-';
+            const pill = document.getElementById('resident-count-pill');
+            if (pill) pill.textContent = `${filtered.length} ${filtered.length === 1 ? 'Resident' : 'Residents'}`;
+
+            const totalItems = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+            const paged = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+
+            if (!paged.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">No resident accounts match the current filter.</td></tr>';
+            } else {
+                tbody.innerHTML = paged.map(item => {
+                    const isArchived = Boolean(item.is_archived || item.archived_at);
+                    const roleBadges = (item.roles || []).map(r => `<span class="role-badge">${escapeHtml(r.name)}</span>`).join('');
+                    const joined = item.created_at ? String(item.created_at).substring(0, 10) : '-';
                     return `
                     <tr>
-                        <td>${item.id}</td>
-                        <td>${item.name}</td>
-                        <td>${item.email}</td>
-                        <td>${roleBadges || '-'}</td>
-                        <td>${joined}</td>
+                        <td><span class="doc-chip">#${item.id}</span></td>
                         <td>
-                            <button class="btn" style="padding: 5px 10px; width: auto; background: #3498db;" onclick='editPermissions(${JSON.stringify(item).replace(/'/g, "&#39;")})'>Edit Permissions</button>
+                            <div style="display:flex; align-items:center; gap:9px;">
+                                ${typeof renderUserAvatarHtml === 'function' ? renderUserAvatarHtml(item, item.name, { role: 'resident', size: 32 }) : ''}
+                                <strong>${escapeHtml(item.name)}</strong>
+                            </div>
                         </td>
-                    </tr>
-                `;}).join('');
-            } catch (error) {
-                tbody.innerHTML = `<tr><td colspan="6">Error loading data: ${error.message}</td></tr>`;
+                        <td>
+                            <div style="display:flex; flex-direction:column; gap:2px;">
+                                <span>${escapeHtml(item.email)}</span>
+                                ${item.phone ? `<small style="color:var(--text-muted);">${escapeHtml(item.phone)}</small>` : ''}
+                            </div>
+                        </td>
+                        <td>${roleBadges || '<span class="role-badge">resident</span>'}</td>
+                        <td>
+                            <span class="pill ${isArchived ? 'pill-gray' : 'pill-green'}">${isArchived ? 'Archived' : 'Active'}</span>
+                        </td>
+                        <td>${escapeHtml(joined)}</td>
+                        <td style="text-align: right;">
+                            <button type="button" class="action-icon-btn has-tooltip" data-tooltip="Edit Permissions" aria-label="Edit Permissions" onclick="editPermissionsById(${item.id})">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
+                                </svg>
+                            </button>
+                        </td>
+                    </tr>`;
+                }).join('');
+            }
+
+            if (typeof PaginationControls === 'function') {
+                if (!paginationHelper) {
+                    paginationHelper = new PaginationControls({
+                        containerId: 'pagination-container',
+                        currentPage,
+                        rowsPerPage,
+                        rowsPerPageOptions: [10, 20, 50],
+                        totalItems,
+                        itemLabel: 'residents',
+                        onPageChange: (p) => { currentPage = p; renderTable(); },
+                        onRowsPerPageChange: (r) => { rowsPerPage = r; currentPage = 1; renderTable(); }
+                    });
+                } else {
+                    paginationHelper.update({ currentPage, totalItems, rowsPerPage });
+                }
             }
         }
 
@@ -149,15 +505,26 @@
             document.getElementById('form-modal').classList.remove('active');
         }
 
+        function editPermissionsById(id) {
+            const item = residentsData.find(u => Number(u.id) === Number(id));
+            if (item) editPermissions(item);
+        }
+
         function editPermissions(item) {
             document.getElementById('form-modal').classList.add('active');
             document.getElementById('item-id').value = item.id;
+            const nameEl = document.getElementById('edit-res-name');
+            if (nameEl) nameEl.textContent = item.name || 'this resident';
             const userRoleIds = (item.roles || []).map(r => r.id);
+            const isSuper = typeof getUserRole === 'function' ? getUserRole() === 'super_admin' : false;
+            const visibleRoles = isSuper
+                ? allRoles
+                : allRoles.filter(r => !['super_admin', 'admin', 'barangay_admin'].includes(String(r.name || '').toLowerCase()));
             const container = document.getElementById('roles-checklist');
-            container.innerHTML = allRoles.map(r => `
+            container.innerHTML = visibleRoles.map(r => `
                 <label>
                     <input type="checkbox" value="${r.id}" ${userRoleIds.includes(r.id) ? 'checked' : ''}>
-                    ${r.name}
+                    ${escapeHtml(r.name)}
                 </label>
             `).join('');
         }
@@ -170,16 +537,17 @@
             try {
                 await apiRequest(`/users/${id}/roles`, 'PUT', { role_ids: roleIds });
                 closeModal();
-                loadData();
-            } catch(e) {
-                alert('Error saving permissions: ' + e.message);
+                if (typeof showToast === 'function') showToast('Resident permissions updated.', 'success');
+                loadData(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast('Error saving permissions: ' + err.message, 'error');
             }
         });
 
-        document.addEventListener('DOMContentLoaded', async () => {
-            await loadRoles();
-            loadData();
+        document.addEventListener('DOMContentLoaded', () => {
+            Promise.all([loadRoles(), loadData(false)]);
         });
     </script>
 </body>
+
 </html>

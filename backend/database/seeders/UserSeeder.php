@@ -25,7 +25,7 @@ class UserSeeder extends Seeder
 
         /*
         |--------------------------------------------------------------------------
-        | ADMIN
+        | ADMIN & BARANGAY ADMINS
         |--------------------------------------------------------------------------
         */
 
@@ -36,9 +36,28 @@ class UserSeeder extends Seeder
             roleName: 'admin'
         );
 
+        $brgy1Id = DB::table('barangays')->where('name', 'Barangay 1')->value('id');
+        $brgy2Id = DB::table('barangays')->where('name', 'Barangay 2')->value('id');
+
+        $this->createUserWithRole(
+            name: 'Barangay 1 Administrator',
+            email: 'brgy1.admin@katokkalinis.com',
+            password: 'Admin@123',
+            roleName: 'barangay_admin',
+            barangayId: $brgy1Id ? (int) $brgy1Id : null
+        );
+
+        $this->createUserWithRole(
+            name: 'Barangay 2 Administrator',
+            email: 'brgy2.admin@katokkalinis.com',
+            password: 'Admin@123',
+            roleName: 'barangay_admin',
+            barangayId: $brgy2Id ? (int) $brgy2Id : null
+        );
+
         /*
         |--------------------------------------------------------------------------
-        | DRIVER
+        | DRIVERS & FLEET OPERATORS
         |--------------------------------------------------------------------------
         */
 
@@ -49,9 +68,78 @@ class UserSeeder extends Seeder
             roleName: 'driver'
         );
 
+        $this->createUserWithRole(
+            name: 'Juan Driver',
+            email: 'driver1@katokkalinis.com',
+            password: 'Driver@123',
+            roleName: 'driver'
+        );
+
+        $this->createUserWithRole(
+            name: 'Danilo Ramos',
+            email: 'danilo.driver@katokkalinis.com',
+            password: 'Driver@123',
+            roleName: 'driver'
+        );
+
+        $this->createUserWithRole(
+            name: 'Rodrigo Villanueva',
+            email: 'rodrigo.driver@katokkalinis.com',
+            password: 'Driver@123',
+            roleName: 'driver'
+        );
+
+        $this->createUserWithRole(
+            name: 'Nestor Cabunoc',
+            email: 'nestor.driver@katokkalinis.com',
+            password: 'Driver@123',
+            roleName: 'driver'
+        );
+
+        $this->createUserWithRole(
+            name: 'Crisanto Ocampos',
+            email: 'crisanto.driver@katokkalinis.com',
+            password: 'Driver@123',
+            roleName: 'driver'
+        );
+
         /*
         |--------------------------------------------------------------------------
-        | INSPECTOR
+        | EMPLOYEES / SWEEPERS & FIELD CREWS
+        |--------------------------------------------------------------------------
+        */
+
+        $this->createUserWithRole(
+            name: 'Ramon Bautista',
+            email: 'ramon.crew@katokkalinis.com',
+            password: 'Employee@123',
+            roleName: 'employee'
+        );
+
+        $this->createUserWithRole(
+            name: 'Carlos Mendoza',
+            email: 'carlos.crew@katokkalinis.com',
+            password: 'Employee@123',
+            roleName: 'employee'
+        );
+
+        $this->createUserWithRole(
+            name: 'Lito Atienza',
+            email: 'lito.crew@katokkalinis.com',
+            password: 'Employee@123',
+            roleName: 'employee'
+        );
+
+        $this->createUserWithRole(
+            name: 'Mario Santos',
+            email: 'mario.crew@katokkalinis.com',
+            password: 'Employee@123',
+            roleName: 'employee'
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | INSPECTORS
         |--------------------------------------------------------------------------
         */
 
@@ -61,6 +149,73 @@ class UserSeeder extends Seeder
             password: 'Inspector@123',
             roleName: 'inspector'
         );
+
+        $this->createUserWithRole(
+            name: 'Maria Inspector',
+            email: 'maria.inspector@katokkalinis.com',
+            password: 'Inspector@123',
+            roleName: 'inspector'
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | CONTRACTORS
+        |--------------------------------------------------------------------------
+        */
+
+        $this->createUserWithRole(
+            name: 'IPM Urban Haulers Manager',
+            email: 'ipm.contractor@katokkalinis.com',
+            password: 'Contractor@123',
+            roleName: 'contractor'
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | VENDOR
+        |--------------------------------------------------------------------------
+        */
+
+        $this->createUserWithRole(
+            name: 'Juan Dela Cruz',
+            email: 'vendor@katokkalinis.com',
+            password: 'Vendor@123',
+            roleName: 'vendor'
+        );
+
+        $vendorUser = DB::table('users')->where('email', 'vendor@katokkalinis.com')->first();
+
+        if ($vendorUser) {
+            $barangay = DB::table('barangays')->first();
+            if (!$barangay) {
+                $barangayId = DB::table('barangays')->insertGetId([
+                    'name' => 'Barangay 1',
+                    'code' => 'BRGY-001',
+                    'city' => 'Cagayan de Oro City',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } else {
+                $barangayId = $barangay->id;
+            }
+
+            DB::table('vendors')->updateOrInsert(
+                ['vendor_code' => 'VND-COG-001'],
+                [
+                    'user_id' => $vendorUser->id,
+                    'barangay_id' => $barangayId,
+                    'business_name' => 'Cogon Fresh Fruit Stall',
+                    'owner_name' => 'Juan Dela Cruz',
+                    'market' => 'Cogon Public Market',
+                    'stall_number' => 'Stall #12',
+                    'contact_number' => '09467802940',
+                    'address' => 'Barangay 1, Cogon',
+                    'qr_code' => 'KK-QR-COG-1-12-8f92b7c4e019a3d42e617b8c',
+                    'status' => 'active',
+                    'updated_at' => now(),
+                ]
+            );
+        }
     }
 
 
@@ -74,7 +229,8 @@ class UserSeeder extends Seeder
         string $name,
         string $email,
         string $password,
-        string $roleName
+        string $roleName,
+        ?int $barangayId = null
     ): void {
         /*
         |--------------------------------------------------------------------------
@@ -100,14 +256,19 @@ class UserSeeder extends Seeder
         |--------------------------------------------------------------------------
         */
 
+        $userAttrs = [
+            'name' => $name,
+            'password' => Hash::make($password),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+        if ($barangayId !== null) {
+            $userAttrs['barangay_id'] = $barangayId;
+        }
+
         DB::table('users')->updateOrInsert(
             ['email' => $email],
-            [
-                'name' => $name,
-                'password' => Hash::make($password),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
+            $userAttrs
         );
 
         /*
