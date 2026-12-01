@@ -242,4 +242,159 @@ class DssWorkflowTest extends TestCase
             ->assertJsonPath('disposal_record.net_weight_kg', '5300.00')
             ->assertJsonPath('trip.status', 'completed');
     }
+
+    public function test_driver_unavailable_double_booking_and_same_vehicle_different_place(): void
+    {
+        $truck1 = Truck::create([
+            'truck_number' => 'TRK-AVAIL-01',
+            'plate_number' => 'AVAIL-01',
+            'size' => 'medium',
+            'capacity_tons' => 5,
+            'status' => 'available',
+            'maintenance_status' => 'no_maintenance_needed',
+            'is_active' => true,
+        ]);
+
+        $truck2 = Truck::create([
+            'truck_number' => 'TRK-AVAIL-02',
+            'plate_number' => 'AVAIL-02',
+            'size' => 'medium',
+            'capacity_tons' => 5,
+            'status' => 'available',
+            'maintenance_status' => 'no_maintenance_needed',
+            'is_active' => true,
+        ]);
+
+        // Scenario 2: Unavailable driver rejected
+        $this->driver->update(['availability_status' => 'unavailable']);
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/trips', [
+                'truck_id' => $truck1->id,
+                'driver_id' => $this->driver->id,
+                'barangay_id' => $this->barangay1->id,
+                'collection_date' => '2026-12-01',
+            ])
+            ->assertStatus(422);
+
+        $this->driver->update(['availability_status' => 'available']);
+
+        // First active trip succeeds
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/trips', [
+                'truck_id' => $truck1->id,
+                'driver_id' => $this->driver->id,
+                'barangay_id' => $this->barangay1->id,
+                'collection_date' => '2026-12-01',
+            ])
+            ->assertStatus(201);
+
+        // Scenario 3: Double-booking same driver on another truck rejected
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/trips', [
+                'truck_id' => $truck2->id,
+                'driver_id' => $this->driver->id,
+                'barangay_id' => $this->barangay2->id,
+                'collection_date' => '2026-12-01',
+            ])
+            ->assertStatus(422);
+
+        // Scenario 3b: Double-booking same truck without flag rejected
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/trips', [
+                'truck_id' => $truck1->id,
+                'driver_id' => $this->otherDriver->id,
+                'barangay_id' => $this->barangay2->id,
+                'collection_date' => '2026-12-01',
+            ])
+            ->assertStatus(422);
+
+        // Scenario 4: Same vehicle, different place, different available driver allowed when flag enabled
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/trips', [
+                'truck_id' => $truck1->id,
+                'driver_id' => $this->otherDriver->id,
+                'barangay_id' => $this->barangay2->id,
+                'collection_date' => '2026-12-01',
+                'allow_same_vehicle_different_place' => true,
+            ])
+            ->assertStatus(201);
+    }
+
+    public function test_reschedule_manual_override_finalized_log_routes_and_pileup(): void
+    {
+        $truck = Truck::create([
+            'truck_number' => 'TRK-OPS-01',
+            'plate_number' => 'OPS-01',
+            'size' => 'medium',
+            'capacity_tons' => 5,
+            'status' => 'available',
+            'maintenance_status' => 'no_maintenance_needed',
+            'is_active' => true,
+        ]);
+
+        $tripRes = $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/trips', [
+                'truck_id' => $truck->id,
+                'driver_id' => $this->driver->id,
+                'barangay_id' => $this->barangay1->id,
+                'collection_date' => '2026-12-02',
+            ])
+            ->assertStatus(201);
+        $tripId = $tripRes->json('trip.id');
+
+        // Scenario 7: Reschedule trip & reassign driver
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson("/api/dss/trips/{$tripId}/reschedule", [
+                'driver_id' => $this->otherDriver->id,
+                'collection_date' => '2026-12-03',
+                'expected_start_time' => '07:30',
+                'reason' => 'Original driver emergency',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('trip.driver_id', $this->otherDriver->id);
+
+        // Scenario 6: Manual Override with full audit
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson("/api/dss/trips/{$tripId}/manual-override", [
+                'status' => 'in_transit',
+                'selected_action' => 'manual_dispatch_fallback',
+                'reason' => 'QR scanner hardware offline at depot',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('trip.is_manual_override', true)
+            ->assertJsonPath('audit.previous_state.status', 'to_dispatch')
+            ->assertJsonPath('audit.new_state.status', 'in_transit');
+
+        // Scenario 10 + Route Management: Create Route (prevent duplicate) & Pile-up Report + CSV Export
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/routes', [
+                'route_number' => 5,
+                'route_code' => 'KAL-105',
+                'name' => 'Route 5',
+                'sector' => 'West Poblacion',
+            ])
+            ->assertStatus(201);
+
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/dss/routes', [
+                'route_number' => 6,
+                'route_code' => 'KAL-105',
+                'name' => 'Duplicate Route',
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/clenro/pileup-reports', [
+                'location_zone' => 'Poblacion North',
+                'barangay_number' => 1,
+                'waste_volume_m3' => 12.5,
+                'estimated_tonnage' => 4.2,
+                'severity' => 'high',
+            ])
+            ->assertStatus(201);
+
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->get('/api/clenro/pileup-reports/export')
+            ->assertStatus(200);
+    }
 }

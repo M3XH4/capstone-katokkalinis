@@ -13,6 +13,9 @@ class Barangay extends Model
     protected $fillable = [
         'name',
         'code',
+        'route_number',
+        'dss_route_id',
+        'stop_order',
         'city',
         'latitude',
         'longitude',
@@ -21,10 +24,18 @@ class Barangay extends Model
     ];
 
     protected $casts = [
+        'route_number' => 'integer',
+        'dss_route_id' => 'integer',
+        'stop_order' => 'integer',
         'latitude' => 'decimal:7',
         'longitude' => 'decimal:7',
         'is_active' => 'boolean',
     ];
+
+    public function dssRoute()
+    {
+        return $this->belongsTo(DssRoute::class, 'dss_route_id');
+    }
 
     public function vendors(): HasMany
     {

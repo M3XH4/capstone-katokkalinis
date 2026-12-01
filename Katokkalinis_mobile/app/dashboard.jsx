@@ -20,6 +20,7 @@ import {
 import KatokLogo from "../components/KatokLogo";
 import TopNotificationBanner from "../components/TopNotificationBanner";
 import { fetchNextSchedule } from "../services/resident";
+import { getDssRoutes } from "../services/dss";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const isSmall = SCREEN_WIDTH < 360;
@@ -73,12 +74,40 @@ const QUICK_ACTIONS = [
   { id: "profile", label: "Profile", icon: "account-outline", color: "#00796B", bg: "#E0F2F1", route: "/profile", keywords: ["profile", "account", "barangay", "contact", "settings"] },
 ];
 
+const COLLECTION_ROUTES = [
+  { id: 1, label: "Route 1", truck: "KAL-101", sector: "Poblacion North", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 1}`) },
+  { id: 2, label: "Route 2", truck: "KAL-102", sector: "Central Poblacion", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 11}`) },
+  { id: 3, label: "Route 3", truck: "KAL-103", sector: "East Poblacion", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 21}`) },
+  { id: 4, label: "Route 4", truck: "KAL-104", sector: "South Poblacion", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 31}`) },
+];
+
 export default function Dashboard() {
   const router = useRouter();
   const [userName, setUserName] = useState("Jane Doe");
   const [userLocation, setUserLocation] = useState("Barangay 12, Cagayan de Oro");
   const [barangayId, setBarangayId] = useState(12);
   const [searchQuery, setSearchQuery] = useState("");
+  const [routesList, setRoutesList] = useState(COLLECTION_ROUTES);
+  const [selectedRouteId, setSelectedRouteId] = useState(1);
+
+  useEffect(() => {
+    getDssRoutes().then((routes) => {
+      if (routes && routes.length > 0) {
+        setRoutesList(
+          routes.map((r) => ({
+            id: r.route_number || r.id,
+            label: r.name || `Route ${r.route_number}`,
+            truck: r.default_truck_code || r.route_code,
+            sector: r.sector || "CDO Collection Sector",
+            barangays:
+              r.barangays && r.barangays.length > 0
+                ? r.barangays.map((b) => b.name)
+                : COLLECTION_ROUTES.find((d) => d.id === r.route_number)?.barangays || [],
+          }))
+        );
+      }
+    });
+  }, []);
 
   const [nextSchedule, setNextSchedule] = useState(null);
   const [countdownText, setCountdownText] = useState("in 2 days");
@@ -397,6 +426,47 @@ export default function Dashboard() {
               <Text style={styles.actionLabel}>{action.label}</Text>
             </TouchableOpacity>
           ))}
+        </View>
+
+        {/* 5b. COLLECTION ROUTES (ROUTES 1, 2, 3, 4 & BARANGAYS) */}
+        <View style={styles.ecoGuideCard}>
+          <View style={styles.ecoGuideHeader}>
+            <MaterialCommunityIcons name="routes" size={18} color="#2E7D32" />
+            <Text style={styles.ecoGuideTitle}>Collection Routes (Routes 1, 2, 3)</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeTabsRow}>
+            {routesList.map((r) => {
+              const active = selectedRouteId === r.id;
+              return (
+                <TouchableOpacity
+                  key={r.id}
+                  style={[styles.routePill, active && styles.routePillActive]}
+                  onPress={() => setSelectedRouteId(r.id)}
+                >
+                  <Text style={[styles.routePillText, active && styles.routePillTextActive]}>
+                    {r.label} ({r.truck})
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          {(() => {
+            const activeRoute = routesList.find((r) => r.id === selectedRouteId) || routesList[0];
+            return (
+              <View style={styles.routeBrgyWrap}>
+                <Text style={styles.routeSectorLabel}>
+                  {activeRoute.label} • {activeRoute.sector}
+                </Text>
+                <View style={styles.routeBrgyChips}>
+                  {activeRoute.barangays.map((bName) => (
+                    <View key={bName} style={styles.routeBrgyChip}>
+                      <Text style={styles.routeBrgyChipText}>{bName}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            );
+          })()}
         </View>
 
         {/* 6. DAILY SEGREGATION AT SOURCE GUIDE */}
@@ -872,5 +942,58 @@ const styles = StyleSheet.create({
   navItemTextActive: {
     color: "#2E7D32",
     fontWeight: "800",
+  },
+  routeTabsRow: {
+    gap: 8,
+    marginBottom: 10,
+  },
+  routePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: "#F1F7F0",
+    borderWidth: 1,
+    borderColor: "#D8E5D7",
+  },
+  routePillActive: {
+    backgroundColor: "#2E7D32",
+    borderColor: "#2E7D32",
+  },
+  routePillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#2E7D32",
+  },
+  routePillTextActive: {
+    color: "#FFFFFF",
+  },
+  routeBrgyWrap: {
+    backgroundColor: "#F8FBF7",
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: "#E5ECE4",
+  },
+  routeSectorLabel: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: "#1E331B",
+    marginBottom: 8,
+  },
+  routeBrgyChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  routeBrgyChip: {
+    backgroundColor: "#E8F5E9",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  routeBrgyChipText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1E5E22",
   },
 });

@@ -14,6 +14,7 @@ use App\Models\TripCapacityLog;
 use App\Models\TripIncident;
 use App\Models\TripReassignment;
 use App\Models\Truck;
+use App\Models\User;
 use App\Services\DssNotificationService;
 use App\Services\DssRecommendationService;
 use Carbon\Carbon;
@@ -161,7 +162,9 @@ class DssTripController extends Controller
             'expected_start_time' => 'nullable|date_format:H:i',
             'expected_end_time' => 'nullable|date_format:H:i',
             'disposal_destination' => 'nullable|string|max:150',
+            'final_destination_type' => 'nullable|in:sanitary_landfill,mrf,transfer_station,other',
             'crew_names' => 'nullable|string',
+            'crew_count' => 'nullable|integer|min:0|max:50',
             'notes' => 'nullable|string',
         ]);
 
@@ -177,6 +180,47 @@ class DssTripController extends Controller
             ], 422);
         }
 
+        // Enforce 1 Truck + 1 Driver = 1 Complete Process & check driver availability
+        $driver = User::find($request->driver_id);
+        if (!$driver || in_array($driver->availability_status, ['unavailable', 'on_leave'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Selected driver is currently marked unavailable or on leave. Please choose an available driver or reschedule.',
+            ], 422);
+        }
+
+        $activeStatuses = [
+            CollectionTrip::STATUS_TO_DISPATCH,
+            CollectionTrip::STATUS_IN_TRANSIT,
+            CollectionTrip::STATUS_OUT_FOR_COLLECTION,
+            CollectionTrip::STATUS_IN_PROGRESS,
+        ];
+
+        $allowSameVehicleDiffPlace = $request->boolean('allow_same_vehicle_different_place', false);
+        if (!$allowSameVehicleDiffPlace) {
+            $driverBusy = CollectionTrip::where('driver_id', $driver->id)
+                ->whereDate('collection_date', $request->collection_date)
+                ->whereIn('status', $activeStatuses)
+                ->first();
+            if ($driverBusy) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Driver {$driver->name} already has an active trip ({$driverBusy->trip_code}) on {$request->collection_date}. Enable 'Same Vehicle, Different Place' to queue a sequential stop.",
+                ], 422);
+            }
+
+            $truckBusy = CollectionTrip::where('truck_id', $truck->id)
+                ->whereDate('collection_date', $request->collection_date)
+                ->whereIn('status', $activeStatuses)
+                ->first();
+            if ($truckBusy) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Truck {$truck->truck_number} already has an active trip ({$truckBusy->trip_code}) on {$request->collection_date}. Enable 'Same Vehicle, Different Place' to queue a sequential stop.",
+                ], 422);
+            }
+        }
+
         // Check proactive road closures before dispatch
         $activeClosures = RoadClosure::where('barangay_id', $request->barangay_id)
             ->where('status', 'active')
@@ -184,6 +228,8 @@ class DssTripController extends Controller
 
         $trip = DB::transaction(function () use ($request, $truck) {
             $tripCode = CollectionTrip::generateTripCode();
+            $crewNamesStr = trim((string) ($request->crew_names ?? ''));
+            $inferredCrewCount = $crewNamesStr !== '' ? count(array_filter(array_map('trim', explode(',', $crewNamesStr)))) : 0;
             $trip = CollectionTrip::create([
                 'trip_code' => $tripCode,
                 'schedule_id' => $request->schedule_id,
@@ -191,11 +237,13 @@ class DssTripController extends Controller
                 'truck_id' => $truck->id,
                 'driver_id' => $request->driver_id,
                 'crew_names' => $request->crew_names,
+                'crew_count' => $request->filled('crew_count') ? (int) $request->crew_count : $inferredCrewCount,
                 'barangay_id' => $request->barangay_id,
                 'collection_date' => $request->collection_date,
                 'expected_start_time' => $request->expected_start_time ? $request->expected_start_time . ':00' : null,
                 'expected_end_time' => $request->expected_end_time ? $request->expected_end_time . ':00' : null,
                 'disposal_destination' => $request->input('disposal_destination', 'Sanitary Landfill'),
+                'final_destination_type' => $request->input('final_destination_type', 'sanitary_landfill'),
                 'status' => CollectionTrip::STATUS_TO_DISPATCH,
                 'trip_qr_code' => CollectionTrip::generateTripQrCode($tripCode),
                 'dispatched_at' => now(),
@@ -880,6 +928,213 @@ class DssTripController extends Controller
         return response()->json([
             'success' => true,
             'records' => $query->latest('weighed_at')->limit(100)->get(),
+        ]);
+    }
+
+    /**
+     * Super Admin: Reschedule a trip or reassign an unavailable driver or truck.
+     */
+    public function rescheduleOrReassign(Request $request, $id)
+    {
+        $trip = CollectionTrip::with(['truck', 'driver', 'barangay'])->find($id);
+        if (!$trip) {
+            return response()->json(['success' => false, 'message' => 'Trip not found.'], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'driver_id' => 'nullable|exists:users,id',
+            'truck_id' => 'nullable|exists:trucks,id',
+            'collection_date' => 'nullable|date',
+            'expected_start_time' => 'nullable|date_format:H:i',
+            'reason' => 'required|string|max:500',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => 'Validation failed.', 'errors' => $validator->errors()], 422);
+        }
+
+        $targetDate = $request->filled('collection_date')
+            ? $request->collection_date
+            : (string) $trip->collection_date?->toDateString();
+
+        $oldSnapshot = [
+            'collection_date' => (string) $trip->collection_date?->toDateString(),
+            'expected_start_time' => $trip->expected_start_time,
+            'driver_id' => $trip->driver_id,
+            'truck_id' => $trip->truck_id,
+        ];
+
+        $result = DB::transaction(function () use ($request, $trip, $targetDate) {
+            $activeStatuses = [
+                CollectionTrip::STATUS_TO_DISPATCH,
+                CollectionTrip::STATUS_IN_TRANSIT,
+                CollectionTrip::STATUS_OUT_FOR_COLLECTION,
+                CollectionTrip::STATUS_IN_PROGRESS,
+            ];
+
+            if ($request->filled('truck_id')) {
+                $newTruck = Truck::lockForUpdate()->find($request->truck_id);
+                if (!$newTruck || !$newTruck->is_active || $newTruck->status === 'inactive' || $newTruck->maintenance_status === 'in_maintenance') {
+                    return ['error' => 'Replacement truck is unavailable, inactive, or under maintenance.', 'code' => 422];
+                }
+                $truckConflict = CollectionTrip::where('id', '!=', $trip->id)
+                    ->where('truck_id', $newTruck->id)
+                    ->whereDate('collection_date', $targetDate)
+                    ->whereIn('status', $activeStatuses)
+                    ->exists();
+                if ($truckConflict) {
+                    return ['error' => 'Replacement truck already has an active trip on that date.', 'code' => 422];
+                }
+                $trip->truck_id = $newTruck->id;
+            }
+
+            if ($request->filled('driver_id')) {
+                $newDriver = User::lockForUpdate()->find($request->driver_id);
+                if (!$newDriver || in_array($newDriver->availability_status, ['unavailable', 'on_leave'], true)) {
+                    return ['error' => 'Replacement driver is marked unavailable or on leave.', 'code' => 422];
+                }
+                $driverConflict = CollectionTrip::where('id', '!=', $trip->id)
+                    ->where('driver_id', $newDriver->id)
+                    ->whereDate('collection_date', $targetDate)
+                    ->whereIn('status', $activeStatuses)
+                    ->exists();
+                if ($driverConflict) {
+                    return ['error' => 'Replacement driver already has an active trip on that date.', 'code' => 422];
+                }
+                $trip->driver_id = $newDriver->id;
+            }
+
+            if ($request->filled('collection_date') && $request->collection_date !== (string) $trip->collection_date?->toDateString()) {
+                $trip->rescheduled_from_date = $trip->collection_date;
+                $trip->collection_date = $request->collection_date;
+                $trip->reschedule_reason = $request->reason;
+            }
+
+            if ($request->filled('expected_start_time')) {
+                $trip->expected_start_time = $request->expected_start_time . ':00';
+            }
+
+            $trip->save();
+            return ['trip' => $trip];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['success' => false, 'message' => $result['error']], $result['code']);
+        }
+
+        $newSnapshot = [
+            'collection_date' => (string) $trip->collection_date?->toDateString(),
+            'expected_start_time' => $trip->expected_start_time,
+            'driver_id' => $trip->driver_id,
+            'truck_id' => $trip->truck_id,
+        ];
+
+        try {
+            ActivityLog::record(
+                'trip.rescheduled_or_reassigned',
+                "Updated trip {$trip->trip_code}: {$request->reason} | Old: " . json_encode($oldSnapshot) . " | New: " . json_encode($newSnapshot),
+                $trip
+            );
+        } catch (\Throwable) {}
+
+        if ($trip->driver_id) {
+            DssNotificationService::notifyUser(
+                $trip->driver_id,
+                "Trip Rescheduled: {$trip->trip_code}",
+                "Your trip for {$trip->barangay?->name} is scheduled for {$trip->collection_date}. Reason: {$request->reason}",
+                'schedule',
+                ['trip_id' => $trip->id]
+            );
+        }
+
+        DssNotificationService::notifyBarangayAdmins(
+            $trip->barangay_id,
+            "Trip Updated: {$trip->trip_code}",
+            "Schedule/driver updated for {$trip->barangay?->name} ({$trip->collection_date}). Reason: {$request->reason}",
+            'schedule',
+            ['trip_id' => $trip->id]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Trip rescheduled / driver reassigned successfully.',
+            'old_schedule' => $oldSnapshot,
+            'new_schedule' => $newSnapshot,
+            'trip' => $trip->fresh(['truck', 'driver:id,name,email,availability_status', 'barangay:id,name']),
+        ]);
+    }
+
+    /**
+     * Super Admin: Manual fallback override when automatic QR/GPS process fails.
+     */
+    public function manualOverride(Request $request, $id)
+    {
+        $trip = CollectionTrip::with(['truck', 'driver', 'barangay'])->find($id);
+        if (!$trip) {
+            return response()->json(['success' => false, 'message' => 'Trip not found.'], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'status' => 'required|in:to_dispatch,in_transit,out_for_collection,in_progress,completed,cancelled',
+            'reason' => 'required|string|max:500',
+            'selected_action' => 'nullable|string|max:120',
+            'latest_capacity_pct' => 'nullable|in:50,70,100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => 'Validation failed.', 'errors' => $validator->errors()], 422);
+        }
+
+        $previousState = [
+            'status' => $trip->status,
+            'latest_capacity_pct' => $trip->latest_capacity_pct,
+            'is_full' => (bool) $trip->is_full,
+        ];
+
+        $selectedAction = $request->input('selected_action') ?: "force_status_{$request->status}";
+        $overrideTimestamp = now()->toIso8601String();
+
+        $trip->status = $request->status;
+        $trip->is_manual_override = true;
+        $trip->manual_override_reason = $request->reason;
+        if ($request->filled('latest_capacity_pct')) {
+            $trip->latest_capacity_pct = (int) $request->latest_capacity_pct;
+            $trip->is_full = $trip->latest_capacity_pct >= 100;
+        }
+        if ($request->status === CollectionTrip::STATUS_IN_TRANSIT && !$trip->started_at) {
+            $trip->started_at = now();
+        }
+        if ($request->status === CollectionTrip::STATUS_COMPLETED && !$trip->completed_at) {
+            $trip->completed_at = now();
+        }
+        $trip->save();
+
+        $newState = [
+            'status' => $trip->status,
+            'latest_capacity_pct' => $trip->latest_capacity_pct,
+            'is_full' => (bool) $trip->is_full,
+        ];
+
+        try {
+            ActivityLog::record(
+                'trip.manual_override',
+                "Manual override [{$selectedAction}] on trip {$trip->trip_code} at {$overrideTimestamp}. Prev: " . json_encode($previousState) . " -> New: " . json_encode($newState) . ". Reason: {$request->reason}",
+                $trip
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => "Manual override applied: trip {$trip->trip_code} is now {$trip->status}.",
+            'audit' => [
+                'selected_action' => $selectedAction,
+                'timestamp' => $overrideTimestamp,
+                'previous_state' => $previousState,
+                'new_state' => $newState,
+                'reason' => $request->reason,
+                'authorized_by' => $request->user()?->id,
+            ],
+            'trip' => $trip->fresh(['truck', 'driver:id,name,email', 'barangay:id,name']),
         ]);
     }
 }

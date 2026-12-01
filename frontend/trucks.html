@@ -99,7 +99,7 @@
                     <div>
                         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.85;">CLENRO Solid Waste Operations · Cagayan de Oro City</div>
                         <h3 style="color: #fff; margin: 4px 0; font-size: 18px;">Municipal Collection Fleet &amp; Equipment Monitoring</h3>
-                        <p style="margin: 0; font-size: 13px; opacity: 0.9;">GPS tracking, official vehicle classifications, payload tonnage, and designated collection sectors for Barangay 1–40 and City Markets.</p>
+                        <p style="margin: 0; font-size: 13px; opacity: 0.9;">QR-verified fleet registry, official vehicle classifications, payload tonnage, maintenance tracking, and dispatch history for Barangay 1–40 and City Markets.</p>
                     </div>
                     <button class="btn" onclick="openModal()" style="background: #ffffff; color: #15803d; font-weight: 700; border: none; padding: 9px 20px; border-radius: 8px; width: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.15); cursor: pointer;">
                         + Register New Truck
@@ -128,8 +128,8 @@
                 <div class="card">
                     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                         <div>
-                            <h3 style="margin: 0;">Fleet Operational Status &amp; Last Reported GPS Location</h3>
-                            <span style="font-size: 12px; color: var(--text-muted);">Real-time status updates broadcasted live from driver mobile devices</span>
+                            <h3 style="margin: 0;">Fleet Operational Status, Maintenance &amp; QR Registry</h3>
+                            <span style="font-size: 12px; color: var(--text-muted);">Live vehicle availability, breakdown counts, and QR dispatch status</span>
                         </div>
                         <button class="btn" onclick="openModal()" style="width: auto; padding: 7px 16px;">Add Truck</button>
                     </div>
@@ -141,10 +141,10 @@
                                 <th>Plate #</th>
                                 <th>Assigned Driver</th>
                                 <th>Fleet Partner</th>
-                                <th>Operating Zone</th>
+                                <th>Capacity</th>
                                 <th>Status</th>
+                                <th>Maintenance</th>
                                 <th>Logged Waste</th>
-                                <th>Last Known Location</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -431,15 +431,20 @@
                         id: t.id,
                         truck_number: t.truck_number,
                         plate_number: t.plate_number,
+                        qr_code: t.qr_code || '',
                         truck_type: t.truck_type || 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)',
+                        size: t.size || 'medium',
+                        capacity_tons: t.capacity_tons || 5,
                         driver_name: (t.driver && t.driver.name) || 'CLENRO Operator',
                         contractor_name: (t.contractor && t.contractor.company_name) || 'CLENRO In-House',
                         operating_zone: t.operating_zone || 'Poblacion Core',
                         status: t.status || 'available',
-                        capacity: '12 m³',
-                        lat: t.latest_location ? t.latest_location.latitude : 8.477610,
-                        lon: t.latest_location ? t.latest_location.longitude : 124.648210,
-                        last_update: t.latest_location ? t.latest_location.recorded_at : 'Recent',
+                        maintenance_status: t.maintenance_status || 'no_maintenance_needed',
+                        breakdown_count: t.breakdown_count || 0,
+                        last_maintenance_date: t.last_maintenance_date || null,
+                        next_maintenance_due: t.next_maintenance_due || null,
+                        total_trips_completed: t.total_trips_completed || 0,
+                        capacity: `${t.capacity_tons || 5}t`,
                         total_weight: t.total_weight_collected || 0,
                         logs_count: t.collection_logs_count || 0
                     }));
@@ -537,26 +542,38 @@
             }
 
             tbody.innerHTML = data.map(item => {
-                const locText = item.lat ? `${Number(item.lat).toFixed(5)}, ${Number(item.lon).toFixed(5)}` : 'In Depot';
-                const statusPill = `<span class="status-pill status-${item.status}">${item.status.replace('_', ' ')}</span>`;
+                const statusPill = `<span class="status-pill status-${item.status}">${escapeHtml(item.status.replace(/_/g, ' '))}</span>`;
                 const typeBadge = getTruckTypeBadge(item.truck_type);
                 const weightDisplay = item.total_weight ? `<span class="weight-badge">${Number(item.total_weight).toFixed(2)} tons</span>` : '<span style="color:var(--text-muted); font-size:12px;">0.00 tons</span>';
+                const breakdowns = Number(item.breakdown_count || 0);
+                const maintLabel = (item.maintenance_status || 'no_maintenance_needed').replace(/_/g, ' ');
+                const maintColor = item.maintenance_status === 'in_maintenance' ? '#dc2626' : (item.maintenance_status === 'maintenance_needed' || breakdowns >= 3 ? '#d97706' : '#16a34a');
+                const needsAttentionBadge = breakdowns >= 3
+                    ? `<div style="margin-top:3px;"><span style="background:#fee2e2;color:#dc2626;padding:2px 6px;border-radius:10px;font-size:10px;font-weight:700;">NEEDS ATTENTION (${breakdowns} breakdowns)</span></div>`
+                    : (breakdowns > 0 ? `<div style="font-size:11px;color:#6b7280;">${breakdowns} breakdown(s)</div>` : '');
 
                 return `
                     <tr>
-                        <td><span class="truck-code-tag">${item.truck_number}</span></td>
+                        <td><span class="truck-code-tag">${escapeHtml(item.truck_number)}</span></td>
                         <td>${typeBadge}</td>
-                        <td><strong>${item.plate_number}</strong></td>
-                        <td>${item.driver_name || '-'}</td>
-                        <td><span style="font-size:12px; color:var(--text-muted);">${item.contractor_name || 'CLENRO In-House'}</span></td>
-                        <td><span style="font-size:12px;">${item.operating_zone || 'Poblacion Core'}</span></td>
+                        <td><strong>${escapeHtml(item.plate_number)}</strong></td>
+                        <td>${escapeHtml(item.driver_name || '-')}</td>
+                        <td><span style="font-size:12px; color:var(--text-muted);">${escapeHtml(item.contractor_name || 'CLENRO In-House')}</span></td>
+                        <td><span style="font-size:12px;font-weight:600;">${escapeHtml(String(item.capacity_tons || 5))}t (${escapeHtml((item.size || 'medium').toUpperCase())})</span></td>
                         <td>${statusPill}</td>
+                        <td>
+                            <span style="font-size:11.5px;font-weight:700;color:${maintColor};">${escapeHtml(maintLabel)}</span>
+                            ${needsAttentionBadge}
+                            ${item.last_maintenance_date ? `<div style="font-size:10.5px;color:#6b7280;">Last: ${escapeHtml(item.last_maintenance_date)}</div>` : ''}
+                        </td>
                         <td>${weightDisplay}</td>
-                        <td><span style="font-size:11.5px; font-family:monospace; color:var(--text-muted);">${locText}</span></td>
                         <td style="white-space:nowrap;">
-                            <button class="btn" style="padding: 5px 10px; width: auto; background: #16a34a; font-size:11px; display:inline-block;" onclick="openStatusModal(${item.id}, '${item.status}')">Status</button>
-                            <button class="btn" style="padding: 5px 10px; width: auto; background: var(--surface-alt); color:var(--green-800); border:1px solid var(--border); font-size:11px; display:inline-block;" onclick='editItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'>Edit</button>
-                            <button class="btn" style="padding: 5px 10px; width: auto; background: #fee2e2; color:#dc2626; border:1px solid #fecaca; font-size:11px; display:inline-block;" onclick="deleteItem(${item.id})">Delete</button>
+                            <button class="btn" style="padding: 5px 8px; width: auto; background: #16a34a; font-size:11px; display:inline-block;" onclick="openStatusModal(${item.id}, '${escapeHtml(item.status)}')">Status</button>
+                            <button class="btn" style="padding: 5px 8px; width: auto; background: #fef3c7; color:#b45309; border:1px solid #fde68a; font-size:11px; display:inline-block;" onclick="openMaintenanceModal(${item.id})">Maint.</button>
+                            <button class="btn" style="padding: 5px 8px; width: auto; background: #e0f2fe; color:#0369a1; border:1px solid #bae6fd; font-size:11px; display:inline-block;" onclick="openDispatchHistoryModal(${item.id}, '${escapeHtml(item.truck_number)}')">Trips</button>
+                            <button class="btn" style="padding: 5px 8px; width: auto; background: var(--surface-alt); color:var(--green-800); border:1px solid var(--border); font-size:11px; display:inline-block;" onclick='editItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'>Edit</button>
+                            <button class="btn" style="padding: 5px 8px; width: auto; background: #dbeafe; color:#1d4ed8; border:1px solid #bfdbfe; font-size:11px; display:inline-block;" onclick="showTruckQr(${item.id}, '${escapeHtml(item.qr_code || '')}', '${escapeHtml(item.truck_number)}', '${escapeHtml(item.plate_number)}')">QR</button>
+                             <button class="btn" style="padding: 5px 10px; width: auto; background: #fee2e2; color:#dc2626; border:1px solid #fecaca; font-size:11px; display:inline-block;" onclick="deleteItem(${item.id})">Delete</button>
                         </td>
                     </tr>
                 `;
@@ -698,6 +715,175 @@
             // Live auto-refresh: Automatically sync truck status & weights broadcasted from driver mobile app
             setInterval(loadData, 4000);
         });
+    </script>
+
+    <!-- Truck QR Modal -->
+    <div id="truck-qr-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;align-items:center;justify-content:center;">
+      <div style="background:#fff;border-radius:14px;padding:28px;max-width:420px;width:95%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);">
+        <h3 id="qr-modal-title" style="margin:0 0 6px;font-size:17px;font-weight:800;">Truck QR Code</h3>
+        <p id="qr-modal-sub" style="margin:0 0 18px;font-size:13px;color:#6b7280;"></p>
+        <!-- QR rendered via qrcode.js or just display the code string in a large box -->
+        <div id="qr-code-display" style="background:#f9fafb;border:2px solid #e5e7eb;border-radius:10px;padding:20px;margin-bottom:14px;font-family:monospace;font-size:16px;font-weight:700;letter-spacing:1px;word-break:break-all;color:#111827;"></div>
+        <p style="font-size:11px;color:#9ca3af;margin-bottom:16px;">Scan this QR code with the driver mobile app to verify truck identity at dispatch.</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button onclick="regenerateTruckQr()" style="padding:9px 18px;background:#15803d;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;">Regenerate QR</button>
+          <button onclick="document.getElementById('truck-qr-modal').style.display='none';" style="padding:9px 18px;background:#e5e7eb;color:#374151;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let _qrTruckId = null;
+
+      function showTruckQr(id, qrCode, truckNumber, plateNumber) {
+        _qrTruckId = id;
+        document.getElementById('qr-modal-title').textContent = `Truck QR — ${truckNumber}`;
+        document.getElementById('qr-modal-sub').textContent = `Plate: ${plateNumber}`;
+        document.getElementById('qr-code-display').textContent = qrCode || '(No QR generated yet — click Regenerate QR)';
+        document.getElementById('truck-qr-modal').style.display = 'flex';
+      }
+
+      async function regenerateTruckQr() {
+        if (!_qrTruckId) return;
+        try {
+          const data = await apiRequest(`/trucks/${_qrTruckId}/regenerate-qr`, 'POST', {});
+          if (data && data.qr_code) {
+            document.getElementById('qr-code-display').textContent = data.qr_code;
+            alert('QR code regenerated successfully: ' + data.qr_code);
+            loadData();
+          } else {
+            alert(data?.message || 'Failed to regenerate QR.');
+          }
+        } catch (e) {
+          alert(e.message || 'Error regenerating QR.');
+        }
+      }
+    </script>
+
+    <!-- Maintenance History & Status Modal -->
+    <div id="maint-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;align-items:center;justify-content:center;">
+      <div style="background:#fff;border-radius:14px;padding:24px;max-width:620px;width:95%;max-height:86vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 id="maint-modal-title" style="margin:0;font-size:17px;font-weight:800;">Vehicle Maintenance &amp; Breakdowns</h3>
+          <button onclick="document.getElementById('maint-modal').style.display='none'" style="padding:6px 12px;border:none;border-radius:6px;cursor:pointer;">Close</button>
+        </div>
+        <input type="hidden" id="maint-truck-id">
+        <div id="maint-meta" style="font-size:12.5px;color:#374151;background:#f9fafb;padding:10px 12px;border-radius:8px;margin-bottom:14px;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+          <div>
+            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Maintenance Status</label>
+            <select id="maint-status-select" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:8px;">
+              <option value="no_maintenance_needed">No Maintenance Needed (Available)</option>
+              <option value="maintenance_needed">Maintenance Needed</option>
+              <option value="in_maintenance">In Maintenance (Lock from Dispatch)</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Next Maintenance Due</label>
+            <input type="date" id="maint-next-due" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:8px;box-sizing:border-box;">
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Issue Type / Notes</label>
+          <input type="text" id="maint-issue-notes" placeholder="e.g. Hydraulic leak inspection / preventive servicing" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:8px;box-sizing:border-box;">
+        </div>
+        <button class="btn" onclick="submitMaintenanceUpdate()" style="width:100%;padding:9px;background:#15803d;color:#fff;font-weight:700;border:none;border-radius:8px;margin-bottom:16px;cursor:pointer;">Update Maintenance Status</button>
+        <h4 style="margin:0 0 8px;font-size:14px;">Maintenance &amp; Breakdown History</h4>
+        <div id="maint-history-list" style="font-size:12.5px;color:#374151;">Loading...</div>
+      </div>
+    </div>
+
+    <!-- Dispatch History Modal -->
+    <div id="dispatch-history-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;align-items:center;justify-content:center;">
+      <div style="background:#fff;border-radius:14px;padding:24px;max-width:680px;width:95%;max-height:86vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 id="dh-modal-title" style="margin:0;font-size:17px;font-weight:800;">Truck Dispatch History</h3>
+          <button onclick="document.getElementById('dispatch-history-modal').style.display='none'" style="padding:6px 12px;border:none;border-radius:6px;cursor:pointer;">Close</button>
+        </div>
+        <div id="dh-history-list" style="font-size:12.5px;">Loading...</div>
+      </div>
+    </div>
+
+    <script>
+      async function openMaintenanceModal(truckId) {
+        document.getElementById('maint-truck-id').value = truckId;
+        document.getElementById('maint-modal').style.display = 'flex';
+        document.getElementById('maint-history-list').innerHTML = 'Loading history...';
+        try {
+          const res = await apiRequest(`/trucks/${truckId}/maintenance-history`);
+          const t = res.truck || {};
+          document.getElementById('maint-modal-title').textContent = `Maintenance — ${t.truck_number || 'Truck'} (${t.plate_number || ''})`;
+          document.getElementById('maint-status-select').value = t.maintenance_status || 'no_maintenance_needed';
+          document.getElementById('maint-next-due').value = t.next_maintenance_due || '';
+          const attention = (t.breakdown_count || 0) >= 3 ? ' · <strong style="color:#dc2626;">NEEDS ATTENTION</strong>' : '';
+          document.getElementById('maint-meta').innerHTML = `Breakdowns: <strong>${t.breakdown_count || 0}</strong>${attention} · Last Service: <strong>${escapeHtml(t.last_maintenance_date || 'N/A')}</strong> · Completed Trips: <strong>${t.total_trips_completed || 0}</strong>`;
+
+          const recs = res.maintenance_records || [];
+          const incs = res.breakdown_incidents || [];
+          let html = '';
+          if (recs.length) {
+            html += recs.map(r => `<div style="padding:7px 10px;border-bottom:1px solid #f3f4f6;"><strong>${escapeHtml((r.maintenance_status || '').replace(/_/g, ' '))}</strong> — ${escapeHtml(r.issue_type || '')} <small style="color:#6b7280;">(${escapeHtml((r.created_at || '').slice(0, 10))})</small>${r.description ? `<div>${escapeHtml(r.description)}</div>` : ''}</div>`).join('');
+          }
+          if (incs.length) {
+            html += '<h4 style="margin:12px 0 6px;font-size:13px;color:#dc2626;">Field Breakdown / Incident Logs</h4>';
+            html += incs.map(i => `<div style="padding:7px 10px;border-bottom:1px solid #fee2e2;"><strong>${escapeHtml(i.category)}</strong> (${escapeHtml(i.trip?.trip_code || '—')}): ${escapeHtml(i.description || '')}</div>`).join('');
+          }
+          document.getElementById('maint-history-list').innerHTML = html || '<p style="color:#6b7280;">No maintenance or breakdown records yet.</p>';
+        } catch (e) {
+          document.getElementById('maint-history-list').innerHTML = `<p style="color:#dc2626;">${escapeHtml(e.message || 'Failed to load history.')}</p>`;
+        }
+      }
+
+      async function submitMaintenanceUpdate() {
+        const truckId = document.getElementById('maint-truck-id').value;
+        const status = document.getElementById('maint-status-select').value;
+        const nextDue = document.getElementById('maint-next-due').value;
+        const notes = document.getElementById('maint-issue-notes').value.trim();
+        try {
+          const res = await apiRequest(`/trucks/${truckId}/maintenance`, 'PUT', {
+            maintenance_status: status,
+            next_maintenance_due: nextDue || null,
+            issue_type: notes || 'CLENRO Maintenance Update',
+            description: notes || null,
+          });
+          alert(res.message || 'Maintenance status updated.');
+          document.getElementById('maint-issue-notes').value = '';
+          await openMaintenanceModal(truckId);
+          loadData();
+        } catch (e) {
+          alert(e.message || 'Failed to update maintenance status.');
+        }
+      }
+
+      async function openDispatchHistoryModal(truckId, truckNumber) {
+        document.getElementById('dh-modal-title').textContent = `Dispatch History — ${truckNumber}`;
+        document.getElementById('dispatch-history-modal').style.display = 'flex';
+        document.getElementById('dh-history-list').innerHTML = 'Loading trips...';
+        try {
+          const res = await apiRequest(`/trucks/${truckId}/dispatch-history`);
+          const trips = res.trips || [];
+          document.getElementById('dh-history-list').innerHTML = trips.length ? `
+            <table class="table" style="font-size:12px;">
+              <thead><tr><th>Trip</th><th>Date</th><th>Barangay</th><th>Driver</th><th>Status</th><th>Disposal</th></tr></thead>
+              <tbody>
+                ${trips.map(tr => {
+                  const disp = (tr.disposal_records || [])[0];
+                  return `<tr>
+                    <td><strong>${escapeHtml(tr.trip_code)}</strong></td>
+                    <td>${escapeHtml(tr.collection_date)}</td>
+                    <td>${escapeHtml(tr.barangay?.name || '—')}</td>
+                    <td>${escapeHtml(tr.driver?.name || '—')}</td>
+                    <td>${escapeHtml(tr.status)}</td>
+                    <td>${disp ? `${disp.net_weight_kg ?? 0} kg (${escapeHtml(disp.status)})` : 'Pending'}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          ` : '<p style="color:#6b7280;">No dispatch trips recorded for this truck yet.</p>';
+        } catch (e) {
+          document.getElementById('dh-history-list').innerHTML = `<p style="color:#dc2626;">${escapeHtml(e.message || 'Failed to load dispatch history.')}</p>`;
+        }
+      }
     </script>
 </body>
 </html>

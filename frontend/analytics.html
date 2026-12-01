@@ -5,10 +5,76 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Analytics - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
-    <!-- Leaflet.js — lightweight OSM tile map, no framework change -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV/XN/WLs=" crossorigin=""></script>
     <style>
+        /* Route4Me-inspired QR DSS Layout (No GPS) */
+        .dss-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 18px; }
+        .dss-tab {
+            padding: 9px 16px; border-radius: 8px; border: 1px solid #d1d5db;
+            background: #fff; color: #374151; font-weight: 600; font-size: 13px; cursor: pointer;
+        }
+        .dss-tab.active { background: #15803d; color: #fff; border-color: #15803d; }
+        .dss-panel { display: none; }
+        .dss-panel.active { display: block; }
+        .r4m-kpi-row {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px; margin-bottom: 18px;
+        }
+        .r4m-kpi-card {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+            padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .r4m-kpi-title { font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 4px; }
+        .r4m-kpi-big { font-size: 26px; font-weight: 800; color: #111827; display: flex; align-items: center; gap: 8px; }
+        .r4m-kpi-sub { font-size: 11px; color: #6b7280; margin-top: 3px; }
+        .r4m-ring {
+            width: 24px; height: 24px; border-radius: 50%;
+            background: conic-gradient(#16a34a var(--pct, 0%), #e5e7eb 0);
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .r4m-ring::after { content: ''; width: 14px; height: 14px; background: #fff; border-radius: 50%; }
+        .r4m-meta-list { font-size: 11.5px; color: #4b5563; text-align: right; line-height: 1.65; }
+        .r4m-meta-list strong { color: #111827; margin-left: 4px; }
+        .route-color-bar { width: 4px; height: 26px; border-radius: 3px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+        .prog-wrap { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+        .prog-track { flex: 1; height: 7px; background: #e5e7eb; border-radius: 6px; overflow: hidden; }
+        .prog-fill { height: 100%; background: #16a34a; border-radius: 6px; }
+        .timeline-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; margin-bottom: 18px; }
+        .timeline-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+        .timeline-row:last-child { border-bottom: none; }
+        .timeline-route-meta { width: 175px; flex-shrink: 0; font-size: 12.5px; }
+        .timeline-track {
+            flex: 1; display: flex; align-items: center; gap: 6px; overflow-x: auto;
+            background: #f9fafb; padding: 8px 10px; border-radius: 8px; border: 1px solid #f3f4f6;
+        }
+        .tl-stop {
+            min-width: 26px; height: 26px; border-radius: 6px; font-size: 11px; font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center; color: #fff;
+            padding: 0 6px; cursor: default;
+        }
+        .tl-depot { background: #374151; }
+        .tl-done { background: #16a34a; }
+        .tl-pending { background: #9ca3af; }
+        .tl-delayed { background: #d97706; }
+        .tl-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: #4b5563; margin-top: 10px; }
+        .tl-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 4px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .kpi-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; }
+        .kpi-label { font-size: 12px; color: #6b7280; font-weight: 600; }
+        .kpi-value { font-size: 22px; font-weight: 800; color: #111827; margin-top: 4px; }
+        .card-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+        .card-box h3 { margin: 0 0 12px 0; font-size: 16px; color: #111827; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; }
+        .qr-pill { font-family: Consolas, monospace; font-size: 11.5px; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 5px; }
+        .rec-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 14px; margin-top: 12px; }
+        .badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; color: #fff; }
+        .badge-green { background: #16a34a; }
+        .badge-blue { background: #2563eb; }
+        .badge-amber { background: #d97706; }
+        .badge-red { background: #dc2626; }
+        .badge-gray { background: #6b7280; }
         .clenro-overview-banner {
             background: linear-gradient(135deg, var(--green-800) 0%, var(--green-600) 100%);
             color: #ffffff;
@@ -391,10 +457,486 @@
         </aside>
         <main class="main-content">
             <header class="topbar">
-                <h2>Dashboard Analytics</h2>
-                <div id="topbar-user"></div>
+                <div>
+                    <h2 style="margin:0;">Dashboard Analytics &amp; Routes</h2>
+                    <div style="font-size:12px;color:#6b7280;">QR-Based Waste Collection DSS · Routes 1–4, Dispatch, Capacity &amp; Three-Way Audit (No GPS)</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <button class="btn btn-secondary" onclick="runDelayDetection()">Run Delay Check</button>
+                    <button class="btn btn-primary" onclick="loadDssDashboard(true)">Refresh DSS</button>
+                    <div id="topbar-user"></div>
+                </div>
             </header>
             <section class="content">
+                <!-- Route4Me-Inspired KPI Strip (QR Verified, No GPS) -->
+                <div class="r4m-kpi-row" id="r4m-kpi-row">
+                    <div class="r4m-kpi-card">
+                        <div>
+                            <div class="r4m-kpi-title">Routes Completed</div>
+                            <div class="r4m-kpi-big"><span id="r4m-routes-pct">0%</span><span class="r4m-ring" id="r4m-routes-ring" style="--pct:0%"></span></div>
+                            <div class="r4m-kpi-sub" id="r4m-routes-sub">0 of 0 trips</div>
+                        </div>
+                        <div class="r4m-meta-list" id="r4m-routes-meta">Planned <strong>0</strong><br>In Transit <strong>0</strong><br>Completed <strong>0</strong></div>
+                    </div>
+                    <div class="r4m-kpi-card">
+                        <div>
+                            <div class="r4m-kpi-title">QR Checkpoints Visited</div>
+                            <div class="r4m-kpi-big"><span id="r4m-cp-pct">0%</span><span class="r4m-ring" id="r4m-cp-ring" style="--pct:0%"></span></div>
+                            <div class="r4m-kpi-sub" id="r4m-cp-sub">QR-verified stops</div>
+                        </div>
+                        <div class="r4m-meta-list" id="r4m-cp-meta">Pending <strong>0</strong><br>Scanned <strong>0</strong><br>Incidents <strong>0</strong></div>
+                    </div>
+                    <div class="r4m-kpi-card">
+                        <div>
+                            <div class="r4m-kpi-title">Manpower &amp; Fleet Ready</div>
+                            <div class="r4m-kpi-big"><span id="r4m-mp-pct">0%</span><span class="r4m-ring" id="r4m-mp-ring" style="--pct:0%"></span></div>
+                            <div class="r4m-kpi-sub" id="r4m-mp-sub">Available drivers</div>
+                        </div>
+                        <div class="r4m-meta-list" id="r4m-mp-meta">Drivers <strong>0/0</strong><br>Trucks <strong>0/0</strong><br>Capacity <strong>0%</strong></div>
+                    </div>
+                    <div class="r4m-kpi-card">
+                        <div>
+                            <div class="r4m-kpi-title">Collected Volume &amp; Duration</div>
+                            <div class="r4m-kpi-big"><span id="r4m-tons-val">0t</span></div>
+                            <div class="r4m-kpi-sub" id="r4m-tons-sub">Avg Route Duration: 180m</div>
+                        </div>
+                        <div class="r4m-meta-list" id="r4m-cap-meta">50%: <strong>0</strong><br>70%: <strong>0</strong><br>100%: <strong>0</strong></div>
+                    </div>
+                </div>
+
+                <!-- Integrated DSS Navigation Tabs -->
+                <div class="dss-tabs">
+                    <button class="dss-tab active" onclick="switchDssTab('routes', this)">1. Routes, Timeline &amp; Dispatch</button>
+                    <button class="dss-tab" onclick="switchDssTab('fleet', this)">2. Fleet &amp; Alerts Overview</button>
+                    <button class="dss-tab" onclick="switchDssTab('reassignments', this)">3. Capacity &amp; Reassignments</button>
+                    <button class="dss-tab" onclick="switchDssTab('disposal', this)">4. Disposal &amp; Three-Way Audit</button>
+                    <button class="dss-tab" onclick="switchDssTab('hotspots', this)">5. Hotspots &amp; Recommendations</button>
+                    <button class="dss-tab" onclick="switchDssTab('infra', this)">6. Route &amp; Checkpoint Setup</button>
+                </div>
+
+                <!-- TAB 1: ROUTE4ME-STYLE ROUTES TABLE + QR TIMELINE + DISPATCH -->
+                <div id="tab-routes" class="dss-panel active">
+                    <!-- Live Collection Monitoring (Real-Time DB Master Overview) -->
+                    <div class="card-box" id="live-monitoring-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                            <div>
+                                <h3 style="margin:0;">Live Collection Monitoring</h3>
+                                <div style="font-size:12px;color:#6b7280;">Real-time operations snapshot · Auto-refreshes every 30s · QR-verified (No GPS)</div>
+                            </div>
+                            <button class="btn btn-secondary" style="padding:5px 14px;font-size:12px;" onclick="loadMasterOverview()">Refresh Live Status</button>
+                        </div>
+                        <div class="kpi-grid" id="master-summary-cards" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));">
+                            <div class="kpi-card"><div class="kpi-label">Active / Total Trucks</div><div class="kpi-value" id="mo-trucks">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Active Trips</div><div class="kpi-value" style="color:#2563eb;" id="mo-active">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Completed Today</div><div class="kpi-value" style="color:#16a34a;" id="mo-completed">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Delayed Trips</div><div class="kpi-value" style="color:#d97706;" id="mo-delayed">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Exceptions / Incidents</div><div class="kpi-value" style="color:#dc2626;" id="mo-emergency">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">100% Full Alerts</div><div class="kpi-value" style="color:#dc2626;" id="mo-full">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Waste Collected Today</div><div class="kpi-value" style="color:#15803d;" id="mo-waste-today">0t</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Waste This Month</div><div class="kpi-value" style="color:#166534;" id="mo-waste-month">0t</div></div>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Trip Code</th>
+                                        <th>Status</th>
+                                        <th>Driver</th>
+                                        <th>Truck</th>
+                                        <th>Barangay</th>
+                                        <th>Last QR Checkpoint</th>
+                                        <th>Capacity</th>
+                                        <th>Destination</th>
+                                        <th>Drill-Down</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="live-trips-tbody">
+                                    <tr><td colspan="9" style="text-align:center;color:#6b7280;">Loading live trips...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                            <h3 style="margin:0;">Collection Routes Overview (Routes 1–4 &amp; Active Dispatches)</h3>
+                            <button class="btn btn-primary" onclick="document.getElementById('smart-dispatch-box').scrollIntoView({behavior:'smooth'})">+ Plan / Dispatch Trip</button>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Actions</th>
+                                        <th>Route Name &amp; Coverage</th>
+                                        <th>Assigned Driver</th>
+                                        <th>Assigned Truck</th>
+                                        <th>Status</th>
+                                        <th>QR Progress</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="r4m-routes-tbody">
+                                    <tr><td colspan="7">Loading routes...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- QR Checkpoint Schedule Timeline (Replaces GPS Map) -->
+                    <div class="timeline-card">
+                        <h3 style="margin:0 0 10px 0;font-size:15px;">QR Checkpoint Schedule Timeline (06:00 – 18:00 · No GPS)</h3>
+                        <div id="r4m-timeline-rows">Loading timeline...</div>
+                        <div class="tl-legend">
+                            <span><span class="tl-dot" style="background:#374151;"></span>Depot Start</span>
+                            <span><span class="tl-dot" style="background:#16a34a;"></span>QR Scanned / Completed</span>
+                            <span><span class="tl-dot" style="background:#9ca3af;"></span>Pending QR Scan</span>
+                            <span><span class="tl-dot" style="background:#d97706;"></span>Delayed / Exception</span>
+                        </div>
+                    </div>
+
+                    <!-- Smart Dispatch & Active Trips -->
+                    <div class="card-box" id="smart-dispatch-box">
+                        <h3>Smart Truck Recommendation &amp; Trip Dispatch (1 Truck = 1 Driver = 1 Trip)</h3>
+                        <div class="form-grid">
+                            <div class="form-group"><label>Barangay</label><select id="dispatch-barangay"></select></div>
+                            <div class="form-group"><label>Collection Date</label><input type="date" id="dispatch-date"></div>
+                            <div class="form-group"><label>Expected Start Time</label><input type="time" id="dispatch-time" value="06:30"></div>
+                            <div class="form-group"><label>Disposal Destination</label>
+                                <select id="dispatch-destination">
+                                    <option value="Sanitary Landfill">Sanitary Landfill</option>
+                                    <option value="MRF Facility">MRF Facility</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px;">
+                            <button class="btn btn-secondary" onclick="fetchTruckRecommendation()">Get DSS Truck &amp; Driver Recommendation</button>
+                        </div>
+                        <div id="truck-recommendation-box" style="display:none;"></div>
+                        <div class="form-grid" style="margin-top:14px;">
+                            <div class="form-group"><label>Assigned Truck (CLENRO Approval Required)</label><select id="dispatch-truck"></select></div>
+                            <div class="form-group"><label>Assigned Driver</label><select id="dispatch-driver"></select></div>
+                            <div class="form-group"><label>Destination Type</label>
+                                <select id="dispatch-dest-type">
+                                    <option value="sanitary_landfill">Sanitary Landfill</option>
+                                    <option value="mrf">MRF Facility</option>
+                                    <option value="transfer_station">Transfer Station</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Collection Crew Names</label><input type="text" id="dispatch-crew" placeholder="e.g. Crew A, Crew B"></div>
+                        </div>
+                        <div style="margin-top:12px;">
+                            <button class="btn btn-primary" onclick="dispatchTrip()">Approve &amp; Dispatch Collection Trip</button>
+                        </div>
+                    </div>
+
+                    <div class="card-box">
+                        <h3>Active &amp; Scheduled Trips (Reschedule &amp; Manual Fallback)</h3>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Trip Code / QR</th>
+                                        <th>Barangay</th>
+                                        <th>Truck (QR)</th>
+                                        <th>Driver</th>
+                                        <th>Status</th>
+                                        <th>Progress</th>
+                                        <th>Capacity</th>
+                                        <th>Process Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="trips-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <!-- Open Incidents Panel -->
+                    <div class="card-box" style="margin-top:16px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <h3 style="margin:0;">&#x1f6a8; Open Collection Incidents</h3>
+                            <button class="btn btn-secondary" style="padding:5px 14px;font-size:12px;" onclick="loadOpenIncidents()">Refresh</button>
+                        </div>
+                        <div id="open-incidents-list"><p style="color:#6b7280;font-size:13px;">Click Refresh to load open incidents.</p></div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: FLEET & ALERTS OVERVIEW -->
+                <div id="tab-fleet" class="dss-panel">
+                    <!-- A. Collection Overview -->
+                    <div class="card-box">
+                        <h3>A. Collection Overview</h3>
+                        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px;">
+                            <div class="kpi-card"><div class="kpi-label">Planned Trips</div><div class="kpi-value" id="fleet-planned">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">In Transit</div><div class="kpi-value" style="color:#2563eb;" id="fleet-intransit">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Completed Today</div><div class="kpi-value" style="color:#16a34a;" id="fleet-completed">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Cancelled</div><div class="kpi-value" style="color:#dc2626;" id="fleet-cancelled">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Exceptions</div><div class="kpi-value" style="color:#d97706;" id="fleet-exceptions">—</div></div>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead><tr><th>Trip Code</th><th>Route</th><th>Barangay</th><th>Driver</th><th>Truck</th><th>Status</th><th>Start Time</th><th>Capacity</th></tr></thead>
+                                <tbody id="fleet-trips-tbody"><tr><td colspan="8" style="text-align:center;color:#6b7280;">Click Refresh to load.</td></tr></tbody>
+                            </table>
+                        </div>
+                        <button class="btn btn-secondary" style="margin-top:10px;" onclick="loadFleetOverview()">Refresh Collection Overview</button>
+                    </div>
+
+                    <!-- B. Fleet Overview & Maintenance Status -->
+                    <div class="card-box">
+                        <h3>B. Fleet Overview &amp; Maintenance Status</h3>
+                        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px;">
+                            <div class="kpi-card"><div class="kpi-label">Total Trucks</div><div class="kpi-value" id="fleet-total-trucks">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Available</div><div class="kpi-value" style="color:#16a34a;" id="fleet-avail-trucks">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Assigned / In Transit</div><div class="kpi-value" style="color:#2563eb;" id="fleet-assigned-trucks">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Under Maintenance</div><div class="kpi-value" style="color:#d97706;" id="fleet-maint-trucks">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Unavailable</div><div class="kpi-value" style="color:#dc2626;" id="fleet-unavail-trucks">—</div></div>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead><tr><th>Truck</th><th>Plate</th><th>Type</th><th>Capacity</th><th>Status</th><th>Maintenance</th><th>Last Trip</th><th>Total Trips</th></tr></thead>
+                                <tbody id="fleet-trucks-tbody"><tr><td colspan="8" style="text-align:center;color:#6b7280;">Click Refresh to load.</td></tr></tbody>
+                            </table>
+                        </div>
+                        <button class="btn btn-secondary" style="margin-top:10px;" onclick="loadFleetMaintenance()">Refresh Fleet Status</button>
+                    </div>
+
+                    <!-- C. Capacity & Manpower Summary -->
+                    <div class="card-box">
+                        <h3>C. Capacity &amp; Manpower Summary</h3>
+                        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px;">
+                            <div class="kpi-card"><div class="kpi-label">Available Drivers</div><div class="kpi-value" style="color:#16a34a;" id="fleet-avail-drivers">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Assigned Drivers</div><div class="kpi-value" style="color:#2563eb;" id="fleet-assigned-drivers">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Trucks at 50% Cap</div><div class="kpi-value" id="fleet-cap50">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Trucks at 70% Cap</div><div class="kpi-value" style="color:#d97706;" id="fleet-cap70">—</div></div>
+                            <div class="kpi-card"><div class="kpi-label">Trucks at 100% (Full)</div><div class="kpi-value" style="color:#dc2626;" id="fleet-cap100">—</div></div>
+                        </div>
+                    </div>
+
+                    <!-- D. Active Alerts & Exceptions -->
+                    <div class="card-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <h3 style="margin:0;">&#x1f6a8; Active Alerts &amp; Exceptions</h3>
+                            <button class="btn btn-secondary" style="padding:5px 14px;font-size:12px;" onclick="loadFleetAlerts()">Refresh Alerts</button>
+                        </div>
+                        <div id="fleet-alerts-list"><p style="color:#6b7280;font-size:13px;">Click Refresh Alerts to load active alerts.</p></div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: CAPACITY & REASSIGNMENTS -->
+                <div id="tab-reassignments" class="dss-panel">
+                    <div class="card-box">
+                        <h3>Pending Backup Truck Reassignment Approvals</h3>
+                        <p style="font-size:12.5px;color:#6b7280;margin-top:0;">System never auto-dispatches backup trucks. CLENRO Super Admin approval is required.</p>
+                        <div id="reassignments-list">Loading...</div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: DISPOSAL & THREE-WAY AUDIT -->
+                <div id="tab-disposal" class="dss-panel">
+                    <div class="card-box">
+                        <h3>MRF / Sanitary Landfill Weighbridge &amp; Disposal Verification</h3>
+                        <div class="form-grid">
+                            <div class="form-group"><label>Trip QR Code</label><input type="text" id="disposal-qr" placeholder="Scan or paste Trip QR"></div>
+                            <div class="form-group"><label>Destination</label><input type="text" id="disposal-dest" value="Sanitary Landfill"></div>
+                            <div class="form-group"><label>Gross Weight (kg)</label><input type="number" id="disposal-gross" placeholder="e.g. 8500"></div>
+                            <div class="form-group"><label>Tare Weight (kg)</label><input type="number" id="disposal-tare" placeholder="e.g. 3200"></div>
+                            <div class="form-group"><label>Status</label>
+                                <select id="disposal-status">
+                                    <option value="verified">Verified Disposal (Complete Trip)</option>
+                                    <option value="exception">Exception / Discrepancy</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" style="margin-top:12px;" onclick="submitDisposalRecord()">Submit Weighbridge &amp; Verify Disposal</button>
+                    </div>
+                    <div class="card-box">
+                        <h3>Three-Way Collection &amp; Billing Verification Audit</h3>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr><th>Trip</th><th>Barangay / Truck</th><th>Dispatch</th><th>Checkpoints</th><th>Disposal</th><th>Status</th><th>Discrepancies</th><th>Action</th></tr>
+                                </thead>
+                                <tbody id="verifications-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+                            <h3 style="margin:0;">Truck Utilization &amp; Reliability (Last 30 Days)</h3>
+                            <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="loadTruckUtilization()">Refresh Utilization</button>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr><th>Truck #</th><th>Plate</th><th>Type</th><th>Capacity</th><th>Trips</th><th>Completion</th><th>Waste Hauled</th><th>Maint. Records</th><th>Health Flag</th></tr>
+                                </thead>
+                                <tbody id="utilization-tbody"><tr><td colspan="9">Loading truck utilization...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+                            <h3 style="margin:0;">Barangay Collection Performance &amp; Compliance</h3>
+                            <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="loadBarangayPerformance()">Refresh Performance</button>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr><th>Barangay</th><th>Route</th><th>Trips</th><th>Completed</th><th>Completion %</th><th>Rejections</th><th>Incidents</th><th>Risk Level</th></tr>
+                                </thead>
+                                <tbody id="brgy-perf-tbody"><tr><td colspan="8">Loading barangay performance...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Trip Timeline Drill-Down Modal -->
+                <div id="timeline-modal" class="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+                    <div style="background:#fff;border-radius:12px;padding:24px;width:92%;max-width:640px;max-height:85vh;overflow-y:auto;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <h3 style="margin:0;" id="tl-modal-title">Trip Timeline</h3>
+                            <button class="btn btn-secondary" style="padding:4px 10px;" onclick="document.getElementById('timeline-modal').style.display='none'">Close</button>
+                        </div>
+                        <div id="tl-modal-body">Loading...</div>
+                    </div>
+                </div>
+
+                <!-- Crew Assignment Modal -->
+                <div id="crew-modal" class="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+                    <div style="background:#fff;border-radius:12px;padding:24px;width:92%;max-width:560px;max-height:85vh;overflow-y:auto;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <h3 style="margin:0;" id="crew-modal-title">Assign Collection Crew</h3>
+                            <button class="btn btn-secondary" style="padding:4px 10px;" onclick="document.getElementById('crew-modal').style.display='none'">Close</button>
+                        </div>
+                        <input type="hidden" id="crew-trip-id">
+                        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+                            <select id="crew-user-select" style="flex:1;min-width:180px;padding:8px;border:1px solid #d1d5db;border-radius:8px;"></select>
+                            <select id="crew-role-select" style="padding:8px;border:1px solid #d1d5db;border-radius:8px;">
+                                <option value="collector">Collector</option>
+                                <option value="loader">Loader</option>
+                                <option value="sweeper">Sweeper</option>
+                                <option value="crew">General Crew</option>
+                            </select>
+                            <button class="btn btn-primary" onclick="assignCrewMember()">+ Assign</button>
+                        </div>
+                        <div id="crew-list-body">Loading assigned crew...</div>
+                    </div>
+                </div>
+
+                <!-- TAB 5: HOTSPOTS & RECOMMENDATIONS -->
+                <div id="tab-hotspots" class="dss-panel">
+                    <!-- Operational DSS Recommendations -->
+                    <div class="card-box">
+                        <h3>Operational DSS Recommendations</h3>
+                        <p style="font-size:12.5px;color:#6b7280;margin-top:0;">AI-generated recommendations based on historical pile-up data, complaint frequency, missed collections, and incident reports.</p>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+                            <button class="btn btn-primary" onclick="generateDssRecommendations()">Generate Fresh Recommendations</button>
+                            <button class="btn btn-secondary" onclick="exportPileUpCsv()">Export Pile-Up Reports (CSV)</button>
+                        </div>
+                        <div id="dss-recommendations-list"><p style="color:#6b7280;font-size:13px;">No recommendations available. Click Generate Fresh Recommendations.</p></div>
+                    </div>
+
+                    <!-- Barangay Hotspot Rankings -->
+                    <div class="card-box">
+                        <h3>Barangay Hotspot Rankings (Configurable Formula)</h3>
+                        <p style="font-size:12.5px;color:#6b7280;margin-top:0;">Adjust weights to reprioritize hotspot scoring. All weights must sum to 1.0.</p>
+                        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;">
+                            <div class="form-group"><label>Complaint Weight</label><input type="number" id="hs-wt-complaint" value="0.3" min="0" max="1" step="0.05"></div>
+                            <div class="form-group"><label>Missed Weight</label><input type="number" id="hs-wt-missed" value="0.25" min="0" max="1" step="0.05"></div>
+                            <div class="form-group"><label>Delayed Weight</label><input type="number" id="hs-wt-delayed" value="0.2" min="0" max="1" step="0.05"></div>
+                            <div class="form-group"><label>Pile-up Weight</label><input type="number" id="hs-wt-pileup" value="0.15" min="0" max="1" step="0.05"></div>
+                            <div class="form-group"><label>Incident Weight</label><input type="number" id="hs-wt-incident" value="0.1" min="0" max="1" step="0.05"></div>
+                            <div style="display:flex;align-items:flex-end;">
+                                <button class="btn btn-primary" onclick="saveHotspotFormula()">Save Formula</button>
+                            </div>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="data-table">
+                                <thead><tr><th>Rank</th><th>Barangay</th><th>Complaints</th><th>Pile-ups</th><th>Missed</th><th>Delayed</th><th>Incidents</th><th>Score</th><th>Risk</th><th>Recommended Action</th></tr></thead>
+                                <tbody id="hotspot-rankings-tbody"><tr><td colspan="10" style="text-align:center;color:#6b7280;">Click Generate Fresh Recommendations to load rankings.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Historical Pile-Up Timeline -->
+                    <div class="card-box">
+                        <h3>Historical Garbage Pile-Up Timeline</h3>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                            <div class="form-group" style="margin:0;"><label style="font-size:12px;">From</label><input type="date" id="hs-date-from" style="padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;"></div>
+                            <div class="form-group" style="margin:0;"><label style="font-size:12px;">To</label><input type="date" id="hs-date-to" style="padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;"></div>
+                            <div style="display:flex;align-items:flex-end;">
+                                <button class="btn btn-secondary" onclick="loadPileUpTimeline()">Load Timeline</button>
+                            </div>
+                        </div>
+                        <div id="pileup-timeline-list"><p style="color:#6b7280;font-size:13px;">Select a date range and click Load Timeline.</p></div>
+                    </div>
+                </div>
+
+                <!-- TAB 6: ROUTE & CHECKPOINT SETUP -->
+                <div id="tab-infra" class="dss-panel">
+                    <div class="card-box">
+                        <h3>Route Management (Routes 1–4 &amp; Custom Routes)</h3>
+                        <div class="form-grid">
+                            <div class="form-group"><label>Route #</label><input type="number" id="rt-number" min="1" placeholder="e.g. 5"></div>
+                            <div class="form-group"><label>Route Code</label><input type="text" id="rt-code" placeholder="e.g. KAL-105"></div>
+                            <div class="form-group"><label>Route Name</label><input type="text" id="rt-name" placeholder="e.g. Route 5"></div>
+                            <div class="form-group"><label>Sector / Coverage</label><input type="text" id="rt-sector" placeholder="e.g. West Poblacion"></div>
+                            <div class="form-group"><label>Schedule Days</label><input type="text" id="rt-days" value="Mon, Wed, Fri"></div>
+                            <div class="form-group"><label>Schedule Time</label><input type="time" id="rt-time" value="06:00"></div>
+                            <div class="form-group"><label>Est. Duration (mins)</label><input type="number" id="rt-duration" value="180" min="15"></div>
+                        </div>
+                        <button class="btn btn-primary" style="margin-top:10px;" onclick="createDssRoute()">Add Route</button>
+                        <div style="overflow-x:auto;margin-top:14px;">
+                            <table class="data-table">
+                                <thead><tr><th>Route #</th><th>Code</th><th>Name</th><th>Sector</th><th>Schedule</th><th>Duration</th><th>Status</th><th>Action</th></tr></thead>
+                                <tbody id="routes-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card-box">
+                        <h3>Add Collection Checkpoint (Fixed QR)</h3>
+                        <div class="form-grid">
+                            <div class="form-group"><label>Barangay</label><select id="cp-barangay"></select></div>
+                            <div class="form-group"><label>Checkpoint Name</label><input type="text" id="cp-name" placeholder="e.g. Purok 4 Corner"></div>
+                            <div class="form-group"><label>Purok</label><input type="text" id="cp-purok" placeholder="e.g. Purok 4"></div>
+                            <div class="form-group"><label>Expected Arrival</label><input type="time" id="cp-time" value="07:30"></div>
+                        </div>
+                        <button class="btn btn-primary" style="margin-top:10px;" onclick="createCheckpoint()">Create Checkpoint &amp; QR</button>
+                        <div style="overflow-x:auto;margin-top:14px;">
+                            <table class="data-table">
+                                <thead><tr><th>Barangay</th><th>Seq</th><th>Name</th><th>Expected</th><th>QR Code</th></tr></thead>
+                                <tbody id="checkpoints-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card-box">
+                        <h3>Proactive Road Closures &amp; Accessibility Alerts</h3>
+                        <div class="form-grid">
+                            <div class="form-group"><label>Barangay</label><select id="rc-barangay"></select></div>
+                            <div class="form-group"><label>Title</label><input type="text" id="rc-title" placeholder="e.g. Main St Pipe Repair"></div>
+                            <div class="form-group"><label>Type</label>
+                                <select id="rc-type">
+                                    <option value="road_construction">Road Construction</option>
+                                    <option value="temporary_closure">Temporary Closure</option>
+                                    <option value="flood_prone">Flood-Prone Street</option>
+                                    <option value="inaccessible_point">Inaccessible Collection Point</option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Start Date</label><input type="date" id="rc-date"></div>
+                            <div class="form-group"><label>Perimeter Drop-off Point</label><input type="text" id="rc-dropoff" placeholder="Optional accessible drop-off"></div>
+                        </div>
+                        <button class="btn btn-primary" style="margin-top:10px;" onclick="createRoadClosure()">Register Road Closure</button>
+                        <div style="overflow-x:auto;margin-top:14px;">
+                            <table class="data-table">
+                                <thead><tr><th>Barangay</th><th>Title</th><th>Type</th><th>Drop-off Point</th><th>Status</th><th>Action</th></tr></thead>
+                                <tbody id="closures-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Top System Stats Grid -->
                 <div class="stats-grid">
                     <div class="stat-card"><h3>Drivers &amp; Sweepers</h3><div class="value" id="total-employees">18</div><div class="stat-meta">Active CLENRO Roster</div></div>
@@ -487,6 +1029,7 @@
         </main>
     </div>
     <script src="js/app.js"></script>
+    <script src="js/dss-dashboard.js"></script>
     <script>
         const row = (label, value) => `<div class="analytics-row"><span>${label}</span><strong>${value}</strong></div>`;
 
@@ -634,6 +1177,42 @@
                 allZones = fallbackZones;
             }
             populateZoneSelector();
+            selectDashboardRoute(1);
+        }
+
+        const dashboardRoutes = [
+            { id: 1, name: 'Route 1', truck: 'KAL-101', sector: 'Poblacion North', list: b1to10 },
+            { id: 2, name: 'Route 2', truck: 'KAL-102', sector: 'Central Poblacion', list: b11to20 },
+            { id: 3, name: 'Route 3', truck: 'KAL-103', sector: 'East Poblacion', list: b21to30 },
+            { id: 4, name: 'Route 4', truck: 'KAL-104', sector: 'South Poblacion', list: b31to40 },
+        ];
+
+        function selectDashboardRoute(routeId, btnEl) {
+            const tabs = document.querySelectorAll('#route-filter-tabs button');
+            tabs.forEach((btn, i) => {
+                const active = (i + 1) === routeId;
+                btn.className = active ? 'btn btn-primary' : 'btn btn-outline';
+            });
+            const route = dashboardRoutes.find(r => r.id === routeId) || dashboardRoutes[0];
+            const summaryEl = document.getElementById('route-summary-row');
+            const listEl = document.getElementById('route-brgy-list');
+            if (!summaryEl || !listEl) return;
+
+            summaryEl.innerHTML = `
+                <span class="zone-total-chip">${route.name} • ${route.sector}</span>
+                <span class="zone-total-chip">Truck ${route.truck}</span>
+                <span class="zone-total-chip">${route.list.length} Barangays</span>
+            `;
+            listEl.innerHTML = `
+                <div class="brgy-grid">
+                    ${route.list.map(b => `
+                        <div class="brgy-item" onclick="openBrgyOverview(${b.id}, '${escapeHtml(b.name).replace(/'/g, "\\'")}')" title="Click to open Barangay Overview">
+                            <div class="brgy-item-name">${escapeHtml(b.name)}</div>
+                            <div class="brgy-item-meta">${escapeHtml(b.description || route.sector)}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
         }
 
         /* ── Zone selector ───────────────────────────────────────── */

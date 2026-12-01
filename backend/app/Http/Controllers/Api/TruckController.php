@@ -152,6 +152,19 @@ class TruckController extends Controller
 
     public function store(Request $request)
     {
+        $normalizedTruckNumber = strtoupper(preg_replace('/\s+/', '', (string) $request->input('truck_number', '')));
+        $normalizedPlate = strtoupper(preg_replace('/\s+/', ' ', trim((string) $request->input('plate_number', ''))));
+
+        $dupTruck = Truck::whereRaw("REPLACE(UPPER(truck_number), ' ', '') = ?", [$normalizedTruckNumber])
+            ->orWhereRaw("REPLACE(UPPER(plate_number), ' ', '') = ?", [str_replace(' ', '', $normalizedPlate)])
+            ->first();
+        if ($dupTruck) {
+            return response()->json([
+                'success' => false,
+                'message' => "Duplicate truck detected: {$dupTruck->truck_number} ({$dupTruck->plate_number}) is already registered.",
+            ], 422);
+        }
+
         $validator = Validator::make($request->all(), [
             'truck_number' => 'required|string|max:255|unique:trucks,truck_number',
             'plate_number' => 'required|string|max:255|unique:trucks,plate_number',
@@ -500,8 +513,15 @@ class TruckController extends Controller
 
             if ($newMaintStatus === 'in_maintenance') {
                 $truck->status = 'maintenance';
-            } elseif ($newMaintStatus === 'no_maintenance_needed' && $truck->status === 'maintenance') {
-                $truck->status = 'available';
+                $truck->last_maintenance_date = now()->toDateString();
+            } elseif ($newMaintStatus === 'no_maintenance_needed') {
+                if ($truck->status === 'maintenance') {
+                    $truck->status = 'available';
+                }
+                $truck->last_maintenance_date = now()->toDateString();
+            }
+            if ($request->filled('next_maintenance_due')) {
+                $truck->next_maintenance_due = $request->next_maintenance_due;
             }
             $truck->save();
 
@@ -562,6 +582,38 @@ class TruckController extends Controller
             'truck' => $truck,
             'maintenance_records' => $truck->maintenanceRecords()->latest()->get(),
             'breakdown_incidents' => $truck->incidents()->latest('reported_at')->get(),
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | VIEW VEHICLE DISPATCH HISTORY (SUPER ADMIN)
+    |--------------------------------------------------------------------------
+    */
+
+    public function dispatchHistory($id)
+    {
+        $truck = Truck::find($id);
+        if (!$truck) {
+            return response()->json(['success' => false, 'message' => 'Truck not found.'], 404);
+        }
+
+        $trips = CollectionTrip::with([
+            'barangay:id,name',
+            'driver:id,name,email',
+            'disposalRecords:id,trip_id,destination_name,net_weight_kg,status,weighed_at',
+        ])
+            ->where('truck_id', $truck->id)
+            ->orderByDesc('collection_date')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'truck' => $truck,
+            'trips' => $trips,
+            'count' => $trips->count(),
         ]);
     }
 }

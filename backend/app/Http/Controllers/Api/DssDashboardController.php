@@ -122,6 +122,23 @@ class DssDashboardController extends Controller
         $totalDisposalKg = (float) DisposalRecord::where('status', 'verified')->sum('net_weight_kg');
         $hotspotSummary = $this->dssService->computeHotspotRankings();
 
+        // G. Manpower & Capacity Rate + Volume Summary
+        $driversQuery = \App\Models\User::whereHas('roles', fn ($q) => $q->where('name', 'driver'));
+        $totalDrivers = (clone $driversQuery)->count();
+        $availableDrivers = (clone $driversQuery)->where('availability_status', 'available')->count();
+        $unavailableDrivers = (clone $driversQuery)->whereIn('availability_status', ['unavailable', 'on_leave'])->count();
+        $manpowerRatePct = $totalDrivers > 0 ? round(($availableDrivers / $totalDrivers) * 100, 1) : 0;
+
+        $totalFleetCapacityTons = (float) Truck::where('is_active', true)->sum('capacity_tons');
+        $availableCapacityTons = (float) Truck::where('is_active', true)
+            ->where('maintenance_status', '!=', 'in_maintenance')
+            ->where('status', '!=', 'inactive')
+            ->sum('capacity_tons');
+        $capacityAvailabilityPct = $totalFleetCapacityTons > 0
+            ? round(($availableCapacityTons / $totalFleetCapacityTons) * 100, 1)
+            : 0;
+        $totalCollectedTons = (float) \App\Models\CollectionLog::sum('amount_collected');
+
         return response()->json([
             'success' => true,
             'collection_overview' => $collectionOverview,
@@ -129,6 +146,16 @@ class DssDashboardController extends Controller
             'capacity_monitoring' => $capacityMonitoring,
             'recommendations' => $recommendations,
             'alerts' => $alerts,
+            'manpower_and_capacity' => [
+                'total_drivers' => $totalDrivers,
+                'available_drivers' => $availableDrivers,
+                'unavailable_drivers' => $unavailableDrivers,
+                'manpower_rate_pct' => $manpowerRatePct,
+                'total_fleet_capacity_tons' => round($totalFleetCapacityTons, 2),
+                'available_capacity_tons' => round($availableCapacityTons, 2),
+                'capacity_availability_pct' => $capacityAvailabilityPct,
+                'total_collected_tons' => round($totalCollectedTons, 2),
+            ],
             'analytics' => [
                 'total_disposal_kg' => round($totalDisposalKg, 2),
                 'recent_disposals' => $disposalHistory,
@@ -136,7 +163,7 @@ class DssDashboardController extends Controller
                 'truck_utilization' => Truck::where('is_active', true)
                     ->withCount('trips')
                     ->orderByDesc('trips_count')
-                    ->get(['id', 'truck_number', 'plate_number', 'size', 'breakdown_count', 'maintenance_status', 'status']),
+                    ->get(['id', 'truck_number', 'plate_number', 'size', 'capacity_tons', 'breakdown_count', 'maintenance_status', 'status']),
             ],
         ]);
     }
@@ -497,6 +524,289 @@ class DssDashboardController extends Controller
             'barangay_id' => (int)$barangayId,
             'trips' => $trips,
             'schedules' => $schedules,
+        ]);
+    }
+
+    // ─── MASTER OVERVIEW (All-in-one CLENRO dashboard) ─────────────────────
+    public function masterOverview(\Illuminate\Http\Request $request)
+    {
+        $today = now()->toDateString();
+
+        $summary = [
+            'total_trucks' => \Illuminate\Support\Facades\DB::table('trucks')->where('is_active', true)->count(),
+            'available_trucks' => \Illuminate\Support\Facades\DB::table('trucks')->where('status', 'available')->where('maintenance_status', '!=', 'in_maintenance')->where('is_active', true)->count(),
+            'active_trips' => \Illuminate\Support\Facades\DB::table('collection_trips')->whereIn('status', ['to_dispatch', 'in_transit', 'out_for_collection', 'in_progress'])->count(),
+            'completed_today' => \Illuminate\Support\Facades\DB::table('collection_trips')->where('status', 'completed')->whereDate('completed_at', $today)->count(),
+            'delayed_trips' => \Illuminate\Support\Facades\DB::table('collection_trips')->where('is_delayed', true)->whereNotIn('status', ['completed', 'cancelled'])->count(),
+            'emergency_reports' => \Illuminate\Support\Facades\DB::table('collection_trips')->where('status', 'exception')->count(),
+            'full_capacity_alerts' => \Illuminate\Support\Facades\DB::table('collection_trips')->where('is_full', true)->whereNotIn('status', ['completed', 'cancelled'])->count(),
+            'pending_reassignments' => \Illuminate\Support\Facades\DB::table('trip_reassignments')->where('status', 'pending_approval')->count(),
+            'total_waste_today_tons' => round(((float) (\Illuminate\Support\Facades\DB::table('disposal_records')->where('status', 'verified')->whereDate('weighed_at', $today)->sum('net_weight_kg') ?? 0)) / 1000, 3),
+            'total_waste_month_tons' => round(((float) (\Illuminate\Support\Facades\DB::table('disposal_records')->where('status', 'verified')->whereYear('weighed_at', now()->year)->whereMonth('weighed_at', now()->month)->sum('net_weight_kg') ?? 0)) / 1000, 3),
+        ];
+
+        // Live active trips
+        $liveTrips = \Illuminate\Support\Facades\DB::table('collection_trips as ct')
+            ->leftJoin('trucks as t', 'ct.truck_id', '=', 't.id')
+            ->leftJoin('users as d', 'ct.driver_id', '=', 'd.id')
+            ->leftJoin('barangays as b', 'ct.barangay_id', '=', 'b.id')
+            ->leftJoin('checkpoint_qr_scans as last_scan', function($join) {
+                $join->on('last_scan.trip_id', '=', 'ct.id')
+                     ->where('last_scan.id', '=', \Illuminate\Support\Facades\DB::raw(
+                         '(SELECT MAX(id) FROM checkpoint_qr_scans WHERE trip_id = ct.id)'
+                     ));
+            })
+            ->leftJoin('collection_checkpoints as cp', 'last_scan.checkpoint_id', '=', 'cp.id')
+            ->whereIn('ct.status', ['to_dispatch', 'in_transit', 'out_for_collection', 'in_progress', 'exception'])
+            ->select([
+                'ct.id', 'ct.trip_code', 'ct.trip_qr_code', 'ct.status',
+                'ct.collection_date', 'ct.disposal_destination', 'ct.final_destination_type', 'ct.latest_capacity_pct',
+                'ct.is_full', 'ct.is_delayed', 'ct.started_at', 'ct.crew_count',
+                't.truck_number', 't.plate_number', 't.capacity_tons',
+                'd.name as driver_name',
+                'b.name as barangay_name',
+                'cp.name as last_checkpoint',
+                'last_scan.scanned_at as last_scan_time',
+            ])
+            ->orderBy('ct.collection_date', 'desc')
+            ->orderBy('ct.id', 'desc')
+            ->get();
+
+        // Recent alerts
+        $alerts = collect();
+        foreach (\Illuminate\Support\Facades\DB::table('collection_trips')->where('is_full', true)->whereNotIn('status', ['completed', 'cancelled'])->select('id','trip_code','latest_capacity_pct')->get() as $trip) {
+            $alerts->push(['level' => 'critical', 'type' => 'full_capacity', 'message' => "Trip {$trip->trip_code} is at {$trip->latest_capacity_pct}% capacity.", 'trip_id' => $trip->id]);
+        }
+        foreach (\Illuminate\Support\Facades\DB::table('collection_trips')->where('status', 'exception')->select('id','trip_code')->get() as $trip) {
+            $alerts->push(['level' => 'critical', 'type' => 'emergency', 'message' => "Exception/incident reported on trip {$trip->trip_code}.", 'trip_id' => $trip->id]);
+        }
+        foreach (\Illuminate\Support\Facades\DB::table('collection_trips')->where('is_delayed', true)->whereNotIn('status', ['completed', 'cancelled', 'exception'])->select('id','trip_code')->get() as $trip) {
+            $alerts->push(['level' => 'warning', 'type' => 'delay', 'message' => "Trip {$trip->trip_code} is delayed.", 'trip_id' => $trip->id]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'summary' => $summary,
+            'live_trips' => $liveTrips,
+            'alerts' => $alerts->values(),
+        ]);
+    }
+
+    // ─── LIVE TRIPS (lighter endpoint for polling) ────────────────────────
+    public function liveTrips(\Illuminate\Http\Request $request)
+    {
+        $trips = \Illuminate\Support\Facades\DB::table('collection_trips as ct')
+            ->leftJoin('trucks as t', 'ct.truck_id', '=', 't.id')
+            ->leftJoin('users as d', 'ct.driver_id', '=', 'd.id')
+            ->leftJoin('barangays as b', 'ct.barangay_id', '=', 'b.id')
+            ->whereIn('ct.status', ['to_dispatch', 'in_transit', 'out_for_collection', 'in_progress', 'exception'])
+            ->where('ct.collection_date', '>=', now()->subDays(1)->toDateString())
+            ->select([
+                'ct.id', 'ct.trip_code', 'ct.trip_qr_code', 'ct.status', 'ct.collection_date',
+                'ct.latest_capacity_pct', 'ct.is_full', 'ct.is_delayed', 'ct.disposal_destination',
+                'ct.started_at', 'ct.crew_names', 'ct.crew_count',
+                't.truck_number', 't.plate_number', 't.capacity_tons',
+                'd.name as driver_name', 'd.phone as driver_phone',
+                'b.name as barangay_name',
+            ])
+            ->orderBy('ct.collection_date', 'desc')
+            ->get();
+
+        return response()->json(['success' => true, 'trips' => $trips, 'count' => $trips->count()]);
+    }
+
+    // ─── TRIP TIMELINE (Ordered drill-down events for a trip) ─────────────
+    public function tripTimeline(\Illuminate\Http\Request $request, $id)
+    {
+        $trip = CollectionTrip::with([
+            'truck:id,truck_number,plate_number,qr_code',
+            'driver:id,name',
+            'barangay:id,name',
+            'checkpointScans.checkpoint:id,name,purok,sequence_order,qr_code',
+            'capacityLogs',
+            'incidents.reporter:id,name',
+            'reassignments.backupTruck:id,truck_number,plate_number',
+            'disposalRecords.staff:id,name',
+        ])->find($id);
+
+        if (!$trip) {
+            return response()->json(['success' => false, 'message' => 'Trip not found.'], 404);
+        }
+
+        $events = [];
+
+        if ($trip->dispatched_at || $trip->created_at) {
+            $events[] = [
+                'timestamp' => ($trip->dispatched_at ?? $trip->created_at)->toIso8601String(),
+                'stage' => 'dispatch',
+                'title' => "Trip {$trip->trip_code} Dispatched",
+                'detail' => "Truck {$trip->truck?->truck_number} · Driver {$trip->driver?->name} · {$trip->barangay?->name}",
+            ];
+        }
+
+        if ($trip->started_at) {
+            $events[] = [
+                'timestamp' => $trip->started_at->toIso8601String(),
+                'stage' => 'truck_qr',
+                'title' => 'Truck QR Verified at Depot',
+                'detail' => "Truck {$trip->truck?->truck_number} departed depot.",
+            ];
+        }
+
+        foreach ($trip->checkpointScans as $scan) {
+            $events[] = [
+                'timestamp' => $scan->scanned_at ? Carbon::parse($scan->scanned_at)->toIso8601String() : now()->toIso8601String(),
+                'stage' => 'checkpoint',
+                'title' => 'Checkpoint QR Scanned: ' . ($scan->checkpoint?->name ?? '#' . $scan->checkpoint_id),
+                'detail' => "Status: {$scan->status} (delay {$scan->delay_minutes} min)",
+            ];
+        }
+
+        foreach ($trip->capacityLogs as $cap) {
+            $events[] = [
+                'timestamp' => $cap->recorded_at ? Carbon::parse($cap->recorded_at)->toIso8601String() : now()->toIso8601String(),
+                'stage' => 'capacity',
+                'title' => "Capacity Reported: {$cap->capacity_percentage}%",
+                'detail' => $cap->notes ?: "Remaining checkpoints: {$cap->remaining_checkpoints_count}",
+            ];
+        }
+
+        foreach ($trip->incidents as $inc) {
+            $events[] = [
+                'timestamp' => $inc->reported_at ? Carbon::parse($inc->reported_at)->toIso8601String() : now()->toIso8601String(),
+                'stage' => 'incident',
+                'title' => 'Incident: ' . ucwords(str_replace('_', ' ', $inc->category)),
+                'detail' => $inc->description,
+            ];
+        }
+
+        $rejections = \Illuminate\Support\Facades\DB::table('collection_rejection_audits')
+            ->where('trip_id', $trip->id)
+            ->get();
+        foreach ($rejections as $rej) {
+            $events[] = [
+                'timestamp' => Carbon::parse($rej->created_at)->toIso8601String(),
+                'stage' => 'rejection',
+                'title' => 'Waste Rejected: ' . ($rej->rejection_label ?? $rej->rejection_reason),
+                'detail' => $rej->description ?: 'Non-compliant waste rejected at collection point.',
+            ];
+        }
+
+        foreach ($trip->reassignments as $reas) {
+            $events[] = [
+                'timestamp' => Carbon::parse($reas->created_at)->toIso8601String(),
+                'stage' => 'reassignment',
+                'title' => "Backup Truck Reassignment ({$reas->status})",
+                'detail' => "Backup: {$reas->backupTruck?->truck_number} — {$reas->reason}",
+            ];
+        }
+
+        foreach ($trip->disposalRecords as $disp) {
+            $events[] = [
+                'timestamp' => $disp->weighed_at ? Carbon::parse($disp->weighed_at)->toIso8601String() : Carbon::parse($disp->created_at)->toIso8601String(),
+                'stage' => 'disposal',
+                'title' => "Disposal Verified ({$disp->status})",
+                'detail' => "{$disp->destination_name} — Net Weight: {$disp->net_weight_kg} kg",
+            ];
+        }
+
+        usort($events, fn($a, $b) => strcmp($a['timestamp'], $b['timestamp']));
+
+        return response()->json([
+            'success' => true,
+            'trip' => $trip,
+            'timeline' => $events,
+        ]);
+    }
+
+    // ─── BARANGAY PERFORMANCE / HOTSPOT ──────────────────────────────────
+    public function barangayPerformance(\Illuminate\Http\Request $request)
+    {
+        $dateFrom = $request->input('date_from', now()->subDays(90)->toDateString());
+        $dateTo   = $request->input('date_to', now()->toDateString());
+
+        $performance = \Illuminate\Support\Facades\DB::table('barangays as b')
+            ->leftJoin('collection_trips as ct', function($join) use ($dateFrom, $dateTo) {
+                $join->on('ct.barangay_id', '=', 'b.id')
+                     ->whereBetween('ct.collection_date', [$dateFrom, $dateTo]);
+            })
+            ->leftJoin('collection_rejection_audits as ra', 'ra.barangay_id', '=', 'b.id')
+            ->leftJoin('trip_incidents as ti', 'ti.trip_id', '=', 'ct.id')
+            ->where('b.is_active', true)
+            ->groupBy('b.id', 'b.name', 'b.route_number', 'b.code')
+            ->select([
+                'b.id as barangay_id',
+                'b.name as barangay_name',
+                'b.route_number',
+                'b.code as barangay_code',
+                \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT ct.id) as total_trips'),
+                \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT CASE WHEN ct.status = "completed" THEN ct.id END) as completed_trips'),
+                \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT ra.id) as rejection_count'),
+                \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT ti.id) as incident_count'),
+                \Illuminate\Support\Facades\DB::raw('AVG(ct.latest_capacity_pct) as avg_capacity_pct'),
+            ])
+            ->orderBy('rejection_count', 'desc')
+            ->get()
+            ->map(function($row) {
+                // Calculate performance score (lower = worse)
+                $completionRate = $row->total_trips > 0 ? ($row->completed_trips / $row->total_trips) * 100 : 0;
+                $row->completion_rate = round($completionRate, 1);
+                $row->performance_score = max(0, round($completionRate - ($row->rejection_count * 2) - ($row->incident_count * 3), 1));
+                $row->risk_level = $row->rejection_count >= 5 ? 'high' : ($row->rejection_count >= 2 ? 'moderate' : 'low');
+                return $row;
+            });
+
+        return response()->json([
+            'success' => true,
+            'performance' => $performance,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+        ]);
+    }
+
+    // ─── TRUCK UTILIZATION ────────────────────────────────────────────────
+    public function truckUtilization(\Illuminate\Http\Request $request)
+    {
+        $dateFrom = $request->input('date_from', now()->subDays(30)->toDateString());
+        $dateTo   = $request->input('date_to', now()->toDateString());
+
+        $utilization = \Illuminate\Support\Facades\DB::table('trucks as t')
+            ->leftJoin('collection_trips as ct', function($join) use ($dateFrom, $dateTo) {
+                $join->on('ct.truck_id', '=', 't.id')
+                     ->whereBetween('ct.collection_date', [$dateFrom, $dateTo]);
+            })
+            ->leftJoin('disposal_records as dr', 'dr.truck_id', '=', 't.id')
+            ->leftJoin('vehicle_maintenance_records as vm', 'vm.truck_id', '=', 't.id')
+            ->where('t.is_active', true)
+            ->groupBy('t.id', 't.truck_number', 't.plate_number', 't.truck_type', 't.capacity_tons', 't.status', 't.maintenance_status', 't.breakdown_count')
+            ->select([
+                't.id',
+                't.truck_number',
+                't.plate_number',
+                't.truck_type',
+                't.capacity_tons',
+                't.status',
+                't.maintenance_status',
+                't.breakdown_count',
+                \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT ct.id) as total_trips'),
+                \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT CASE WHEN ct.status = "completed" THEN ct.id END) as completed_trips'),
+                \Illuminate\Support\Facades\DB::raw('COALESCE(SUM(dr.net_weight_kg), 0) / 1000 as total_waste_tons'),
+                \Illuminate\Support\Facades\DB::raw('COUNT(DISTINCT vm.id) as maintenance_records'),
+            ])
+            ->orderBy('total_trips', 'desc')
+            ->get()
+            ->map(function($row) {
+                $row->utilization_rate = $row->total_trips > 0 ? round(($row->completed_trips / $row->total_trips) * 100, 1) : 0;
+                $row->total_waste_tons = round($row->total_waste_tons ?? 0, 3);
+                $row->needs_attention = $row->breakdown_count >= 3 || $row->maintenance_status === 'maintenance_needed';
+                return $row;
+            });
+
+        return response()->json([
+            'success' => true,
+            'utilization' => $utilization,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
         ]);
     }
 }

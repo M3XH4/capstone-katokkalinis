@@ -29,11 +29,13 @@ class CollectionTrip extends Model
         'truck_id',
         'driver_id',
         'crew_names',
+        'crew_count',
         'barangay_id',
         'collection_date',
         'expected_start_time',
         'expected_end_time',
         'disposal_destination',
+        'final_destination_type',
         'status',
         'trip_qr_code',
         'dispatched_at',
@@ -42,6 +44,10 @@ class CollectionTrip extends Model
         'latest_capacity_pct',
         'is_full',
         'is_delayed',
+        'is_manual_override',
+        'manual_override_reason',
+        'rescheduled_from_date',
+        'reschedule_reason',
         'assigned_by',
         'notes',
     ];
@@ -54,6 +60,7 @@ class CollectionTrip extends Model
         'latest_capacity_pct' => 'integer',
         'is_full' => 'boolean',
         'is_delayed' => 'boolean',
+        'is_manual_override' => 'boolean',
     ];
 
     public static function generateTripCode(): string

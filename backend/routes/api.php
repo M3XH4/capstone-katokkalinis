@@ -25,10 +25,15 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ViolationController;
 use App\Http\Controllers\Api\CollectionLogController;
 use App\Http\Controllers\Api\OverviewController;
-use App\Http\Controllers\Api\DssTripController;
 use App\Http\Controllers\Api\DssCheckpointController;
-use App\Http\Controllers\Api\DssRoadClosureController;
 use App\Http\Controllers\Api\DssDashboardController;
+use App\Http\Controllers\Api\DssRoadClosureController;
+use App\Http\Controllers\Api\DssRouteController;
+use App\Http\Controllers\Api\DssTripController;
+use App\Http\Controllers\Api\CollectionRejectionController;
+use App\Http\Controllers\Api\CrewController;
+use App\Http\Controllers\Api\OfflineSyncController;
+use App\Http\Controllers\Api\MrfPortalController;
 
 use App\Http\Middleware\SuperAdminMiddleware;
 
@@ -283,6 +288,15 @@ Route::get('/public/notifications', [NotificationController::class, 'index']);
 */
 
 Route::get('/barangays', [BarangayController::class, 'index']);
+Route::middleware(['auth:sanctum', 'role:super_admin'])->group(function () {
+    Route::post('/barangays', [BarangayController::class, 'store']);
+    Route::put('/barangays/{id}', [BarangayController::class, 'update']);
+    Route::delete('/barangays/{id}', [BarangayController::class, 'destroy']);
+});
+
+Route::middleware(['auth:sanctum', 'role:super_admin,driver'])->group(function () {
+    Route::put('/employees/{id}/availability', [EmployeeController::class, 'updateAvailability']);
+});
 
 
 /*
@@ -335,6 +349,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/trucks/{id}/regenerate-qr', [TruckController::class, 'regenerateQr']);
         Route::put('/trucks/{id}/maintenance', [TruckController::class, 'updateMaintenanceStatus']);
         Route::get('/trucks/{id}/maintenance-history', [TruckController::class, 'maintenanceHistory']);
+        Route::get('/trucks/{id}/dispatch-history', [TruckController::class, 'dispatchHistory']);
     });
 });
 
@@ -413,15 +428,19 @@ Route::get('/public/overview/summary', [OverviewController::class, 'summary']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/clenro/pileup-reports', [ClenroPileupReportController::class, 'index']);
-    Route::get('/clenro/pileup-reports/{id}', [ClenroPileupReportController::class, 'show']);
+    Route::post('/clenro/pileup-reports', [ClenroPileupReportController::class, 'store']);
     Route::get('/clenro/pileup-reports-analytics', [ClenroPileupReportController::class, 'analytics']);
     Route::get('/clenro/pileup-reports-export', [ClenroPileupReportController::class, 'exportCsv']);
+    Route::get('/clenro/pileup-reports/export', [ClenroPileupReportController::class, 'exportCsv']);
+    Route::get('/clenro/pileup-reports/{id}', [ClenroPileupReportController::class, 'show']);
 });
 
 // Demo / Local preview access without Sanctum token
 Route::get('/public/clenro/pileup-reports', [ClenroPileupReportController::class, 'index']);
 Route::get('/public/clenro/pileup-reports-analytics', [ClenroPileupReportController::class, 'analytics']);
 Route::get('/public/clenro/pileup-reports-export', [ClenroPileupReportController::class, 'exportCsv']);
+Route::get('/public/clenro/pileup-reports/export', [ClenroPileupReportController::class, 'exportCsv']);
+Route::get('/public/dss/routes', [DssRouteController::class, 'index']);
 
 
 /*
@@ -480,7 +499,8 @@ Route::middleware('auth:sanctum')->prefix('dss')->group(function () {
         Route::get('/disposals/my-records', [DssTripController::class, 'myDisposalRecords']);
     });
 
-    // Checkpoints & Road Closures (read for all auth; mutations scoped)
+    // Checkpoints, Routes & Road Closures (read for all auth; mutations scoped)
+    Route::get('/routes', [DssRouteController::class, 'index']);
     Route::get('/checkpoints', [DssCheckpointController::class, 'index']);
     Route::get('/road-closures', [DssRoadClosureController::class, 'index']);
     Route::middleware('role:super_admin,admin,barangay_admin')->group(function () {
@@ -493,11 +513,22 @@ Route::middleware('auth:sanctum')->prefix('dss')->group(function () {
     // Resident Timeline
     Route::get('/resident-timeline', [DssDashboardController::class, 'residentTimeline']);
 
+    // Super Admin: Reschedule / Reassign & Manual Fallback Override
+    Route::middleware('role:super_admin')->group(function () {
+        Route::post('/trips/{id}/reschedule', [DssTripController::class, 'rescheduleOrReassign']);
+        Route::post('/trips/{id}/manual-override', [DssTripController::class, 'manualOverride']);
+    });
+
     // CLENRO Super Admin ONLY: Dispatch, Reassignment Approval, DSS Analytics, Three-Way Verification
     Route::middleware(SuperAdminMiddleware::class)->group(function () {
         Route::post('/trips', [DssTripController::class, 'store']);
         Route::post('/reassignments/{id}/approve', [DssTripController::class, 'approveReassignment']);
         Route::post('/reassignments/{id}/reject', [DssTripController::class, 'rejectReassignment']);
+
+        Route::post('/routes', [DssRouteController::class, 'store']);
+        Route::put('/routes/{id}', [DssRouteController::class, 'update']);
+        Route::post('/routes/{id}/assign-barangays', [DssRouteController::class, 'assignBarangays']);
+        Route::delete('/routes/{id}', [DssRouteController::class, 'destroy']);
 
         Route::post('/checkpoints', [DssCheckpointController::class, 'store']);
         Route::put('/checkpoints/{id}', [DssCheckpointController::class, 'update']);
@@ -513,4 +544,38 @@ Route::middleware('auth:sanctum')->prefix('dss')->group(function () {
         Route::put('/hotspots/config', [DssDashboardController::class, 'updateHotspotConfig']);
         Route::post('/detect-delays', [DssDashboardController::class, 'detectDelays']);
     });
+});
+// ─── REJECTION AUDITS ──────────────────────────────────────────────────────────
+Route::middleware(['auth:sanctum', 'role:driver,super_admin'])->group(function () {
+    Route::get('/dss/trips/{id}/rejections', [CollectionRejectionController::class, 'index']);
+    Route::post('/dss/trips/{id}/rejections', [CollectionRejectionController::class, 'store']);
+});
+
+// ─── CREW MANAGEMENT ───────────────────────────────────────────────────────────
+Route::middleware(['auth:sanctum', 'role:super_admin,driver'])->group(function () {
+    Route::get('/dss/trips/{id}/crew', [CrewController::class, 'index']);
+    Route::post('/dss/trips/{id}/crew', [CrewController::class, 'store']);
+    Route::delete('/dss/trips/{id}/crew/{userId}', [CrewController::class, 'destroy']);
+});
+
+// ─── OFFLINE SYNC ──────────────────────────────────────────────────────────────
+Route::middleware('auth:sanctum')->post('/offline/sync', [OfflineSyncController::class, 'sync']);
+
+// ─── MRF / LANDFILL PORTAL ─────────────────────────────────────────────────────
+Route::middleware(['auth:sanctum', 'role:mrf_staff,super_admin'])->prefix('mrf')->group(function () {
+    Route::get('/pending-trips', [MrfPortalController::class, 'pendingTrips']);
+    Route::post('/scan-trip-qr', [MrfPortalController::class, 'scanTripQr']);
+    Route::post('/record-weighbridge', [MrfPortalController::class, 'recordWeighbridge']);
+    Route::get('/transactions', [MrfPortalController::class, 'transactions']);
+    Route::get('/transactions/{id}', [MrfPortalController::class, 'showTransaction']);
+});
+Route::middleware(['auth:sanctum'])->get('/public/mrf/pending-trips', [MrfPortalController::class, 'pendingTrips']);
+
+// ─── MASTER DASHBOARD OVERVIEW (live collection status) ──────────────────────
+Route::middleware(['auth:sanctum', 'role:super_admin'])->prefix('dss')->group(function () {
+    Route::get('/master-overview', [DssDashboardController::class, 'masterOverview']);
+    Route::get('/live-trips', [DssDashboardController::class, 'liveTrips']);
+    Route::get('/barangay-performance', [DssDashboardController::class, 'barangayPerformance']);
+    Route::get('/truck-utilization', [DssDashboardController::class, 'truckUtilization']);
+    Route::get('/trips/{id}/timeline', [DssDashboardController::class, 'tripTimeline']);
 });

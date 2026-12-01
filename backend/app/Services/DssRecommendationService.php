@@ -129,13 +129,55 @@ class DssRecommendationService
         $primary = $eligibleTrucks->first();
         $alternatives = $eligibleTrucks->slice(1, 4)->values();
 
+        // Determine recommended route from master DssRoute
+        $recommendedRoute = null;
+        if ($barangay) {
+            $recommendedRoute = \App\Models\DssRoute::where('id', $barangay->dss_route_id)
+                ->orWhere('route_number', $barangay->route_number)
+                ->first(['id', 'route_number', 'route_code', 'name', 'sector', 'schedule_days', 'schedule_time']);
+        }
+
+        // Determine an available driver (preferring primary truck's assigned driver if available)
+        $recommendedDriver = null;
+        $targetDate = $collectionDate ?: now()->toDateString();
+        $busyDriverIds = CollectionTrip::whereDate('collection_date', $targetDate)
+            ->whereIn('status', [
+                CollectionTrip::STATUS_TO_DISPATCH,
+                CollectionTrip::STATUS_IN_TRANSIT,
+                CollectionTrip::STATUS_OUT_FOR_COLLECTION,
+                CollectionTrip::STATUS_IN_PROGRESS,
+            ])
+            ->whereNotNull('driver_id')
+            ->pluck('driver_id')
+            ->toArray();
+
+        $availableDrivers = \App\Models\User::whereHas('roles', fn ($q) => $q->where('name', 'driver'))
+            ->where('availability_status', 'available')
+            ->whereNotIn('id', $busyDriverIds)
+            ->get(['id', 'name', 'email', 'availability_status']);
+
+        if ($primary && $primary->driver_id) {
+            $recommendedDriver = $availableDrivers->firstWhere('id', $primary->driver_id);
+        }
+        if (!$recommendedDriver) {
+            $recommendedDriver = $availableDrivers->first();
+        }
+
+        $capacitySufficient = $primary
+            ? ((float) ($primary->capacity_tons ?? 5.0) >= $estimatedTons)
+            : false;
+
         return [
-            'barangay' => $barangay ? ['id' => $barangay->id, 'name' => $barangay->name] : null,
+            'barangay' => $barangay ? ['id' => $barangay->id, 'name' => $barangay->name, 'route_number' => $barangay->route_number] : null,
             'collection_date' => $collectionDate,
             'data_sufficiency' => $hasSufficientData ? 'historical_data' : 'rule_based_fallback',
             'recommended_size' => $recommendedSize,
             'reason' => $sizeReason,
+            'recommended_route' => $recommendedRoute,
             'recommended_truck' => $primary,
+            'recommended_driver' => $recommendedDriver,
+            'available_drivers' => $availableDrivers->values(),
+            'capacity_sufficient' => $capacitySufficient,
             'alternative_trucks' => $alternatives,
             'supporting_data' => [
                 'historical_logs_count' => $historicalLogsCount,

@@ -61,6 +61,53 @@ class ClenroPileupReportController extends Controller
     }
 
     /**
+     * POST /api/clenro/pileup-reports
+     * Record a new historical or field pile-up report.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'location_zone' => 'required|string|max:120',
+            'barangay_number' => 'nullable|integer|min:1',
+            'specific_landmark' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'incident_date' => 'nullable|date',
+            'waste_volume_m3' => 'nullable|numeric|min:0',
+            'estimated_tonnage' => 'nullable|numeric|min:0',
+            'severity' => 'nullable|in:low,moderate,high,critical',
+            'waste_category' => 'nullable|in:market_organic_vegetable,commercial_retail_packaging,household_unsegregated,single_use_plastics,wet_fish_meat_waste,drainage_canal_debris',
+            'root_cause' => 'nullable|in:market_closing_overflow,delayed_contractor_dispatch,unauthorized_vendor_dumping,monsoon_drainage_blockage,street_sweeping_backlog,collection_truck_breakdown',
+            'status' => 'nullable|in:resolved,in_progress,pending,chronic_hotspot',
+            'clenro_action_taken' => 'nullable|string|max:500',
+        ]);
+
+        $report = ClenroPileupReport::create([
+            'incident_code' => 'PILE-' . now()->format('Ymd-His') . '-' . random_int(100, 999),
+            'location_zone' => $validated['location_zone'],
+            'barangay_number' => $validated['barangay_number'] ?? null,
+            'specific_landmark' => $validated['specific_landmark'] ?? $validated['location_zone'],
+            'latitude' => $validated['latitude'] ?? 8.4542,
+            'longitude' => $validated['longitude'] ?? 124.6319,
+            'incident_date' => $validated['incident_date'] ?? now(),
+            'waste_volume_m3' => $validated['waste_volume_m3'] ?? 0,
+            'estimated_tonnage' => $validated['estimated_tonnage'] ?? 0,
+            'severity' => $validated['severity'] ?? 'moderate',
+            'waste_category' => $validated['waste_category'] ?? 'household_unsegregated',
+            'root_cause' => $validated['root_cause'] ?? 'delayed_contractor_dispatch',
+            'status' => $validated['status'] ?? 'pending',
+            'clenro_action_taken' => $validated['clenro_action_taken'] ?? null,
+            'reported_by' => $request->user()?->name ?? 'CLENRO Admin',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pile-up report recorded successfully.',
+            'report' => $report,
+        ], 201);
+    }
+
+    /**
      * GET /api/clenro/pileup-reports/{id}
      * Get single pile-up incident details
      */

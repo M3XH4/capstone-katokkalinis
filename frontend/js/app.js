@@ -144,13 +144,16 @@ function getUserRole() {
 // Admin (a.k.a. Barangay Admin — same account/role, just a friendlier label).
 function getRoleDisplayName(role) {
     if (role === 'super_admin') return 'Super Admin';
-    if (role === 'admin') return 'Barangay Admin';
+    if (role === 'admin' || role === 'barangay_admin') return 'Barangay Admin';
+    if (role === 'mrf_staff') return 'MRF / Landfill Staff';
     return role || 'User';
 }
 
 // Where each role should land after logging in / when visiting "home".
 function getHomePage(role) {
-    return role === 'super_admin' ? 'analytics.html' : 'barangay-overview.html';
+    if (role === 'super_admin') return 'analytics.html';
+    if (role === 'mrf_staff') return 'mrf-portal.html';
+    return 'barangay-overview.html';
 }
 
 function loadSidebar() {
@@ -159,6 +162,7 @@ function loadSidebar() {
     const user = JSON.parse(userStr);
     const role = getUserRole();
     const isSuperAdmin = role === 'super_admin';
+    const isMrfStaff = role === 'mrf_staff';
     const roleLabel = getRoleDisplayName(role);
 
     let links = '';
@@ -167,9 +171,10 @@ function loadSidebar() {
     const icon = (path, extra = '') => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" ${extra}>${path}</svg>`;
 
     if (isSuperAdmin) {
-        // Super Admin module — matches Figure 3.0 Flowchart Super Admin
-        links += `<a href="dss-dashboard.html" class="nav-link" id="nav-dss">${icon('<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>')}DSS Command Center</a>`;
+        // Super Admin module — unified Dashboard Analytics with integrated QR DSS (no separate DSS Command Center)
         links += `<a href="analytics.html" class="nav-link" id="nav-analytics">${icon('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>')}Dashboard Analytics</a>`;
+        links += `<a href="barangays.html" class="nav-link" id="nav-barangays">${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}Barangay Mgmt</a>`;
+        links += `<a href="mrf-portal.html" class="nav-link" id="nav-mrf">${icon('<rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>')}MRF / Landfill Portal</a>`;
         links += `<a href="trucks.html" class="nav-link" id="nav-trucks">${icon('<rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>')}Monitor Truck</a>`;
         links += `<a href="employees.html" class="nav-link" id="nav-employees">${icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')}Employee</a>`;
         links += `<a href="contractors.html" class="nav-link" id="nav-contractors">${icon('<path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 3H8a2 2 0 0 0-2 2v2h12V5a2 2 0 0 0-2-2z"/>')}Contractor</a>`;
@@ -179,6 +184,8 @@ function loadSidebar() {
         links += `<a href="vendors.html" class="nav-link" id="nav-vendors">${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}Vendor</a>`;
         links += `<a href="attendance.html" class="nav-link" id="nav-attendance">${icon('<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>')}Attendance</a>`;
         links += `<a href="users.html" class="nav-link" id="nav-users">${icon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>')}User Management</a>`;
+    } else if (isMrfStaff) {
+        links += `<a href="mrf-portal.html" class="nav-link" id="nav-mrf">${icon('<rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>')}MRF / Landfill Portal</a>`;
     } else {
         // Admin / Barangay Admin module — matches Figure 3.1 Flowchart Admin
         links += `<a href="barangay-overview.html" class="nav-link" id="nav-overview">${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}Barangay Overview</a>`;

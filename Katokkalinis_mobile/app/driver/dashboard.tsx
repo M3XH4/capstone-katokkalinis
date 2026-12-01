@@ -26,18 +26,56 @@ import {
   submitCollectionLog,
   updateDriverTruckStatus,
 } from "../../services/driver";
+import { getDssRoutes } from "../../services/dss";
+
+const ROUTE_DEFINITIONS = [
+  { id: 1, label: "Route 1", truck: "KAL-101", sector: "Poblacion North", start: 1, end: 10 },
+  { id: 2, label: "Route 2", truck: "KAL-102", sector: "Central Poblacion", start: 11, end: 20 },
+  { id: 3, label: "Route 3", truck: "KAL-103", sector: "East Poblacion", start: 21, end: 30 },
+  { id: 4, label: "Route 4", truck: "KAL-104", sector: "South Poblacion", start: 31, end: 40 },
+] as const;
 
 export default function DriverDashboard() {
   const router = useRouter();
   const [userName, setUserName] = useState("John Driver");
-  const truckPlate = "KAL-104";
+  const [routesList, setRoutesList] = useState<
+    Array<{ id: number; label: string; truck: string; sector: string; start: number; end: number }>
+  >([...ROUTE_DEFINITIONS]);
+  const [selectedRoute, setSelectedRoute] = useState<number>(1);
+  const activeRoute = routesList.find((r) => r.id === selectedRoute) || routesList[0];
+  const truckPlate = activeRoute.truck;
   const [isCollecting, setIsCollecting] = useState(false);
   const [routeCompleted, setRouteCompleted] = useState(false);
 
   // Barangay data
   const [barangaysList, setBarangaysList] = useState<BarangayItem[]>([]);
-  const [selectedBrgy, setSelectedBrgy] = useState("Barangay 2");
-  const [selectedBrgyId, setSelectedBrgyId] = useState<number | undefined>(2);
+  const [selectedBrgy, setSelectedBrgy] = useState("Barangay 1");
+  const [selectedBrgyId, setSelectedBrgyId] = useState<number | undefined>(1);
+
+  const routeBarangays: BarangayItem[] = Array.from(
+    { length: activeRoute.end - activeRoute.start + 1 },
+    (_, idx) => {
+      const num = activeRoute.start + idx;
+      const found = barangaysList.find(
+        (b) => b.name === `Barangay ${num}` || b.id === num
+      );
+      return (
+        found || ({
+          id: num,
+          number: num,
+          name: `Barangay ${num}`,
+          code: `BRG-${num.toString().padStart(3, "0")}`,
+          city: "Cagayan de Oro",
+          latitude: 8.4542,
+          longitude: 124.6319,
+          route_number: activeRoute.id,
+          route_name: activeRoute.label,
+          assigned_truck: activeRoute.truck,
+          description: `${activeRoute.sector} • Route #${activeRoute.id}`,
+        } as BarangayItem)
+      );
+    }
+  );
 
   // Collection Logs
   const [collectionLogs, setCollectionLogs] = useState<CollectionLogItem[]>([]);
@@ -75,6 +113,23 @@ export default function DriverDashboard() {
     checkCollectionState();
     loadBarangays();
     loadCollectionLogs();
+    getDssRoutes().then((routes) => {
+      if (routes && routes.length > 0) {
+        setRoutesList(
+          routes.map((r) => {
+            const def = ROUTE_DEFINITIONS.find((d) => d.id === r.route_number);
+            return {
+              id: r.route_number || r.id,
+              label: r.name || `Route ${r.route_number}`,
+              truck: r.default_truck_code || r.route_code,
+              sector: r.sector || def?.sector || "CDO Sector",
+              start: def?.start ?? 1,
+              end: def?.end ?? 10,
+            };
+          })
+        );
+      }
+    });
   }, []);
 
   const loadUserData = async () => {
@@ -313,7 +368,7 @@ export default function DriverDashboard() {
         title={banner.title}
         message={banner.message}
         type={banner.type}
-        onDismiss={() => setBanner((prev) => ({ ...prev, visible: false }))}
+        onDismiss={() => setBanner((prev: any) => ({ ...prev, visible: false }))}
       />
 
       {/* TOP HEADER */}
@@ -351,8 +406,10 @@ export default function DriverDashboard() {
               <MaterialCommunityIcons name="truck-check" size={14} color="#2E7D32" />
               <Text style={styles.truckPlateText}>Truck {truckPlate}</Text>
             </View>
-            <Text style={styles.heroTitle}>Compactor Route #04</Text>
-            <Text style={styles.heroSubtitle}>Barangays 31 - 40 • South Poblacion CDO</Text>
+            <Text style={styles.heroTitle}>Compactor Route #0{activeRoute.id}</Text>
+            <Text style={styles.heroSubtitle}>
+              Barangays {activeRoute.start} - {activeRoute.end} • {activeRoute.sector} CDO
+            </Text>
             <View style={styles.stopsIndicatorRow}>
               <MaterialCommunityIcons name="map-marker-path" size={14} color="#1E5E22" />
               <Text style={styles.stopsIndicatorText}>
@@ -445,6 +502,83 @@ export default function DriverDashboard() {
           </TouchableOpacity>
         </View>
 
+        {/* BARANGAY ROUTES SECTION (ROUTES 1, 2, 3, 4) */}
+        <View style={styles.sectionHeaderRow}>
+          <View>
+            <Text style={styles.sectionTitle}>Barangay Collection Routes</Text>
+            <Text style={styles.sectionSub}>Select Route 1, 2, 3 or 4 to view assigned barangays</Text>
+          </View>
+          <Text style={styles.sectionBadgeText}>{routeBarangays.length} Barangays</Text>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.routeTabsRow}
+        >
+          {routesList.map((route) => {
+            const isActive = selectedRoute === route.id;
+            return (
+              <TouchableOpacity
+                key={route.id}
+                style={[styles.routeTabPill, isActive && styles.routeTabPillActive]}
+                activeOpacity={0.85}
+                onPress={() => {
+                  setSelectedRoute(route.id);
+                  setSelectedBrgy(`Barangay ${route.start}`);
+                  setSelectedBrgyId(route.start);
+                }}
+              >
+                <MaterialCommunityIcons
+                  name="routes"
+                  size={15}
+                  color={isActive ? "#FFFFFF" : "#2E7D32"}
+                />
+                <View>
+                  <Text style={[styles.routeTabTitle, isActive && styles.routeTabTitleActive]}>
+                    {route.label}
+                  </Text>
+                  <Text style={[styles.routeTabSub, isActive && styles.routeTabSubActive]}>
+                    Brgy {route.start}-{route.end} • {route.truck}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.routeBarangaysCard}>
+          {routeBarangays.map((brgy, idx: number) => (
+            <TouchableOpacity
+              key={brgy.id || idx}
+              style={[
+                styles.routeBarangayRow,
+                idx < routeBarangays.length - 1 && styles.routeBarangayRowBorder,
+              ]}
+              activeOpacity={0.75}
+              onPress={() => {
+                setSelectedBrgy(brgy.name);
+                setSelectedBrgyId(brgy.id);
+                setRecordModalVisible(true);
+              }}
+            >
+              <View style={styles.routeBarangayNum}>
+                <Text style={styles.routeBarangayNumText}>{idx + 1}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.routeBarangayName}>{brgy.name}</Text>
+                <Text style={styles.routeBarangayDesc} numberOfLines={1}>
+                  {brgy.description || `${activeRoute.sector} • ${activeRoute.label}`}
+                </Text>
+              </View>
+              <View style={styles.routeBarangayAction}>
+                <MaterialCommunityIcons name="plus-circle-outline" size={16} color="#2E7D32" />
+                <Text style={styles.routeBarangayActionText}>Log</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+
 
         {/* ACTUAL COLLECTION LOGS SECTION */}
         <View style={[styles.sectionHeaderRow, { marginTop: 18 }]}>
@@ -474,13 +608,13 @@ export default function DriverDashboard() {
             </Text>
           </View>
         ) : (
-          collectionLogs.map((log) => {
+          collectionLogs.map((log: any) => {
             const isFinalized = Boolean(log.is_finalized);
             const serverDate = new Date(log.server_timestamp || log.created_at);
             const timeStr = !isNaN(serverDate.getTime())
               ? serverDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
-                " • " +
-                serverDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+              " • " +
+              serverDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })
               : "Just now";
 
             return (
@@ -604,7 +738,7 @@ export default function DriverDashboard() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
               <Text style={styles.modalLabel}>Barangay (CDO 1 to 40)</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-                {barangaysList.slice(0, 40).map((b) => (
+                {barangaysList.slice(0, 40).map((b: any) => (
                   <TouchableOpacity
                     key={b.id}
                     style={[styles.modalChip, selectedBrgy === b.name && styles.modalChipActive]}
@@ -765,7 +899,7 @@ export default function DriverDashboard() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
               <View style={styles.auditList}>
                 {viewingAuditsLog?.audits && viewingAuditsLog.audits.length > 0 ? (
-                  viewingAuditsLog.audits.map((a, idx) => (
+                  viewingAuditsLog.audits.map((a: any, idx: number) => (
                     <View key={a.id || idx} style={styles.auditItem}>
                       <View style={styles.auditItemHeader}>
                         <View style={styles.actionChip}>
@@ -813,7 +947,7 @@ export default function DriverDashboard() {
         <TouchableOpacity
           style={styles.navItem}
           activeOpacity={0.8}
-          onPress={() => {}}
+          onPress={() => { }}
         >
           <MaterialCommunityIcons name="truck-fast" size={24} color="#2E7D32" />
           <Text style={[styles.navItemText, styles.navItemTextActive]}>Collection</Text>
@@ -1007,6 +1141,97 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#2E7D32",
+  },
+  routeTabsRow: {
+    gap: 8,
+    paddingBottom: 10,
+  },
+  routeTabPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#D8E5D7",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  routeTabPillActive: {
+    backgroundColor: "#2E7D32",
+    borderColor: "#2E7D32",
+  },
+  routeTabTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#1E331B",
+  },
+  routeTabTitleActive: {
+    color: "#FFFFFF",
+  },
+  routeTabSub: {
+    fontSize: 10,
+    color: "#688264",
+    fontWeight: "600",
+  },
+  routeTabSubActive: {
+    color: "#E8F5E9",
+  },
+  routeBarangaysCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E5ECE4",
+    paddingHorizontal: 12,
+    marginBottom: 8,
+    elevation: 1,
+  },
+  routeBarangayRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  routeBarangayRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0F4EF",
+  },
+  routeBarangayNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#E8F5E9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routeBarangayNumText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#2E7D32",
+  },
+  routeBarangayName: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1E331B",
+  },
+  routeBarangayDesc: {
+    fontSize: 10,
+    color: "#688264",
+    marginTop: 1,
+  },
+  routeBarangayAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#E8F8EE",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  routeBarangayActionText: {
     fontSize: 11,
     fontWeight: "700",
     color: "#2E7D32",
