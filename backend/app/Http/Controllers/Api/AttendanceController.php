@@ -19,6 +19,15 @@ class AttendanceController extends Controller
     public function index(Request $request)
     {
         $query = Attendance::with('user.roles');
+        $caller = $request->user();
+        if ($caller && $caller->barangay_id) {
+            $caller->loadMissing('roles:id,name');
+            $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
+            $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
+            if ($isBarangayAdmin && !$isSuperAdmin) {
+                $query->whereHas('user', fn ($uq) => $uq->where('barangay_id', (int) $caller->barangay_id));
+            }
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -135,14 +144,21 @@ class AttendanceController extends Controller
             ], 409);
         }
 
-        $attendance = Attendance::create([
-            'user_id' => $request->user_id,
-            'date' => $request->date,
-            'time_in' => $request->time_in,
-            'time_out' => $request->time_out,
-            'status' => $request->status,
-            'remarks' => $request->remarks,
-        ]);
+        try {
+            $attendance = Attendance::create([
+                'user_id' => $request->user_id,
+                'date' => $request->date,
+                'time_in' => $request->time_in,
+                'time_out' => $request->time_out,
+                'status' => $request->status,
+                'remarks' => $request->remarks,
+            ]);
+        } catch (\Illuminate\Database\QueryException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Attendance for this employee on this date already exists.',
+            ], 409);
+        }
 
         $attendance->load('user');
 
@@ -440,6 +456,37 @@ class AttendanceController extends Controller
             'success' => true,
             'message' => 'Check-out recorded successfully.',
             'attendance' => $attendance,
+        ]);
+    }
+
+    /**
+     * Get the authenticated driver/employee's own attendance history and today's status.
+     */
+    public function myAttendance(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        $today = now('Asia/Manila')->toDateString();
+        $records = Attendance::where('user_id', $user->id)
+            ->where('is_archived', false)
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get();
+
+        $todayRecord = $records->firstWhere('date', $today)
+            ?? Attendance::where('user_id', $user->id)->whereDate('date', $today)->first();
+
+        return response()->json([
+            'success' => true,
+            'today' => $todayRecord,
+            'data' => $records,
         ]);
     }
 

@@ -123,6 +123,15 @@ const QUICK_ACTIONS = [
     route: "/feedback",
     keywords: ["feedback", "suggestion", "support", "community", "message", "timing", "quality"],
   },
+  {
+    id: "vendors",
+    label: "Markets",
+    icon: "storefront-outline",
+    color: "#2E7D32",
+    bg: "#E8F5E9",
+    route: "/vendors",
+    keywords: ["vendor", "market", "stall", "sanitation", "cogon", "carmen", "compliance"],
+  },
 ];
 
 export default function Dashboard() {
@@ -331,10 +340,14 @@ export default function Dashboard() {
   ).toLowerCase();
 
   const scheduleStatusLabel =
-    scheduleStatusRaw === "in_progress"
-      ? "IN PROGRESS"
+    scheduleStatusRaw === "in_progress" || scheduleStatusRaw === "ongoing"
+      ? "ONGOING"
       : scheduleStatusRaw === "completed"
       ? "COMPLETED"
+      : scheduleStatusRaw === "delayed"
+      ? "DELAYED"
+      : scheduleStatusRaw === "rescheduled"
+      ? "RESCHEDULED"
       : "SCHEDULED";
 
   useEffect(() => {

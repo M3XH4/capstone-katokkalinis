@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiRequest, getStoredAuthToken, resolveMediaUrl, setStoredAuthToken } from "./api";
 
-export type MobileModuleRole = "resident" | "driver";
+export type MobileModuleRole = "resident" | "vendor" | "driver" | "inspector";
 
 export interface ScopedProfileSnapshot {
   userId: string;
@@ -23,6 +23,8 @@ export interface ScopedProfileSnapshot {
 export function normalizeModuleRole(role?: string | null): MobileModuleRole {
   const lower = String(role || "").toLowerCase().trim();
   if (lower === "driver") return "driver";
+  if (lower === "inspector") return "inspector";
+  if (lower === "vendor") return "vendor";
   return "resident";
 }
 

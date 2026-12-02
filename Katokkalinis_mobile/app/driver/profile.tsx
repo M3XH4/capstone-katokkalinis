@@ -178,7 +178,13 @@ export default function DriverProfile() {
       const logs = await getDriverCollectionLogs({ myLogsOnly: true });
       if (Array.isArray(logs) && logs.length > 0) {
         setCompletedStops(logs.length.toString());
-        const totalTons = logs.reduce((sum, item) => sum + (Number(item.amount_collected) || 0), 0);
+        const totalTons = logs.reduce((sum, item) => {
+          const amt = Number(item.amount_collected) || 0;
+          const u = String(item.unit || "tons").toLowerCase();
+          if (u === "kg" || u === "kgs") return sum + amt / 1000;
+          if (u === "volume_cu_m" || u === "m3") return sum + amt * 0.45;
+          return sum + amt;
+        }, 0);
         setTotalWeightCollected(`${totalTons.toFixed(1)} tons`);
 
         const formatted: CollectionRecord[] = logs.map((log) => {

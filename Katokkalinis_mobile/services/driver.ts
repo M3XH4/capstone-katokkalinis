@@ -456,7 +456,6 @@ export async function updateDriverGarbageCapacity(
     return { success: false, message: err?.message || "Could not update garbage capacity." };
   }
 }
-
 const ASSIGNED_TRUCK_CACHE_KEY = "driver_assigned_truck";
 
 /**
@@ -506,7 +505,6 @@ export async function resolveMyAssignedTruck(): Promise<AssignedTruckInfo | null
       }
       return matched;
     }
-
     // Server explicitly returned no assigned truck for this driver -> clear stale cache
     await AsyncStorage.removeItem(ASSIGNED_TRUCK_CACHE_KEY);
     return null;
@@ -660,6 +658,21 @@ export async function updateDriverRouteProgress(
   }
 }
 
+export async function getDriverAttendance(): Promise<{ success: boolean; today?: any; data?: any[] }> {
+  try {
+    return await apiRequest("/driver/attendance", { method: "GET" });
+  } catch {
+    return { success: false, data: [] };
+  }
+}
+
+export async function checkInDriverAttendance(): Promise<any> {
+  return apiRequest("/attendance/check-in", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function checkOutDriverAttendance(): Promise<any> {
+  return apiRequest("/attendance/check-out", { method: "POST", body: JSON.stringify({}) });
+}
 export interface RouteQrScanPayload {
   stage: "depot_departure" | "barangay_arrival" | "disposal_arrival";
   qr_code?: string;

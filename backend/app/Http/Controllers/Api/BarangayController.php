@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Barangay;
+use App\Models\Role;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -155,31 +159,68 @@ class BarangayController extends Controller
         $rawCode = trim((string) $request->input('code', ''));
         $code = $rawCode !== '' ? strtoupper($rawCode) : $this->generateUniqueCode($name);
 
-        $barangay = Barangay::create([
-            'name' => $name,
-            'code' => $code,
-            'city' => trim((string) $request->input('city', '')) ?: 'Cagayan de Oro City',
-            'zone_name' => $zoneName,
-            'puroks' => $parsedPuroks,
-            'historical_daily_tons' => $request->filled('historical_daily_tons') ? round((float) $request->input('historical_daily_tons'), 2) : null,
-            'latitude' => $request->filled('latitude') ? $request->input('latitude') : null,
-            'longitude' => $request->filled('longitude') ? $request->input('longitude') : null,
-            'description' => $request->filled('description') ? trim((string) $request->input('description')) : 'Expanded CDO Barangay',
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
-        ]);
+        [$barangay, $adminUser, $defaultPassword] = DB::transaction(function () use ($request, $name, $code, $zoneName, $parsedPuroks) {
+            $brgy = Barangay::create([
+                'name' => $name,
+                'code' => $code,
+                'city' => trim((string) $request->input('city', '')) ?: 'Cagayan de Oro City',
+                'zone_name' => $zoneName,
+                'puroks' => $parsedPuroks,
+                'historical_daily_tons' => $request->filled('historical_daily_tons') ? round((float) $request->input('historical_daily_tons'), 2) : null,
+                'latitude' => $request->filled('latitude') ? $request->input('latitude') : null,
+                'longitude' => $request->filled('longitude') ? $request->input('longitude') : null,
+                'description' => $request->filled('description') ? trim((string) $request->input('description')) : 'Expanded CDO Barangay',
+                'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
+            ]);
+
+            $slug = Str::slug($brgy->name, '') ?: 'barangay';
+            $baseEmail = "brgy.{$slug}@katokkalinis.com";
+            $email = $baseEmail;
+            $suffix = 2;
+            while (User::where('email', $email)->exists()) {
+                $email = "brgy.{$slug}{$suffix}@katokkalinis.com";
+                $suffix++;
+            }
+
+            $defaultPassword = 'Brgy@' . strtoupper(Str::random(6));
+
+            $adminUser = User::create([
+                'name' => "{$brgy->name} Administrator",
+                'email' => $email,
+                'password' => Hash::make($defaultPassword),
+                'barangay_id' => $brgy->id,
+                'joined_at' => now(),
+            ]);
+
+            $brgyAdminRole = Role::firstOrCreate(
+                ['name' => 'barangay_admin'],
+                ['description' => 'Barangay Administrator']
+            );
+            $adminUser->roles()->sync([$brgyAdminRole->id]);
+
+            return [$brgy, $adminUser, $defaultPassword];
+        });
 
         self::clearBarangayCaches();
 
         ActivityLog::record(
             'barangay.created',
-            "Added barangay {$barangay->name} ({$barangay->code}) in {$barangay->city}.",
+            "Added barangay {$barangay->name} ({$barangay->code}) in {$barangay->city} and generated Barangay Admin account ({$adminUser->email}).",
             $barangay
         );
 
         return response()->json([
             'success' => true,
-            'message' => "Barangay \"{$barangay->name}\" added successfully.",
+            'message' => "Barangay \"{$barangay->name}\" added and Barangay Admin account generated.",
             'barangay' => $barangay,
+            'generated_account' => [
+                'id' => $adminUser->id,
+                'name' => $adminUser->name,
+                'email' => $adminUser->email,
+                'default_password' => $defaultPassword,
+                'role' => 'barangay_admin',
+                'barangay_id' => $barangay->id,
+            ],
         ], 201);
     }
 

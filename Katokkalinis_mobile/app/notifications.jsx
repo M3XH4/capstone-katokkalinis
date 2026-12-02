@@ -70,7 +70,11 @@ export default function Notifications() {
     }
   };
 
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+
   const handleMarkAllAsRead = async () => {
+    if (markingAllRead) return;
+    setMarkingAllRead(true);
     try {
       await markAllNotificationsAsRead();
       setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
@@ -87,6 +91,8 @@ export default function Notifications() {
         message: err?.message || "Could not mark all notifications as read.",
         type: "error",
       });
+    } finally {
+      setMarkingAllRead(false);
     }
   };
 
@@ -125,9 +131,10 @@ export default function Notifications() {
           <TouchableOpacity
             style={styles.markReadBtn}
             onPress={handleMarkAllAsRead}
+            disabled={markingAllRead}
             activeOpacity={0.8}
           >
-            <Text style={styles.markReadText}>Mark all read</Text>
+            <Text style={styles.markReadText}>{markingAllRead ? "Marking..." : "Mark all read"}</Text>
           </TouchableOpacity>
         )}
       </View>

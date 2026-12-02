@@ -77,7 +77,7 @@ export default function DriverLogin() {
       if (rememberMe) {
         await AsyncStorage.setItem("rememberMe", "true");
       } else {
-        await AsyncStorage.removeItem("rememberMe");
+        await AsyncStorage.setItem("rememberMe", "false");
       }
 
       // Register device push token for driver
