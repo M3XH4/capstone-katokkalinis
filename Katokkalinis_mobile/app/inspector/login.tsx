@@ -67,11 +67,8 @@ export default function InspectorLogin() {
       if (rememberMe) {
         await AsyncStorage.setItem("rememberMe", "true");
       } else {
-        await AsyncStorage.removeItem("rememberMe");
+        await AsyncStorage.setItem("rememberMe", "false");
       }
-
-      // Register device push token for inspector
-      registerDevicePushToken(effectiveRole, result.user.barangay_id || null).catch(() => {});
 
       if (result.user.role === "inspector") {
         router.replace("/inspector/dashboard");

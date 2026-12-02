@@ -38,6 +38,7 @@ const ROUTE_STATUS_OPTIONS = [
   { key: "ongoing", label: "Ongoing", color: "#E65100", bg: "#FFF3E0", icon: "truck-fast" },
   { key: "completed", label: "Completed", color: "#1565C0", bg: "#E3F2FD", icon: "check-decagram" },
   { key: "delayed", label: "Delayed", color: "#C62828", bg: "#FFEBEE", icon: "clock-alert" },
+  { key: "rescheduled", label: "Rescheduled", color: "#B45309", bg: "#FEF3C7", icon: "calendar-sync" },
 ];
 
 function getManilaTodayString() {
@@ -172,6 +173,7 @@ function normalizeStatusKey(statusRaw) {
   if (s === "ongoing" || s === "in_progress" || s === "on_route") return "ongoing";
   if (s === "completed" || s === "done") return "completed";
   if (s === "delayed" || s === "late") return "delayed";
+  if (s === "rescheduled") return "rescheduled";
   return "scheduled";
 }
 

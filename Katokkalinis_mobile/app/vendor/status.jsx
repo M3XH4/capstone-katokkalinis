@@ -17,7 +17,7 @@ import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
 import VendorHotbar from "../../components/VendorHotbar";
 import { getCachedScopedProfile, persistSessionUser } from "../../services/profileStorage";
-import { fetchVendorEvaluation, fetchVendorStatus } from "../../services/vendor";
+import { fetchVendorEvaluation, fetchVendorInspections, fetchVendorStatus, fetchViolations } from "../../services/vendor";
 
 export default function VendorStatusScreen() {
   const router = useRouter();
@@ -56,6 +56,8 @@ export default function VendorStatusScreen() {
     message: "",
     type: "success",
   });
+  const [inspectionHistory, setInspectionHistory] = useState([]);
+  const [violationsList, setViolationsList] = useState([]);
 
   const loadData = useCallback(async () => {
     try {
@@ -69,7 +71,18 @@ export default function VendorStatusScreen() {
         setAvatarUri(null);
       }
 
-      const statusRes = await fetchVendorStatus();
+      const [statusRes, histRes, violRes] = await Promise.all([
+        fetchVendorStatus().catch(() => ({ success: false })),
+        fetchVendorInspections().catch(() => ({ success: false, data: [] })),
+        fetchViolations().catch(() => ({ success: false, violations: [] })),
+      ]);
+      if (histRes?.success && Array.isArray(histRes.data)) {
+        setInspectionHistory(histRes.data);
+      }
+      const vItems = violRes?.violations || violRes?.data || [];
+      if (Array.isArray(vItems)) {
+        setViolationsList(vItems);
+      }
       if (statusRes?.success && statusRes.user) {
         const snapshot = await persistSessionUser(statusRes.user, null, "vendor");
         if (statusRes.user.name) setVendorName(statusRes.user.name);
@@ -326,6 +339,58 @@ export default function VendorStatusScreen() {
         </View>
 
         {/* QR SHORTCUT BUTTON */}
+        {/* VIOLATIONS, PENALTIES & CORRECTIVE ACTIONS (Module 5D) */}
+        <View style={{ marginTop: 18 }}>
+          <Text style={[styles.statusSectionTitle, { marginBottom: 8 }]}>
+            Violations, Penalties &amp; Corrective Actions ({violationsList.length})
+          </Text>
+          {violationsList.length === 0 ? (
+            <View style={{ backgroundColor: "#F0FDF4", padding: 14, borderRadius: 12, borderWidth: 1, borderColor: "#BBF7D0" }}>
+              <Text style={{ color: "#166534", fontWeight: "700", fontSize: 13 }}>No sanitation violations recorded.</Text>
+            </View>
+          ) : (
+            violationsList.map((v, idx) => (
+              <View key={v.id || idx} style={{ backgroundColor: "#FFFFFF", padding: 14, borderRadius: 12, borderWidth: 1, borderColor: v.status === "resolved" ? "#D1FAE5" : "#FECACA", marginBottom: 10 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ fontWeight: "800", fontSize: 13.5, color: "#1E293B" }}>{v.violation_type || "Sanitation Violation"}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: v.status === "resolved" ? "#166534" : "#DC2626" }}>
+                    {(v.status || "open").toUpperCase()}
+                  </Text>
+                </View>
+                {v.description ? <Text style={{ fontSize: 12.5, color: "#475569", marginTop: 4 }}>{v.description}</Text> : null}
+                {v.penalty ? <Text style={{ fontSize: 12, color: "#B91C1C", fontWeight: "700", marginTop: 4 }}>Penalty: {v.penalty}</Text> : null}
+                {v.corrective_action ? <Text style={{ fontSize: 12, color: "#1E40AF", marginTop: 3 }}>Required Action: {v.corrective_action}</Text> : null}
+                {v.status === "resolved" && v.resolution_notes ? <Text style={{ fontSize: 12, color: "#166534", marginTop: 3 }}>Resolution: {v.resolution_notes}</Text> : null}
+              </View>
+            ))
+          )}
+        </View>
+
+        {/* FULL INSPECTION HISTORY (Module 5C) */}
+        <View style={{ marginTop: 18, marginBottom: 14 }}>
+          <Text style={[styles.statusSectionTitle, { marginBottom: 8 }]}>
+            Inspection History ({inspectionHistory.length})
+          </Text>
+          {inspectionHistory.length === 0 ? (
+            <View style={{ backgroundColor: "#FFFFFF", padding: 14, borderRadius: 12, borderWidth: 1, borderColor: "#E2E8F0" }}>
+              <Text style={{ color: "#64748B", fontSize: 13 }}>No past inspections recorded yet.</Text>
+            </View>
+          ) : (
+            inspectionHistory.map((ins, idx) => (
+              <View key={ins.id || idx} style={{ backgroundColor: "#FFFFFF", padding: 14, borderRadius: 12, borderWidth: 1, borderColor: "#E2E8F0", marginBottom: 10 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ fontWeight: "800", fontSize: 13.5, color: "#1E293B" }}>
+                    Grade {ins.grade} ({ins.total_score ?? ins.score ?? 0}%)
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: "#64748B" }}>{ins.inspected_at_formatted || "Recent"}</Text>
+                </View>
+                <Text style={{ fontSize: 12, color: "#475569", marginTop: 3 }}>Inspector: {ins.inspector_name || "CLENRO Inspector"}</Text>
+                {ins.notes ? <Text style={{ fontSize: 12, color: "#64748B", marginTop: 4 }}>{ins.notes}</Text> : null}
+              </View>
+            ))
+          )}
+        </View>
+
         <TouchableOpacity
           style={styles.qrNavButton}
           activeOpacity={0.85}

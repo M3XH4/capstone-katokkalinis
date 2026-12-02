@@ -84,7 +84,7 @@ class VendorController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'nullable|exists:users,id',
+            'user_id' => 'nullable|exists:users,id|unique:vendors,user_id',
             'barangay_id' => 'nullable|exists:barangays,id',
 
             'vendor_code' => 'required|string|max:255|unique:vendors,vendor_code',
@@ -111,29 +111,40 @@ class VendorController extends Controller
             ], 422);
         }
 
-        $vendor = Vendor::create([
-            'user_id' => $request->user_id,
-            'barangay_id' => $request->barangay_id,
-
-            'vendor_code' => $request->vendor_code,
-            'business_name' => $request->business_name,
-            'owner_name' => $request->owner_name,
-
-            'market' => $request->market,
-            'stall_number' => $request->stall_number,
-
-            'contact_number' => $request->contact_number,
-            'address' => $request->address,
-
-            'qr_code' => $request->qr_code,
-
-            'status' => $request->status ?? 'active',
-        ]);
-
-        if (empty($vendor->qr_code)) {
-            $vendor->qr_code = self::generateSecureQrToken($vendor);
-            $vendor->save();
+        if ($request->filled('market') && $request->filled('stall_number')) {
+            $stallTaken = Vendor::whereRaw('LOWER(TRIM(market)) = ?', [mb_strtolower(trim($request->market))])
+                ->whereRaw('LOWER(TRIM(stall_number)) = ?', [mb_strtolower(trim($request->stall_number))])
+                ->exists();
+            if ($stallTaken) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This stall number is already registered in the selected market.',
+                ], 422);
+            }
         }
+
+        $vendor = \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
+            $v = Vendor::create([
+                'user_id' => $request->user_id,
+                'barangay_id' => $request->barangay_id,
+                'vendor_code' => strtoupper(trim((string) $request->vendor_code)),
+                'business_name' => trim((string) $request->business_name),
+                'owner_name' => trim((string) $request->owner_name),
+                'market' => $request->filled('market') ? trim((string) $request->market) : null,
+                'stall_number' => $request->filled('stall_number') ? trim((string) $request->stall_number) : null,
+                'contact_number' => $request->contact_number,
+                'address' => $request->address,
+                'qr_code' => $request->qr_code,
+                'status' => $request->status ?? 'active',
+            ]);
+
+            if (empty($v->qr_code)) {
+                $v->qr_code = self::generateSecureQrToken($v);
+                $v->save();
+            }
+
+            return $v;
+        });
 
         $vendor->load(['user', 'barangay']);
 
@@ -198,7 +209,7 @@ class VendorController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'user_id' => 'nullable|exists:users,id',
+            'user_id' => 'nullable|exists:users,id|unique:vendors,user_id,' . $id,
             'barangay_id' => 'nullable|exists:barangays,id',
 
             'vendor_code' => 'sometimes|required|string|max:255|unique:vendors,vendor_code,' . $id,

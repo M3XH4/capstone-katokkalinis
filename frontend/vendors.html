@@ -810,16 +810,6 @@
         let allVendors = [];
         let currentQrVendor = null;
 
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
         function getStatusPill(status, label) {
             return '<span class="status-pill status-pill-' + status + '"><span class="status-pill-dot"></span>' + escapeHtml(label) + '</span>';
         }

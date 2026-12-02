@@ -932,6 +932,7 @@
                                 <option value="ongoing">Ongoing</option>
                                 <option value="completed">Completed</option>
                                 <option value="delayed">Delayed</option>
+                                <option value="rescheduled">Rescheduled</option>
                             </select>
                         </div>
                     </div>
@@ -953,6 +954,31 @@
                         </table>
                     </div>
                 </div>
+                </div>
+
+                <!-- Guided 1 -> 2 -> 3 Dispatch Console & Fleet Availability Board (Phases 3.3, 4.1, 4.2, 4.3) -->
+                <div class="module-card" id="guided-dispatch-panel" style="margin-top: 22px;">
+                    <div class="module-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <h3 class="module-card-title">Guided 1 &rarr; 2 &rarr; 3 Dispatch Decision Console</h3>
+                            <span class="module-card-subtitle">Historical DSS priority barangays, volume-to-trips calculator, and 1-Truck = 1-Driver availability board</span>
+                        </div>
+                        <button type="button" class="btn-secondary-pill" onclick="loadDispatchRecommendations(true)">Refresh DSS</button>
+                    </div>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px;">
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; color: #166534; text-transform: uppercase; margin-bottom: 8px;">Step 1: Priority Barangays (Need Pickup)</div>
+                            <div id="dss-priority-barangays" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; font-size:12.5px; color:var(--text-muted);">Loading priority barangays...</div>
+                        </div>
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; color: #1E40AF; text-transform: uppercase; margin-bottom: 8px;">Step 2: Volume &amp; Trips Needed</div>
+                            <div id="dss-volume-summary" style="font-size:12.5px; color:var(--text);">Loading capacity metrics...</div>
+                        </div>
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; color: #92400E; text-transform: uppercase; margin-bottom: 8px;">Step 3: Fleet &amp; Driver Availability Board</div>
+                            <div id="dss-fleet-readiness" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; font-size:12.5px; color:var(--text-muted);">Loading fleet readiness...</div>
+                        </div>
+                    </div>
                 </div>
             </section>
         </main>
@@ -1339,16 +1365,6 @@
             }
         }
 
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
         function formatTime12(timeStr) {
             if (!timeStr) return '';
             const parts = timeStr.split(':');
@@ -1373,6 +1389,8 @@
                 return '<span class="status-pill status-pill-blue"><span class="status-pill-dot"></span>Ongoing</span>';
             } else if (norm === 'delayed') {
                 return '<span class="status-pill status-pill-red"><span class="status-pill-dot"></span>Delayed</span>';
+            } else if (norm === 'rescheduled') {
+                return '<span class="status-pill status-pill-orange"><span class="status-pill-dot"></span>Rescheduled</span>';
             } else if (norm === 'cancelled') {
                 return '<span class="status-pill status-pill-gray"><span class="status-pill-dot"></span>Cancelled</span>';
             } else {
@@ -2501,6 +2519,12 @@
                                 <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #1E40AF;" title="Edit Collection Route" onclick="editCollectionRoute(${report.id})">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                 </button>
+                                <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #D97706;" title="Reschedule Route" onclick="openRescheduleModal(${report.id})">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                </button>
+                                <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #0D9488;" title="Reassign Relief Driver" onclick="openReassignDriverModal(${report.id})">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
+                                </button>
                                 <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #DC2626;" title="Delete Collection Route" onclick="deleteCollectionRoute(${report.id})">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                                 </button>
@@ -3071,7 +3095,8 @@
 
                 await Promise.all([
                     loadData(forceFresh),
-                    loadRecentAdminReports(forceFresh)
+                    loadRecentAdminReports(forceFresh),
+                    loadDispatchRecommendations(forceFresh)
                 ]);
                 saveSchedulePageSnapshot();
             } finally {
@@ -3126,6 +3151,203 @@
                 schedulePoller = createSmartPoller(() => refreshAllScheduleViews(true), 30000);
             }
         });
+    </script>
+    <!-- Reschedule Route Modal (Phase 4.2) -->
+    <div id="reschedule-route-modal" class="modal">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3>Reschedule Collection Route</h3>
+                <button type="button" class="close-btn" onclick="document.getElementById('reschedule-route-modal').classList.remove('active')">&times;</button>
+            </div>
+            <form id="reschedule-route-form" onsubmit="submitRescheduleRoute(event)">
+                <input type="hidden" id="reschedule-route-id">
+                <div class="form-group">
+                    <label>New Collection Date</label>
+                    <input type="date" id="reschedule-date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>New Start Time</label>
+                    <input type="time" id="reschedule-time" class="form-control" value="08:00" required>
+                </div>
+                <div class="form-group">
+                    <label>Reschedule Reason</label>
+                    <select id="reschedule-reason" class="form-control" required>
+                        <option value="driver_unavailable">Driver Unavailable</option>
+                        <option value="truck_breakdown">Truck Breakdown</option>
+                        <option value="weather_or_road_block">Weather / Road Block</option>
+                        <option value="operational_adjustment">Operational Adjustment</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Notes (Optional)</label>
+                    <textarea id="reschedule-notes" class="form-control" rows="2" placeholder="Additional context for driver & residents..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary-pill" onclick="document.getElementById('reschedule-route-modal').classList.remove('active')">Cancel</button>
+                    <button type="submit" class="btn-primary-pill">Confirm Reschedule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reassign Relief Driver Modal (Phase 4.1) -->
+    <div id="reassign-driver-modal" class="modal">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3>Assign Relief Driver</h3>
+                <button type="button" class="close-btn" onclick="document.getElementById('reassign-driver-modal').classList.remove('active')">&times;</button>
+            </div>
+            <form id="reassign-driver-form" onsubmit="submitReassignDriver(event)">
+                <input type="hidden" id="reassign-route-id">
+                <div class="form-group">
+                    <label>Select Available Relief Driver</label>
+                    <select id="reassign-driver-select" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Substitute Reason</label>
+                    <input type="text" id="reassign-reason" class="form-control" value="Assigned driver unavailable / on leave" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary-pill" onclick="document.getElementById('reassign-driver-modal').classList.remove('active')">Cancel</button>
+                    <button type="submit" class="btn-primary-pill">Assign Relief Driver</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let latestDispatchDss = null;
+        async function loadDispatchRecommendations(forceFresh = false) {
+            try {
+                const res = await apiRequest('/dispatch/recommendations', 'GET', null, forceFresh ? { fresh: true } : {});
+                latestDispatchDss = res?.data || res || null;
+                const dss = latestDispatchDss || {};
+
+                const priorityEl = document.getElementById('dss-priority-barangays');
+                const volEl = document.getElementById('dss-volume-summary');
+                const fleetEl = document.getElementById('dss-fleet-readiness');
+
+                const priorities = Array.isArray(dss.priority_barangays) ? dss.priority_barangays.slice(0, 6) : [];
+                if (priorityEl) {
+                    priorityEl.innerHTML = priorities.length
+                        ? priorities.map(p => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; padding:8px 10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div>
+                                    <strong style="color:#0F172A;">${escapeHtml(p.barangay_name || p.name || 'Barangay')}</strong>
+                                    <div style="font-size:11px; color:#64748B;">Est. ${Number(p.expected_tons || 0).toFixed(2)} t &bull; ${Number(p.trips_needed || 1)} trip(s)</div>
+                                </div>
+                                <button type="button" class="btn-secondary-pill" style="padding:4px 10px; font-size:11px;" onclick="quickDispatchBarangay('${escapeJsAttr(p.barangay_name || p.name || '')}')">Dispatch</button>
+                            </div>
+                        `).join('')
+                        : '<span>All barangays are up to date.</span>';
+                }
+
+                if (volEl) {
+                    const m = dss.metrics || dss.summary || {};
+                    volEl.innerHTML = `
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Top-10 Expected Demand</div>
+                                <div style="font-size:16px; font-weight:800; color:#1E40AF;">${Number(m.top10_demand_tons ?? m.total_expected_tons ?? 0).toFixed(1)} tons</div>
+                            </div>
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Est. Trips Needed</div>
+                                <div style="font-size:16px; font-weight:800; color:#166534;">${Number(m.estimated_trips_needed_top10 ?? m.total_trips_needed ?? 0)} trips</div>
+                            </div>
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Available Fleet Capacity</div>
+                                <div style="font-size:15px; font-weight:700; color:#0F172A;">${Number(m.available_capacity_tons ?? 0).toFixed(1)} tons</div>
+                            </div>
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Driver Readiness</div>
+                                <div style="font-size:15px; font-weight:700; color:#0F172A;">${Number(m.manpower_readiness_pct ?? m.driver_readiness_rate ?? 0).toFixed(0)}%</div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (fleetEl) {
+                    const fa = dss.fleet_availability || dss.fleet_readiness || {};
+                    fleetEl.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#DCFCE7; color:#166534; border-radius:8px; font-weight:700;"><span>Ready to Pull Out</span><span>${(fa.ready_to_pull_out || fa.ready || []).length}</span></div>
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#DBEAFE; color:#1E40AF; border-radius:8px; font-weight:700;"><span>Currently Deployed</span><span>${(fa.currently_deployed || fa.deployed || []).length}</span></div>
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#FEF3C7; color:#92400E; border-radius:8px; font-weight:700;"><span>Driver Unavailable</span><span>${(fa.driver_unavailable || []).length}</span></div>
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#FEE2E2; color:#991B1B; border-radius:8px; font-weight:700;"><span>Out of Service</span><span>${(fa.pulled_out_of_service || fa.out_of_service || []).length}</span></div>
+                    `;
+                }
+            } catch (e) {
+                console.warn('DSS load skipped:', e);
+            }
+        }
+
+        function quickDispatchBarangay(barangayName) {
+            openRouteModal();
+            if (barangayName) {
+                const customInput = document.getElementById('route-add-custom-stop');
+                if (customInput) customInput.value = barangayName;
+                if (typeof modalRouteStops !== 'undefined' && Array.isArray(modalRouteStops) && !modalRouteStops.some(s => String(s.name || s).toLowerCase() === barangayName.toLowerCase())) {
+                    modalRouteStops.push({ name: barangayName, location_name: barangayName, duration_minutes: 20 });
+                    if (typeof renderModalRouteStops === 'function') renderModalRouteStops();
+                }
+            }
+        }
+
+        function openRescheduleModal(routeId) {
+            document.getElementById('reschedule-route-id').value = routeId;
+            document.getElementById('reschedule-date').value = getManilaTodayYmd();
+            document.getElementById('reschedule-route-modal').classList.add('active');
+        }
+
+        async function submitRescheduleRoute(e) {
+            e.preventDefault();
+            const id = document.getElementById('reschedule-route-id').value;
+            try {
+                await apiRequest(`/collection-routes/${id}/reschedule`, 'POST', {
+                    collection_date: document.getElementById('reschedule-date').value,
+                    start_time: document.getElementById('reschedule-time').value,
+                    reschedule_reason: document.getElementById('reschedule-reason').value,
+                    notes: document.getElementById('reschedule-notes').value,
+                });
+                document.getElementById('reschedule-route-modal').classList.remove('active');
+                if (typeof showToast === 'function') showToast('Route rescheduled successfully.', 'success');
+                await refreshAllScheduleViews(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err?.message || 'Failed to reschedule route.', 'error');
+            }
+        }
+
+        async function openReassignDriverModal(routeId) {
+            document.getElementById('reassign-route-id').value = routeId;
+            const sel = document.getElementById('reassign-driver-select');
+            if (sel) {
+                const drivers = latestDispatchDss?.fleet_availability?.available_relief_drivers || latestDispatchDss?.relief_drivers || [];
+                sel.innerHTML = drivers.length
+                    ? drivers.map(d => `<option value="${d.id}">${escapeHtml(d.name)} (${escapeHtml(d.employee_code || 'Driver')})</option>`).join('')
+                    : '<option value="">No relief drivers available</option>';
+            }
+            document.getElementById('reassign-driver-modal').classList.add('active');
+        }
+
+        async function submitReassignDriver(e) {
+            e.preventDefault();
+            const id = document.getElementById('reassign-route-id').value;
+            const driverId = document.getElementById('reassign-driver-select').value;
+            if (!driverId) {
+                if (typeof showToast === 'function') showToast('Please select a relief driver.', 'warning');
+                return;
+            }
+            try {
+                await apiRequest(`/collection-routes/${id}/reassign-driver`, 'POST', {
+                    assigned_personnel_id: Number(driverId),
+                    substitute_reason: document.getElementById('reassign-reason').value,
+                });
+                document.getElementById('reassign-driver-modal').classList.remove('active');
+                if (typeof showToast === 'function') showToast('Relief driver assigned successfully.', 'success');
+                await refreshAllScheduleViews(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err?.message || 'Failed to assign relief driver.', 'error');
+            }
+        }
     </script>
 </body>
 </html>

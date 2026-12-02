@@ -28,11 +28,14 @@ import { submitReport } from "../../services/resident";
 import {
   AssignedTruckInfo,
   BarangayItem,
+  checkInDriverAttendance,
+  checkOutDriverAttendance,
   CollectionLogItem,
   completeDriverFullCollection,
   correctTypoCollectionLog,
   finalizeCollectionLog,
   getBarangays1to40,
+  getDriverAttendance,
   getDriverCollectionLogs,
   resolveMyAssignedTruck,
   submitCollectionLog,
@@ -43,10 +46,36 @@ import {
 export default function DriverDashboard() {
   const router = useRouter();
   const [userName, setUserName] = useState("John Driver");
+  const [attendanceToday, setAttendanceToday] = useState<any>(null);
+  const [attendanceBusy, setAttendanceBusy] = useState(false);
+
+  const loadDriverAttendance = useCallback(async () => {
+    const res = await getDriverAttendance();
+    if (res?.success) {
+      setAttendanceToday(res.today || null);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDriverAttendance();
+  }, [loadDriverAttendance]);
+
+  const handleAttendanceAction = async (type: "in" | "out") => {
+    setAttendanceBusy(true);
+    try {
+      const res = type === "in" ? await checkInDriverAttendance() : await checkOutDriverAttendance();
+      if (res?.attendance) setAttendanceToday(res.attendance);
+      Alert.alert("Attendance Recorded", res?.message || `Check-${type} saved.`);
+    } catch (e: any) {
+      Alert.alert("Attendance Error", e?.message || "Unable to record attendance.");
+    } finally {
+      setAttendanceBusy(false);
+    }
+  };
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [assignedTruck, setAssignedTruck] = useState<AssignedTruckInfo | null>(null);
-  const truckPlate = assignedTruck?.plate_number || "KAL-101";
-  const truckNumber = assignedTruck?.truck_number || "TRK-01";
+  const truckPlate = assignedTruck?.plate_number || "Unassigned";
+  const truckNumber = assignedTruck?.truck_number || "No Truck";
   const assignedTruckId = assignedTruck?.truck_id;
   const assignedSectorLabel = assignedTruck?.operating_zone || "South Poblacion CDO";
   const [isCollecting, setIsCollecting] = useState(false);
@@ -299,6 +328,14 @@ export default function DriverDashboard() {
   };
 
   const handleStartCollection = async () => {
+    if (!assignedTruckId) {
+      Alert.alert(
+        "No Truck Assigned",
+        "Your account does not have an assigned garbage truck yet. Please contact CLENRO dispatch."
+      );
+      return;
+    }
+
     if (truckCondition === "maintenance") {
       Alert.alert(
         "Truck Under Maintenance",
@@ -307,14 +344,15 @@ export default function DriverDashboard() {
       return;
     }
 
+    const res = await updateDriverTruckStatus("on_route", assignedTruckId, truckPlate);
+    if (!res?.success) {
+      Alert.alert("Cannot Start Run", res?.message || "Unable to set truck status to On Route.");
+      return;
+    }
+
     setIsCollecting(true);
     setRouteCompleted(false);
     await AsyncStorage.setItem("driver_is_collecting", "true");
-
-    // Update status on CLENRO web dashboard (status-based logging, no live GPS tracking)
-    updateDriverTruckStatus("on_route", assignedTruckId, truckPlate).catch((err) => {
-      console.warn("Could not sync truck on_route status to server:", err);
-    });
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
@@ -816,7 +854,7 @@ export default function DriverDashboard() {
                 color={truckCondition === "maintenance" ? "#C62828" : "#15803D"}
               />
               <Text style={styles.routeSummaryTitle}>
-                Schedule: Mon • Wed • Fri (08:00–11:00 AM)
+                {(assignedTruck as any)?.shift_schedule || "Active Dispatch Schedule (See Route Map)"}
               </Text>
             </View>
           </View>
@@ -842,6 +880,34 @@ export default function DriverDashboard() {
               <Text style={[styles.routeSummaryVal, { color: "#1976D2" }]}>
                 {isCollecting ? "On Route" : routeCompleted ? "Completed" : "Standby"}
               </Text>
+            </View>
+          </View>
+
+          {/* Driver Attendance Check-In / Check-Out (Module 3C) */}
+          <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#E2E8F0", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 10.5, fontWeight: "800", color: "#64748B", textTransform: "uppercase" }}>TODAY&apos;S ATTENDANCE</Text>
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#0F172A", marginTop: 2 }}>
+                {attendanceToday?.time_in
+                  ? `In: ${attendanceToday.time_in}${attendanceToday.time_out ? ` • Out: ${attendanceToday.time_out}` : " (On Duty)"}`
+                  : "Not checked in yet"}
+              </Text>
+            </View>
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              <TouchableOpacity
+                disabled={attendanceBusy || Boolean(attendanceToday?.time_in)}
+                onPress={() => handleAttendanceAction("in")}
+                style={{ backgroundColor: attendanceToday?.time_in ? "#E2E8F0" : "#15803D", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+              >
+                <Text style={{ color: attendanceToday?.time_in ? "#64748B" : "#FFFFFF", fontSize: 11.5, fontWeight: "700" }}>Check In</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={attendanceBusy || !attendanceToday?.time_in || Boolean(attendanceToday?.time_out)}
+                onPress={() => handleAttendanceAction("out")}
+                style={{ backgroundColor: !attendanceToday?.time_in || attendanceToday?.time_out ? "#E2E8F0" : "#1E40AF", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+              >
+                <Text style={{ color: !attendanceToday?.time_in || attendanceToday?.time_out ? "#64748B" : "#FFFFFF", fontSize: 11.5, fontWeight: "700" }}>Check Out</Text>
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -930,6 +996,7 @@ export default function DriverDashboard() {
           <TouchableOpacity
             style={[styles.actionGridCard, isCollecting && styles.actionGridCardDisabled]}
             activeOpacity={0.85}
+            disabled={isCollecting}
             onPress={handleStartCollection}
           >
             <View style={[styles.actionIconBox, { backgroundColor: "#E3F2FD" }]}>
@@ -942,6 +1009,7 @@ export default function DriverDashboard() {
           <TouchableOpacity
             style={[styles.actionGridCard, !isCollecting && styles.actionGridCardDisabled]}
             activeOpacity={0.85}
+            disabled={completingCollection}
             onPress={handleEndCollection}
           >
             <View style={[styles.actionIconBox, { backgroundColor: "#FFEBEE" }]}>

@@ -1082,6 +1082,34 @@
                     </div>
                 </div>
                 </div>
+
+                <!-- Driver Collection Logs & Verification Panel (Module 1C) -->
+                <div class="module-card" style="margin-top: 22px;">
+                    <div class="module-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <h3 class="module-card-title">Driver-Submitted Collection Logs &amp; Verification</h3>
+                            <span class="module-card-subtitle">Review field weights submitted by drivers and verify or flag discrepancies</span>
+                        </div>
+                        <button type="button" class="btn-secondary-pill" onclick="loadAdminCollectionLogs()">Refresh Logs</button>
+                    </div>
+                    <div class="table-responsive" style="max-height:320px; overflow-y:auto;">
+                        <table class="table module-table">
+                            <thead>
+                                <tr>
+                                    <th>Date / Time</th>
+                                    <th>Driver &amp; Truck</th>
+                                    <th>Barangay</th>
+                                    <th>Weight / Type</th>
+                                    <th>Verification</th>
+                                    <th style="text-align:right;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-collection-logs-tbody">
+                                <tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">Loading collection logs...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
         </main>
     </div>
@@ -1745,7 +1773,7 @@
                         : '<span class="status-pill status-pill-orange" style="font-size:10.5px; padding:2px 8px;">Pending Total</span>';
                     const photoUrl = typeof resolveMediaUrl === 'function' ? resolveMediaUrl(l.photo_url) : l.photo_url;
                     const photoLink = photoUrl
-                        ? `<button type="button" onclick="openPhotoLightbox('${photoUrl}', '${escapeHtml(l.barangay_name || 'Stop')} (${Number(l.tons || l.amount_collected || 0).toFixed(2)} t)')" style="background:none; border:none; color:#15803d; font-size:11px; font-weight:700; cursor:pointer; text-decoration:underline;">Photo</button>`
+                        ? `<button type="button" onclick="openPhotoLightbox('${escapeJsAttr(photoUrl)}', '${escapeJsAttr((l.barangay_name || 'Stop') + ' (' + Number(l.tons || l.amount_collected || 0).toFixed(2) + ' t)')}')" style="background:none; border:none; color:#15803d; font-size:11px; font-weight:700; cursor:pointer; text-decoration:underline;">Photo</button>`
                         : '';
                     return `
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:var(--surface);">
@@ -2487,6 +2515,52 @@
             if (typeof createSmartPoller === 'function') {
                 createSmartPoller(() => loadData({ lite: true }), 15000);
             }
+        });
+    </script>
+    <script>
+        async function loadAdminCollectionLogs() {
+            const tbody = document.getElementById('admin-collection-logs-tbody');
+            if (!tbody) return;
+            try {
+                const res = await apiRequest('/admin/collection-logs?per_page=25');
+                const items = res?.data || [];
+                tbody.innerHTML = items.length ? items.map(l => {
+                    const vStatus = l.verification?.status || 'pending';
+                    const vClass = vStatus === 'verified' ? 'status-pill-green' : (vStatus === 'flagged' ? 'status-pill-red' : 'status-pill-amber');
+                    return `<tr>
+                        <td>${escapeHtml(String(l.created_at || '').substring(0, 16).replace('T', ' '))}</td>
+                        <td><strong>${escapeHtml(l.driver?.name || 'Driver')}</strong><div style="font-size:11px; color:#64748B;">${escapeHtml(l.truck?.plate_number || '-')}</div></td>
+                        <td>${escapeHtml(l.barangay_name || '-')}</td>
+                        <td><strong>${Number(l.amount_collected || 0).toFixed(2)} ${escapeHtml(l.unit || 'tons')}</strong> (${escapeHtml(l.waste_type || 'Residual')})</td>
+                        <td><span class="status-pill ${vClass}">${escapeHtml(vStatus.toUpperCase())}</span></td>
+                        <td style="text-align:right;">
+                            <button type="button" class="btn-secondary-pill" style="padding:3px 8px; font-size:11px; color:#166534;" onclick="verifyCollectionLog(${l.id}, 'verified')">Verify</button>
+                            <button type="button" class="btn-secondary-pill" style="padding:3px 8px; font-size:11px; color:#DC2626;" onclick="verifyCollectionLog(${l.id}, 'flagged')">Flag</button>
+                        </td>
+                    </tr>`;
+                }).join('') : '<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">No driver collection logs yet.</td></tr>';
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#DC2626;">Failed to load collection logs.</td></tr>';
+            }
+        }
+
+        async function verifyCollectionLog(id, status) {
+            let reason = null;
+            if (status === 'flagged') {
+                reason = prompt('Enter reason for flagging this collection log:', 'Unusual weight discrepancy');
+                if (reason === null) return;
+            }
+            try {
+                await apiRequest(`/admin/collection-logs/${id}/verify`, 'PUT', { status, flagged_reason: reason });
+                if (typeof showToast === 'function') showToast(`Collection log marked as ${status}.`, 'success');
+                await loadAdminCollectionLogs();
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err?.message || 'Failed to verify collection log.', 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAdminCollectionLogs();
         });
     </script>
 </body>

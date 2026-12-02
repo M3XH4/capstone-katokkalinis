@@ -1884,6 +1884,30 @@
                         </div>
                     </div>
 
+                    <!-- System Users & Fleet Readiness Summary Strip (Module 1A + Phase 5.1) -->
+                    <div id="system-readiness-strip" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 22px;">
+                        <div class="exec-kpi-card" style="padding:14px 16px;">
+                            <span class="exec-kpi-label">Registered Users</span>
+                            <div class="exec-kpi-val" id="metric-total-users" style="font-size:22px; margin-top:4px;">&mdash;</div>
+                            <div style="font-size:11px; color:var(--text-muted);" id="metric-users-breakdown">Residents / Admins</div>
+                        </div>
+                        <div class="exec-kpi-card" style="padding:14px 16px;">
+                            <span class="exec-kpi-label">Field Personnel</span>
+                            <div class="exec-kpi-val" id="metric-field-personnel" style="font-size:22px; margin-top:4px;">&mdash;</div>
+                            <div style="font-size:11px; color:var(--text-muted);" id="metric-personnel-breakdown">Drivers &bull; Inspectors &bull; Vendors</div>
+                        </div>
+                        <div class="exec-kpi-card" style="padding:14px 16px;">
+                            <span class="exec-kpi-label">Fleet Capacity Utilization</span>
+                            <div class="exec-kpi-val" id="metric-capacity-util" style="font-size:22px; margin-top:4px;">&mdash;</div>
+                            <div style="font-size:11px; color:var(--text-muted);" id="metric-capacity-sub">Deployed vs Active Tons</div>
+                        </div>
+                        <div class="exec-kpi-card" style="padding:14px 16px;">
+                            <span class="exec-kpi-label">Driver Readiness Rate</span>
+                            <div class="exec-kpi-val" id="metric-driver-readiness" style="font-size:22px; margin-top:4px;">&mdash;</div>
+                            <div style="font-size:11px; color:var(--text-muted);" id="metric-trips-dispatched">Trips Dispatched Today</div>
+                        </div>
+                    </div>
+
                     <!-- Operational Analytics Suite (Connected to All System Modules) -->
                     <div class="module-analytics-section-header">
                         <div class="module-analytics-section-title">
@@ -3006,15 +3030,17 @@
         let latestOverviewCache = null;
 
         function formatAnalyticsDateRange(rangeObj) {
-            if (!rangeObj || (!rangeObj.from && !rangeObj.to)) return '';
+            const fromVal = rangeObj?.from ?? rangeObj?.start;
+            const toVal = rangeObj?.to ?? rangeObj?.end;
+            if (!rangeObj || (!fromVal && !toVal)) return '';
             const fmt = (iso) => {
                 if (!iso) return '';
                 const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
                 if (Number.isNaN(d.getTime())) return String(iso);
                 return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
             };
-            const fromTxt = fmt(rangeObj.from);
-            const toTxt = fmt(rangeObj.to);
+            const fromTxt = fmt(fromVal);
+            const toTxt = fmt(toVal);
             if (fromTxt && toTxt && fromTxt !== toTxt) return `${fromTxt} – ${toTxt}`;
             return fromTxt || toTxt || '';
         }
@@ -3532,6 +3558,25 @@
 
         function syncExecutiveKpis(data) {
             const totals = data.totals || fallbackAnalytics.totals;
+            const dr = data.dispatch_readiness || {};
+
+            const usersEl = document.getElementById('metric-total-users');
+            const usersSubEl = document.getElementById('metric-users-breakdown');
+            const fieldEl = document.getElementById('metric-field-personnel');
+            const fieldSubEl = document.getElementById('metric-personnel-breakdown');
+            const capEl = document.getElementById('metric-capacity-util');
+            const capSubEl = document.getElementById('metric-capacity-sub');
+            const drvEl = document.getElementById('metric-driver-readiness');
+            const tripsEl = document.getElementById('metric-trips-dispatched');
+
+            if (usersEl) usersEl.textContent = Number(totals.users || 0).toLocaleString('en-US');
+            if (usersSubEl) usersSubEl.textContent = `${Number(totals.residents || 0)} Residents • ${Number(totals.barangay_admins || 0)} Brgy Admins`;
+            if (fieldEl) fieldEl.textContent = Number((totals.employees || 0) + (totals.inspectors || 0)).toLocaleString('en-US');
+            if (fieldSubEl) fieldSubEl.textContent = `${Number(totals.employees || 0)} Drivers • ${Number(totals.inspectors || 0)} Inspectors • ${Number(totals.vendors || 0)} Vendors`;
+            if (capEl) capEl.textContent = `${Number(dr.fleet_utilization_percent || 0).toFixed(1)}%`;
+            if (capSubEl) capSubEl.textContent = `${Number(dr.deployed_capacity_tons || 0).toFixed(1)} / ${Number(dr.active_fleet_capacity_tons || 0).toFixed(1)} tons`;
+            if (drvEl) drvEl.textContent = `${Number(dr.driver_readiness_percent || 0).toFixed(1)}%`;
+            if (tripsEl) tripsEl.textContent = `${Number(dr.today_trips_dispatched || 0)} trips today (${Number(dr.today_trips_completed || 0)} done)`;
             const rt = data.route_schedule_analytics || fallbackAnalytics.route_schedule_analytics;
             const vi = data.vendor_inspection_analytics || fallbackAnalytics.vendor_inspection_analytics;
             const rep = data.reports_analytics || fallbackAnalytics.reports_analytics;
@@ -3618,7 +3663,7 @@
                     const firstC = conflicts[0];
                     kpiFleetStatus.className = 'bold-amber';
                     kpiFleetStatus.textContent = `${Number(rt.ongoing || conflicts.length)} Ongoing Route`;
-                    kpiFleetStatus.title = `Route #${firstC.route_id} (${firstC.truck_code || firstC.plate_number || 'Truck'}) is in progress while truck status is ${firstC.truck_status}`;
+                    kpiFleetStatus.title = `Route #${firstC.route_id} (${firstC.truck_number || firstC.truck_code || firstC.plate_number || 'Truck'}) is in progress while truck status is ${firstC.truck_status}`;
                 } else {
                     kpiFleetStatus.className = activeCount > 0 ? 'bold-green' : 'bold-dark';
                     kpiFleetStatus.removeAttribute('title');

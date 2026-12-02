@@ -78,17 +78,18 @@ export default function Report() {
               ? "Rejected"
               : "In Progress",
           text: r.description || r.title || "Waste issue reported",
+          admin_notes: r.admin_notes || null,
           imageUrl: resolveMediaUrl(r.image_url || r.image),
           avatar: resolveMediaUrl(r.user?.avatar_url || r.user?.avatar || null),
           category: r.category || "Waste Report",
         }));
         setReports(formatted);
       } else {
-        setReports(fallbackReports);
+        setReports([]);
       }
     } catch (e) {
-      console.warn("Could not load backend reports, showing fallbacks:", e);
-      setReports(fallbackReports);
+      console.warn("Could not load backend reports:", e);
+      setReports([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -369,6 +370,16 @@ export default function Report() {
               <View style={styles.modalTextBox}>
                 <Text style={styles.modalDescriptionText}>{selectedReport?.text}</Text>
               </View>
+
+              {/* CLENRO Resolution / Admin Notes */}
+              {selectedReport?.admin_notes ? (
+                <View style={{ marginTop: 12 }}>
+                  <Text style={styles.modalSectionLabel}>CLENRO Official Response</Text>
+                  <View style={[styles.modalTextBox, { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0", borderWidth: 1 }]}>
+                    <Text style={[styles.modalDescriptionText, { color: "#166534" }]}>{selectedReport.admin_notes}</Text>
+                  </View>
+                </View>
+              ) : null}
 
               {/* Photo Evidence */}
               {selectedReport?.imageUrl ? (

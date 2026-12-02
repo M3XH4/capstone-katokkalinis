@@ -274,4 +274,18 @@ export async function fetchInspectorStats(): Promise<{
   }
 }
 
+export async function resolveViolation(violationId: number, resolutionNotes = "Corrective action verified.") {
+  try {
+    return await apiRequest(`/violations/${violationId}/resolve`, {
+      method: "PUT",
+      body: JSON.stringify({ status: "resolved", resolution_notes: resolutionNotes }),
+    });
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.data?.message || error?.message || "Failed to resolve violation.",
+    };
+  }
+}
+
 

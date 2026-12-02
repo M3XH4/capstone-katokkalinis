@@ -995,6 +995,12 @@
                         </select>
                     </div>
                 </div>
+                <div class="form-group">
+                    <label>Assigned Barangay (Required for Barangay Admin)</label>
+                    <select id="add-user-barangay" class="form-control">
+                        <option value="">-- Citywide / Unassigned --</option>
+                    </select>
+                </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div class="form-group">
                         <label>Password <span style="color: #ef4444;">*</span></label>
@@ -2548,6 +2554,7 @@
                 const email = document.getElementById('add-user-email')?.value.trim();
                 const phone = document.getElementById('add-user-phone')?.value.trim() || '';
                 const role = document.getElementById('add-user-role')?.value;
+                const barangayId = document.getElementById('add-user-barangay')?.value || null;
                 const password = document.getElementById('add-user-password')?.value;
                 const confirmPassword = document.getElementById('add-user-password-confirm')?.value;
 
@@ -2577,6 +2584,7 @@
                     email,
                     phone,
                     role,
+                    barangay_id: barangayId ? Number(barangayId) : null,
                     password
                 };
 
@@ -2741,6 +2749,22 @@
 
             await loadData();
         });
+    </script>
+    <script>
+        (async function populateUserBarangaySelect() {
+            const sel = document.getElementById('add-user-barangay');
+            if (!sel) return;
+            try {
+                const res = await apiRequest('/barangays');
+                const list = res?.barangays || res?.data || [];
+                list.forEach(b => {
+                    const opt = document.createElement('option');
+                    opt.value = b.id;
+                    opt.textContent = b.name;
+                    sel.appendChild(opt);
+                });
+            } catch (e) {}
+        })();
     </script>
 </body>
 </html>
