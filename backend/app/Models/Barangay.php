@@ -14,6 +14,9 @@ class Barangay extends Model
         'name',
         'code',
         'city',
+        'zone_name',
+        'puroks',
+        'historical_daily_tons',
         'latitude',
         'longitude',
         'description',
@@ -21,6 +24,8 @@ class Barangay extends Model
     ];
 
     protected $casts = [
+        'puroks' => 'array',
+        'historical_daily_tons' => 'float',
         'latitude' => 'decimal:7',
         'longitude' => 'decimal:7',
         'is_active' => 'boolean',

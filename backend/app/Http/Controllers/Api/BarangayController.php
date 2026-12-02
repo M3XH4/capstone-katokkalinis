@@ -109,6 +109,9 @@ class BarangayController extends Controller
             'name' => 'required|string|max:120',
             'code' => 'nullable|string|max:40|unique:barangays,code',
             'city' => 'nullable|string|max:120',
+            'zone_name' => 'nullable|string|max:120',
+            'puroks' => 'nullable',
+            'historical_daily_tons' => 'nullable|numeric|min:0|max:500',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'description' => 'nullable|string|max:1000',
@@ -133,14 +136,37 @@ class BarangayController extends Controller
             ], 422);
         }
 
+        $zoneName = $request->filled('zone_name')
+            ? preg_replace('/\s+/', ' ', trim((string) $request->input('zone_name')))
+            : null;
+        if ($zoneName !== null && $zoneName !== '') {
+            $dupZone = Barangay::whereRaw('LOWER(TRIM(zone_name)) = ?', [mb_strtolower($zoneName)])->first();
+            if ($dupZone) {
+                $msg = "Zone \"{$zoneName}\" is already assigned to {$dupZone->name}. Duplicate zones are not allowed.";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['zone_name' => [$msg]],
+                ], 422);
+            }
+        }
+
+        [$parsedPuroks, $dupPurokErr] = $this->parseAndValidatePuroks($request->input('puroks'), null);
+        if ($dupPurokErr !== null) {
+            return $dupPurokErr;
+        }
+
         $rawCode = trim((string) $request->input('code', ''));
         $code = $rawCode !== '' ? strtoupper($rawCode) : $this->generateUniqueCode($name);
 
-        [$barangay, $adminUser, $defaultPassword] = DB::transaction(function () use ($request, $name, $code) {
+        [$barangay, $adminUser, $defaultPassword] = DB::transaction(function () use ($request, $name, $code, $zoneName, $parsedPuroks) {
             $brgy = Barangay::create([
                 'name' => $name,
                 'code' => $code,
                 'city' => trim((string) $request->input('city', '')) ?: 'Cagayan de Oro City',
+                'zone_name' => $zoneName,
+                'puroks' => $parsedPuroks,
+                'historical_daily_tons' => $request->filled('historical_daily_tons') ? round((float) $request->input('historical_daily_tons'), 2) : null,
                 'latitude' => $request->filled('latitude') ? $request->input('latitude') : null,
                 'longitude' => $request->filled('longitude') ? $request->input('longitude') : null,
                 'description' => $request->filled('description') ? trim((string) $request->input('description')) : 'Expanded CDO Barangay',
@@ -215,6 +241,9 @@ class BarangayController extends Controller
             'name' => 'sometimes|required|string|max:120',
             'code' => "nullable|string|max:40|unique:barangays,code,{$id}",
             'city' => 'nullable|string|max:120',
+            'zone_name' => 'nullable|string|max:120',
+            'puroks' => 'nullable',
+            'historical_daily_tons' => 'nullable|numeric|min:0|max:500',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'description' => 'nullable|string|max:1000',
@@ -242,6 +271,40 @@ class BarangayController extends Controller
                 ], 422);
             }
             $barangay->name = $name;
+        }
+
+        if ($request->has('zone_name')) {
+            $zoneName = $request->filled('zone_name')
+                ? preg_replace('/\s+/', ' ', trim((string) $request->input('zone_name')))
+                : null;
+            if ($zoneName !== null && $zoneName !== '') {
+                $dupZone = Barangay::where('id', '!=', $id)
+                    ->whereRaw('LOWER(TRIM(zone_name)) = ?', [mb_strtolower($zoneName)])
+                    ->first();
+                if ($dupZone) {
+                    $msg = "Zone \"{$zoneName}\" is already assigned to {$dupZone->name}. Duplicate zones are not allowed.";
+                    return response()->json([
+                        'success' => false,
+                        'message' => $msg,
+                        'errors' => ['zone_name' => [$msg]],
+                    ], 422);
+                }
+            }
+            $barangay->zone_name = $zoneName;
+        }
+
+        if ($request->has('puroks')) {
+            [$parsedPuroks, $dupPurokErr] = $this->parseAndValidatePuroks($request->input('puroks'), $id);
+            if ($dupPurokErr !== null) {
+                return $dupPurokErr;
+            }
+            $barangay->puroks = $parsedPuroks;
+        }
+
+        if ($request->has('historical_daily_tons')) {
+            $barangay->historical_daily_tons = $request->filled('historical_daily_tons')
+                ? round((float) $request->input('historical_daily_tons'), 2)
+                : null;
         }
 
         if ($request->has('code')) {
@@ -372,5 +435,43 @@ class BarangayController extends Controller
         }
 
         return $candidate;
+    }
+
+    /**
+     * Parse comma-separated or array puroks, blocking duplicate purok names inside the barangay.
+     *
+     * @return array{0: array|null, 1: \Illuminate\Http\JsonResponse|null}
+     */
+    private function parseAndValidatePuroks(mixed $rawPuroks, ?int $ignoreBarangayId): array
+    {
+        if ($rawPuroks === null || $rawPuroks === '') {
+            return [null, null];
+        }
+
+        $items = is_array($rawPuroks)
+            ? $rawPuroks
+            : preg_split('/[,;\n]+/', (string) $rawPuroks);
+
+        $seen = [];
+        $clean = [];
+        foreach ((array) $items as $item) {
+            $p = preg_replace('/\s+/', ' ', trim((string) $item));
+            if ($p === '') {
+                continue;
+            }
+            $key = mb_strtolower($p);
+            if (isset($seen[$key])) {
+                $msg = "Duplicate purok \"{$p}\" cannot be entered more than once.";
+                return [null, response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['puroks' => [$msg]],
+                ], 422)];
+            }
+            $seen[$key] = true;
+            $clean[] = $p;
+        }
+
+        return [!empty($clean) ? $clean : null, null];
     }
 }

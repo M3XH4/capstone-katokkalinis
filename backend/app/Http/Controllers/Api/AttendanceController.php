@@ -19,7 +19,6 @@ class AttendanceController extends Controller
     public function index(Request $request)
     {
         $query = Attendance::with('user.roles');
-
         $caller = $request->user();
         if ($caller && $caller->barangay_id) {
             $caller->loadMissing('roles:id,name');

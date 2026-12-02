@@ -20,13 +20,16 @@ import LocationDropdownPicker, {
   LocationOption,
 } from "../../components/LocationDropdownPicker";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
+import { getStoredAuthToken } from "../../services/api";
 import {
   AssignedTruckInfo,
   BarangayItem,
   createDriverManualRoute,
   getBarangays1to40,
   getDriverAssignedRoutes,
+  reportDriverRouteEmergency,
   resolveMyAssignedTruck,
+  scanDriverRouteQr,
   updateDriverCollectionRoute,
   updateDriverCurrentLocation,
   updateDriverRouteProgress,
@@ -88,6 +91,7 @@ const WASTE_CATEGORIES = [
 const ISSUE_TYPES = [
   "Blocked Road",
   "Vehicle Breakdown",
+  "100% Full Capacity (Need Cycle 2)",
   "Heavy Traffic / Delay",
   "Access Obstruction",
 ];
@@ -157,6 +161,14 @@ export default function DriverMap() {
   const [issueLocation, setIssueLocation] = useState("");
   const [issueDescription, setIssueDescription] = useState("");
 
+  // QR Verification & MRF/Landfill Net Weight Modal State
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [qrStage, setQrStage] = useState<"depot_departure" | "barangay_arrival" | "disposal_arrival">("depot_departure");
+  const [qrCodeInput, setQrCodeInput] = useState("");
+  const [qrNetWeight, setQrNetWeight] = useState("4.0");
+  const [qrDestType, setQrDestType] = useState<"sanitary_landfill" | "mrf">("sanitary_landfill");
+  const [qrWasteType, setQrWasteType] = useState("Residual");
+
   const [banner, setBanner] = useState({
     visible: false,
     title: "",
@@ -165,9 +177,16 @@ export default function DriverMap() {
   });
 
   useEffect(() => {
-    initDriverRoutes();
-    loadBarangays();
-    loadClearedStops();
+    (async () => {
+      const token = await getStoredAuthToken();
+      if (!token) {
+        router.replace("/driver/login" as any);
+        return;
+      }
+      initDriverRoutes();
+      loadBarangays();
+      loadClearedStops();
+    })();
   }, []);
 
   const initDriverRoutes = async () => {
@@ -307,11 +326,19 @@ export default function DriverMap() {
     }
   };
 
-  // Start / Complete Route Actions
+  // Start / QR Verification / Complete Route Actions
   const handleStartRoute = async () => {
     if (!currentAssignedRoute) return;
     setActionLoading(true);
     try {
+      const qrToken = assignedTruck?.plate_number
+        ? `KK-TRK-${assignedTruck.plate_number.replace(/[^A-Za-z0-9]/g, "")}`
+        : `KK-ROUTE-${currentAssignedRoute.id}`;
+      await scanDriverRouteQr(currentAssignedRoute.id, {
+        stage: "depot_departure",
+        qr_code: qrToken,
+      }).catch(() => {});
+
       const res = await updateDriverRouteProgress(currentAssignedRoute.id, {
         action: "start_route",
         driver_id: driverUser?.id,
@@ -322,8 +349,8 @@ export default function DriverMap() {
         setAssignedRoutes(next);
         setBanner({
           visible: true,
-          title: "Collection Started (Ongoing)",
-          message: `${res.route.route_name || "Route"} is now Ongoing. Progress synced with Admin & Residents.`,
+          title: "Depot Truck QR Verified • Ongoing",
+          message: `${res.route.route_name || "Route"} departed depot (${qrToken}). Progress synced with CLENRO.`,
           type: "success",
         });
       } else {
@@ -334,8 +361,74 @@ export default function DriverMap() {
     }
   };
 
+  const openQrVerifyModal = (preferredStage?: "depot_departure" | "barangay_arrival" | "disposal_arrival") => {
+    if (!currentAssignedRoute) return;
+    const stage: "depot_departure" | "barangay_arrival" | "disposal_arrival" = preferredStage || (
+      !currentAssignedRoute.depot_qr_verified_at
+        ? "depot_departure"
+        : Number(currentAssignedRoute.completed_stops_count || 0) < Number(currentAssignedRoute.total_stops_count || 1)
+        ? "barangay_arrival"
+        : "disposal_arrival"
+    );
+    setQrStage(stage);
+    setQrCodeInput(
+      stage === "depot_departure"
+        ? `KK-TRK-${assignedTruck?.plate_number || currentAssignedRoute.id}`
+        : stage === "barangay_arrival"
+        ? `KK-BRGY-${(currentAssignedRoute.collection_stops?.[0]?.name || "STOP").replace(/\s+/g, "").toUpperCase()}`
+        : currentAssignedRoute.destination_type === "mrf"
+        ? "KK-MRF-DAGONG"
+        : "KK-LANDFILL-PAGALUNGAN"
+    );
+    setQrDestType(currentAssignedRoute.destination_type === "mrf" ? "mrf" : "sanitary_landfill");
+    setQrNetWeight(String(currentAssignedRoute.expected_tonnage || "4.0"));
+    setQrModalVisible(true);
+  };
+
+  const handleSubmitQrVerification = async () => {
+    if (!currentAssignedRoute) return;
+    const netWeightVal = parseFloat(qrNetWeight);
+    if (qrStage === "disposal_arrival" && (!Number.isFinite(netWeightVal) || netWeightVal <= 0)) {
+      Alert.alert("Net Weight Required", "Please enter the weighbridge net tonnage (t) to close the trip at MRF/Landfill.");
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const payload: any = {
+        stage: qrStage,
+        qr_code: qrCodeInput.trim() || undefined,
+      };
+      if (qrStage === "disposal_arrival") {
+        payload.net_weight_tons = netWeightVal;
+        payload.destination_type = qrDestType;
+        payload.waste_type = qrWasteType;
+      }
+      const res = await scanDriverRouteQr(currentAssignedRoute.id, payload);
+      if (res?.success && res.route) {
+        const next = [...assignedRoutes];
+        next[selectedAssignedIdx] = res.route;
+        setAssignedRoutes(next);
+        setQrModalVisible(false);
+        setBanner({
+          visible: true,
+          title: qrStage === "disposal_arrival" ? "MRF/Landfill Verified & Trip Closed" : "QR Checkpoint Verified",
+          message: res.message || "QR checkpoint and tonnage synced to historical DSS records.",
+          type: "success",
+        });
+      } else {
+        Alert.alert("Verification Failed", res?.message || "Could not verify QR scan.");
+      }
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleCompleteRoute = async () => {
     if (!currentAssignedRoute) return;
+    if (!currentAssignedRoute.disposal_qr_verified_at) {
+      openQrVerifyModal("disposal_arrival");
+      return;
+    }
     setActionLoading(true);
     try {
       const res = await updateDriverRouteProgress(currentAssignedRoute.id, {
@@ -349,7 +442,7 @@ export default function DriverMap() {
         setBanner({
           visible: true,
           title: "Collection Route Completed",
-          message: `${res.route.route_name || "Route"} completed and logged waste totaled to Monitor Truck.`,
+          message: `${res.route.route_name || "Route"} completed and saved to historical records.`,
           type: "success",
         });
       } else {
@@ -637,6 +730,15 @@ export default function DriverMap() {
     }
     setActionLoading(true);
     try {
+      const lowerType = issueType.toLowerCase();
+      if (lowerType.includes("breakdown") || lowerType.includes("full capacity")) {
+        const emType = lowerType.includes("full capacity") ? "full_capacity" : "breakdown";
+        await reportDriverRouteEmergency(currentAssignedRoute.id, {
+          emergency_type: emType,
+          notes: issueDescription.trim() || `${issueType} reported at ${issueLocation.trim()}.`,
+        }).catch(() => {});
+      }
+
       const res = await updateDriverRouteProgress(currentAssignedRoute.id, {
         action: "report_issue",
         issue_type: issueType,
@@ -653,8 +755,8 @@ export default function DriverMap() {
         setIssueModalVisible(false);
         setBanner({
           visible: true,
-          title: "Operational Issue Reported",
-          message: `${issueType} at ${issueLocation.trim()} logged and CLENRO Admin notified.`,
+          title: lowerType.includes("full capacity") ? "100% Full Capacity Escalated (DSS Cycle 2 Ready)" : "Operational Issue Reported",
+          message: `${issueType} at ${issueLocation.trim()} logged and escalated to CLENRO DSS queue.`,
           type: "warning",
         });
       }
@@ -1118,7 +1220,7 @@ export default function DriverMap() {
                 })}
               </View>
 
-              {/* Driver Operational Action Buttons (Refined Muted Rose-Crimson for Report Issue) */}
+              {/* Driver Operational Action Buttons (Refined Muted Rose-Crimson for Report Issue + QR Checkpoint) */}
               <View style={styles.driverActionsRow}>
                 <TouchableOpacity
                   style={[styles.driverActionBtn, { backgroundColor: "#15803D" }]}
@@ -1130,12 +1232,21 @@ export default function DriverMap() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  style={[styles.driverActionBtn, { backgroundColor: "#0F766E" }]}
+                  onPress={() => openQrVerifyModal()}
+                  disabled={actionLoading}
+                >
+                  <MaterialCommunityIcons name="qrcode-scan" size={16} color="#FFF" />
+                  <Text style={styles.driverActionBtnText}>QR Scan</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   style={[styles.driverActionBtn, { backgroundColor: "#9F1239" }]}
                   onPress={openReportIssueModal}
                   disabled={actionLoading}
                 >
                   <MaterialCommunityIcons name="alert-octagon" size={16} color="#FFF" />
-                  <Text style={styles.driverActionBtnText}>Report Issue</Text>
+                  <Text style={styles.driverActionBtnText}>Alert</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1718,6 +1829,156 @@ export default function DriverMap() {
                 >
                   <Text style={styles.modalSubmitBtnText}>
                     {actionLoading ? "Submitting..." : "Submit Issue & Flag Delay"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* QR Checkpoint & MRF/Landfill Net Weight Verification Modal */}
+      <Modal
+        visible={qrModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQrModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { maxHeight: "88%" }]}>
+            <View style={styles.modalTopHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>QR Scan &amp; MRF / Landfill Verification</Text>
+                <Text style={styles.modalSubtitle}>
+                  Verify Truck Depot departure, Barangay arrival, or weighbridge net weight to close trip.
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setQrModalVisible(false)}>
+                <MaterialCommunityIcons name="close" size={22} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.inputLabel}>Workflow Checkpoint</Text>
+              <View style={styles.categoryChipsWrap}>
+                {[
+                  { key: "depot_departure", label: "Depot Truck QR" },
+                  { key: "barangay_arrival", label: "Barangay Stop QR" },
+                  { key: "disposal_arrival", label: "MRF / Landfill Net Weight" },
+                ].map((opt) => {
+                  const active = qrStage === opt.key;
+                  return (
+                    <TouchableOpacity
+                      key={opt.key}
+                      style={[
+                        styles.categoryChip,
+                        active && { backgroundColor: "#0F766E", borderColor: "#0F766E" },
+                      ]}
+                      onPress={() => setQrStage(opt.key as any)}
+                    >
+                      <Text
+                        style={[
+                          styles.categoryChipText,
+                          active && styles.categoryChipTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.inputLabel}>QR Token / Checkpoint Code</Text>
+              <TextInput
+                style={styles.textInput}
+                value={qrCodeInput}
+                onChangeText={setQrCodeInput}
+                placeholder="e.g. KK-TRK-KAL101"
+              />
+
+              {qrStage === "disposal_arrival" && (
+                <>
+                  <Text style={styles.inputLabel}>Disposal Facility Destination</Text>
+                  <View style={styles.categoryChipsWrap}>
+                    {[
+                      { key: "sanitary_landfill", label: "Sanitary Landfill" },
+                      { key: "mrf", label: "Centralized MRF" },
+                    ].map((d) => {
+                      const active = qrDestType === d.key;
+                      return (
+                        <TouchableOpacity
+                          key={d.key}
+                          style={[
+                            styles.categoryChip,
+                            active && { backgroundColor: "#15803D", borderColor: "#15803D" },
+                          ]}
+                          onPress={() => setQrDestType(d.key as any)}
+                        >
+                          <Text
+                            style={[
+                              styles.categoryChipText,
+                              active && styles.categoryChipTextActive,
+                            ]}
+                          >
+                            {d.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <Text style={styles.inputLabel}>Verified Weighbridge Net Weight (Tons) *</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={qrNetWeight}
+                    onChangeText={setQrNetWeight}
+                    keyboardType="decimal-pad"
+                    placeholder="e.g. 5.8"
+                  />
+
+                  <Text style={styles.inputLabel}>WACS Primary Category</Text>
+                  <View style={styles.categoryChipsWrap}>
+                    {WASTE_CATEGORIES.map((wc) => {
+                      const active = qrWasteType === wc;
+                      return (
+                        <TouchableOpacity
+                          key={wc}
+                          style={[
+                            styles.categoryChip,
+                            active && styles.categoryChipActive,
+                          ]}
+                          onPress={() => setQrWasteType(wc)}
+                        >
+                          <Text
+                            style={[
+                              styles.categoryChipText,
+                              active && styles.categoryChipTextActive,
+                            ]}
+                          >
+                            {wc}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
+
+              <View style={styles.modalBtnRow}>
+                <TouchableOpacity
+                  style={styles.modalCancelBtn}
+                  onPress={() => setQrModalVisible(false)}
+                >
+                  <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modalSubmitBtn, { backgroundColor: "#0F766E" }]}
+                  onPress={handleSubmitQrVerification}
+                  disabled={actionLoading}
+                >
+                  <Text style={styles.modalSubmitBtnText}>
+                    {actionLoading ? "Verifying..." : "Confirm QR & Sync"}
                   </Text>
                 </TouchableOpacity>
               </View>
