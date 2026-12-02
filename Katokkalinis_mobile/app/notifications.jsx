@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -45,15 +45,17 @@ export default function Notifications() {
     }
   };
 
-  useEffect(() => {
-    loadNotifications();
-    const interval = setInterval(() => {
-      if (AppState.currentState === "active") {
-        loadNotifications();
-      }
-    }, 20000);
-    return () => clearInterval(interval);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadNotifications();
+      const interval = setInterval(() => {
+        if (AppState.currentState === "active") {
+          loadNotifications();
+        }
+      }, 30000);
+      return () => clearInterval(interval);
+    }, [])
+  );
 
   const handleRead = async (id, isRead) => {
     if (!isRead) {

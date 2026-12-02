@@ -37,7 +37,6 @@ class ScheduleController extends Controller
                 $query->where('barangay_id', (int) $caller->barangay_id);
             }
         }
-
         $matchingIds = self::resolveBarangayFilterIds($request);
         if (!empty($matchingIds)) {
             $query->whereIn('barangay_id', $matchingIds);

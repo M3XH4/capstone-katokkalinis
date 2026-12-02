@@ -25,12 +25,15 @@ export default function DriverHotbar({ activeTab }: DriverHotbarProps) {
   }
 
   const navigateTo = (tab: DriverTabKey, route: string) => {
-    if (currentTab === tab) {
-      return;
-    }
     if (tab === "collection") {
+      if (pathname.includes("/driver/collection")) {
+        router.replace("/driver/dashboard" as any);
+        return;
+      }
+      if (currentTab === tab) return;
       router.replace("/driver/dashboard" as any);
     } else {
+      if (currentTab === tab) return;
       router.push(route as any);
     }
   };

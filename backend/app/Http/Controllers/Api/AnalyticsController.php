@@ -228,7 +228,6 @@ class AnalyticsController extends Controller
                     'today_trips_dispatched' => $todayTripsScheduled,
                     'today_trips_completed' => $todayTripsCompleted,
                 ],
-
                 'collection_summary' => [
                     'total_logs' => $logsTotal,
                     'total_tons_collected' => round($logsTons, 2),
@@ -1136,7 +1135,6 @@ class AnalyticsController extends Controller
             'partners' => $partners,
         ];
     }
-
     /*
     |--------------------------------------------------------------------------
     | EXPECTED HISTORICAL AVERAGE VS ACTUAL RECORDED WEIGHT COMPARISON

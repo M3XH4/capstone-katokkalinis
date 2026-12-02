@@ -152,7 +152,6 @@ class UserController extends Controller
         if (!$isSuperAdmin && $request->user()?->barangay_id) {
             $assignedBarangayId = (int) $request->user()->barangay_id;
         }
-
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,

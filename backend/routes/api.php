@@ -248,6 +248,10 @@ Route::middleware(['auth:sanctum', 'role:driver,super_admin,admin,barangay_admin
     Route::post('/driver/truck-status', [TruckController::class, 'updateDriverTruckStatus']);
     Route::post('/driver/status', [TruckController::class, 'updateDriverTruckStatus']);
     Route::get('/driver/status', [TruckController::class, 'getDriverStatus']);
+    Route::get('/driver/schedules', [CollectionRouteController::class, 'driverAssignedSchedules']);
+    Route::get('/driver/vehicles', [TruckController::class, 'availableVehiclesForDriver']);
+    Route::post('/driver/select-vehicle', [TruckController::class, 'selectDriverVehicle']);
+    Route::match(['POST', 'PUT'], '/driver/garbage-capacity', [TruckController::class, 'updateDriverGarbageCapacity']);
 
     Route::post('/driver/collection-routes', [CollectionRouteController::class, 'store']);
     Route::put('/driver/collection-routes/{id}', [CollectionRouteController::class, 'update']);

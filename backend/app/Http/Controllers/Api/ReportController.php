@@ -184,7 +184,6 @@ class ReportController extends Controller
                 ], 409);
             }
         }
-
         $resolvedBarangayId = $request->barangay_id;
         if (!$resolvedBarangayId && $request->filled('barangay_name')) {
             $cleanBrgyName = preg_replace('/\s+/', ' ', trim((string) $request->input('barangay_name')));

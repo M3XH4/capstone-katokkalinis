@@ -79,11 +79,14 @@ export default function Login() {
         return;
       }
 
-      if (result.user.role !== selectedRole) {
+      if (result.user.role !== "resident") {
         Alert.alert(
-          "Account Type",
-          `Logged in with role: ${result.user.role}. Redirecting to your dashboard.`
+          "Resident Portal Only",
+          result.user.role === "driver"
+            ? "This account is a Driver account. Please sign in through the Driver login screen."
+            : "This mobile portal is for Resident accounts only."
         );
+        return;
       }
 
       const effectiveRole = normalizeModuleRole(result.user.role);
@@ -94,6 +97,9 @@ export default function Login() {
       } else {
         await AsyncStorage.setItem("rememberMe", "false");
       }
+
+      // Register device push token with backend
+      registerDevicePushToken(effectiveRole, result.user.barangay_id || null).catch(() => { });
 
       try {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -178,11 +184,7 @@ export default function Login() {
         {/* Header Titles */}
         <View style={styles.header}>
           <Text style={styles.title}>Welcome Back!</Text>
-          <Text style={styles.subtitle}>
-            {selectedRole === "vendor"
-              ? "Login to your vendor account"
-              : "Login to your resident account"}
-          </Text>
+          <Text style={styles.subtitle}>Login to your resident account</Text>
         </View>
 
         {/* Input Form Fields */}
