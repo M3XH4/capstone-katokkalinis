@@ -715,123 +715,6 @@
             border-color: rgba(248, 113, 113, 0.35);
             color: #fca5a5;
         }
-
-        /* Smart Waste Collection & Decision Support Grid */
-        .dss-board-grid {
-            display: grid;
-            grid-template-columns: 1.65fr 1fr;
-            gap: 14px;
-            align-items: start;
-        }
-        @media (max-width: 1120px) {
-            .dss-board-grid { grid-template-columns: 1fr; }
-        }
-        .dss-col-stack {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }
-        .dss-create-grid {
-            display: grid;
-            grid-template-columns: 1fr 1.1fr;
-            gap: 16px;
-            align-items: start;
-        }
-        @media (max-width: 900px) {
-            .dss-create-grid { grid-template-columns: 1fr; }
-        }
-        .dss-panel {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 14px 16px;
-        }
-        .dss-rec-card {
-            background: rgba(22, 163, 74, 0.06);
-            border: 1.5px solid #22c55e;
-            border-radius: 10px;
-            padding: 13px 14px;
-            margin-bottom: 12px;
-        }
-        .dss-cap-bar-bg {
-            height: 7px;
-            border-radius: 999px;
-            background: var(--border);
-            overflow: hidden;
-            width: 100%;
-        }
-        .dss-cap-bar-fill {
-            height: 100%;
-            border-radius: 999px;
-            background: #16a34a;
-            transition: width 0.25s ease;
-        }
-        .dss-alt-item, .dss-alt-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 9px 11px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            background: var(--surface);
-        }
-        .dss-alt-row.selected {
-            border-color: #16a34a;
-            background: rgba(22, 163, 74, 0.06);
-        }
-        .dss-stop-row {
-            display: grid;
-            grid-template-columns: 22px 1.25fr 0.75fr 0.75fr 52px auto;
-            gap: 6px;
-            align-items: center;
-            background: var(--surface);
-            padding: 6px 8px;
-            border-radius: 7px;
-            border: 1px solid var(--border);
-        }
-        .dss-queue-card {
-            border: 1px solid var(--border);
-            border-radius: 9px;
-            padding: 11px 12px;
-            background: var(--surface);
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .dss-alert-item {
-            padding: 9px 11px;
-            border-radius: 8px;
-            font-size: 12px;
-            border: 1px solid var(--border);
-            background: var(--surface-alt);
-        }
-        .dss-alert-item.critical {
-            border-color: rgba(220, 38, 38, 0.35);
-            background: rgba(220, 38, 38, 0.06);
-        }
-        .dss-alert-item.warning {
-            border-color: rgba(245, 158, 11, 0.35);
-            background: rgba(245, 158, 11, 0.06);
-        }
-        .dss-hist-row {
-            display: grid;
-            grid-template-columns: 135px 1fr 78px;
-            gap: 10px;
-            align-items: center;
-            font-size: 12px;
-        }
-        .dss-hist-track {
-            height: 8px;
-            border-radius: 999px;
-            background: var(--surface-alt);
-            overflow: hidden;
-        }
-        .dss-hist-fill {
-            height: 100%;
-            border-radius: 999px;
-            background: #16a34a;
-        }
     </style>
 </head>
 <body>
@@ -873,20 +756,13 @@
                             </div>
                         </div>
                         <div class="exec-header-right" style="display:flex; gap:8px; flex-wrap:wrap;">
-                            <a href="trucks.html" class="exec-btn-brief" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                                Fleet DSS Monitor &rarr;
-                            </a>
-                            <button type="button" class="exec-btn-brief" style="background:#16a34a; border-color:#4ade80; color:#fff;" onclick="openRouteModal()">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                Add Collection Route
-                            </button>
                             <button type="button" id="dss-quick-schedule-btn" class="exec-btn-brief" style="display:none; background:#7c3aed; border-color:#a78bfa; color:#fff;" onclick="openPreFilledDssModal()">
                                 Pre-Fill Schedule from DSS
                             </button>
                         </div>
                     </div>
 
-                    <!-- 3 Aligned Executive KPI Cards -->
+                    <!-- 4 Aligned Executive KPI Cards -->
                     <div class="exec-stats-grid">
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
@@ -940,9 +816,27 @@
                                 <span class="exec-tag purple">Verified</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span id="stat-coverage" style="display:none;">40</span>
                                 <span>Completion rate</span>
                                 <span class="bold-dark" id="stat-completion-pct">0%</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">COVERED SECTORS</span>
+                                <div class="exec-icon-circle amber">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-coverage">40</span>
+                                <span class="exec-tag amber">Urban &amp; Markets</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Jurisdiction</span>
+                                <span class="bold-green">Brgy 1–40 &amp; Markets</span>
                             </div>
                         </div>
                     </div>
@@ -1038,6 +932,7 @@
                                 <option value="ongoing">Ongoing</option>
                                 <option value="completed">Completed</option>
                                 <option value="delayed">Delayed</option>
+                                <option value="rescheduled">Rescheduled</option>
                             </select>
                         </div>
                     </div>
@@ -1060,305 +955,168 @@
                     </div>
                 </div>
                 </div>
+
+                <!-- Guided 1 -> 2 -> 3 Dispatch Console & Fleet Availability Board (Phases 3.3, 4.1, 4.2, 4.3) -->
+                <div class="module-card" id="guided-dispatch-panel" style="margin-top: 22px;">
+                    <div class="module-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <h3 class="module-card-title">Guided 1 &rarr; 2 &rarr; 3 Dispatch Decision Console</h3>
+                            <span class="module-card-subtitle">Historical DSS priority barangays, volume-to-trips calculator, and 1-Truck = 1-Driver availability board</span>
+                        </div>
+                        <button type="button" class="btn-secondary-pill" onclick="loadDispatchRecommendations(true)">Refresh DSS</button>
+                    </div>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px;">
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; color: #166534; text-transform: uppercase; margin-bottom: 8px;">Step 1: Priority Barangays (Need Pickup)</div>
+                            <div id="dss-priority-barangays" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; font-size:12.5px; color:var(--text-muted);">Loading priority barangays...</div>
+                        </div>
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; color: #1E40AF; text-transform: uppercase; margin-bottom: 8px;">Step 2: Volume &amp; Trips Needed</div>
+                            <div id="dss-volume-summary" style="font-size:12.5px; color:var(--text);">Loading capacity metrics...</div>
+                        </div>
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; color: #92400E; text-transform: uppercase; margin-bottom: 8px;">Step 3: Fleet &amp; Driver Availability Board</div>
+                            <div id="dss-fleet-readiness" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; font-size:12.5px; color:var(--text-muted);">Loading fleet readiness...</div>
+                        </div>
+                    </div>
+                </div>
             </section>
         </main>
     </div>
 
-    <!-- Create Dispatch & Decision Support Modal (Website Admin 2-Column DSS Builder) -->
+    <!-- Add/Edit Collection Route Modal (Website Admin Route Builder) -->
     <div id="route-modal" class="modal">
-        <div class="modal-content" style="max-width: 1020px; max-height: 92vh; overflow-y: auto;">
+        <div class="modal-content" style="max-width: 680px; max-height: 92vh; overflow-y: auto;">
             <div class="modal-header">
-                <div>
-                    <h3 id="route-modal-title" style="margin:0;">Create Dispatch</h3>
-                    <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Select barangay, purok, and schedule &mdash; the DSS ranks trucks from historical collection records before you confirm.</div>
-                </div>
+                <h3 id="route-modal-title">Create Collection Route</h3>
                 <span class="close-btn" onclick="closeRouteModal()">&times;</span>
             </div>
-            <form id="route-form" onsubmit="handleSaveCollectionRoute(event)" style="margin-top: 12px;">
+            <form id="route-form" onsubmit="handleSaveCollectionRoute(event)" style="margin-top: 10px;">
                 <input type="hidden" id="route-id">
-                <input type="hidden" id="route-parent-id">
-                <input type="hidden" id="route-cycle-number" value="1">
 
-                <div class="dss-create-grid">
-                    <!-- LEFT COLUMN: Dispatch Details & Anti-Duplication Validation -->
-                    <div class="dss-panel" style="display:flex; flex-direction:column; gap:10px;">
-                        <h4 style="margin:0 0 4px; font-size:14px;">Dispatch details</h4>
-
-                        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Route / Schedule Name *</label>
-                                <input type="text" id="route-name" class="form-control" placeholder="e.g. Barangay Carmen - Route A" value="Route A" required>
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Route Status *</label>
-                                <select id="route-status" class="form-control" required>
-                                    <option value="scheduled">Scheduled</option>
-                                    <option value="ongoing">Ongoing (On Route)</option>
-                                    <option value="completed">Completed</option>
-                                    <option value="delayed">Delayed</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- Barangay + Zone + Purok Ordered Stops -->
-                        <div style="background: var(--surface-alt); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);">
-                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
-                                <label style="margin: 0; font-weight: 700; color: var(--green-800); font-size:12.5px;">Barangay, Zone &amp; Purok Stops *</label>
-                                <span style="font-size: 11px; color: var(--text-muted);">Historical tons summed across stops</span>
-                            </div>
-                            <div id="route-stops-list" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;"></div>
-                            <div style="display: grid; grid-template-columns: 1.2fr 0.9fr 0.9fr auto; gap: 6px; align-items: center;">
-                                <select id="route-add-barangay-select" class="form-control" style="font-size:12px;">
-                                    <option value="">-- Barangay --</option>
-                                </select>
-                                <input type="text" id="route-add-stop-zone" class="form-control" style="font-size:12px;" placeholder="Zone (opt)">
-                                <input type="text" id="route-add-stop-purok" class="form-control" style="font-size:12px;" placeholder="Purok (opt)">
-                                <button type="button" class="btn" style="width: auto; background: #15803d; padding: 0 12px; height:36px; font-size:12px;" onclick="addStopToRouteModal()">+ Add</button>
-                            </div>
-                            <div style="display:flex; gap:6px; margin-top:6px;">
-                                <input type="text" id="route-add-custom-stop" class="form-control" style="flex:1; font-size:12px;" placeholder="Or type custom stop location...">
-                                <button type="button" class="btn" style="width: auto; background: var(--surface); color: var(--green-700); border: 1px solid var(--green-600); padding: 0 10px; font-size:12px;" onclick="quickAddNewBarangayFromSchedule('route')">+ New Barangay</button>
-                            </div>
-                        </div>
-
-                        <!-- Final Destination (Sanitary Landfill vs Centralized MRF) -->
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Final Destination *</label>
-                                <select id="route-destination-type" class="form-control" onchange="syncDestinationFromType()">
-                                    <option value="sanitary_landfill">Sanitary Landfill (Pagalungan)</option>
-                                    <option value="mrf">Centralized MRF (Dagong Zayas)</option>
-                                </select>
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Start Location *</label>
-                                <input type="text" id="route-start-location" class="form-control" value="CLENRO Central Depot" required oninput="recalculateRouteModalPreview()">
-                            </div>
-                        </div>
-                        <input type="hidden" id="route-end-location" value="Pagalungan Sanitary Landfill Facility">
-                        <div style="font-size:11px; color:var(--text-muted); margin-top:-4px;">
-                            Every route must end at a verified disposal point &mdash; trip cannot close without net tonnage verification.
-                        </div>
-
-                        <!-- Collection Date, Start Time, Expected Volume & Crew Members -->
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Collection Date *</label>
-                                <input type="date" id="route-date" class="form-control" required onchange="recalculateRouteModalPreview(); refreshCreateDispatchDss();">
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Start Time *</label>
-                                <input type="time" id="route-start-time" class="form-control" value="06:00" required oninput="recalculateRouteModalPreview()">
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Expected (t)</label>
-                                <input type="number" id="route-expected-tons" class="form-control" step="0.1" min="0.5" value="5.8" oninput="refreshCreateDispatchDss()">
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Crew</label>
-                                <input type="number" id="route-crew-size" class="form-control" min="1" max="15" value="3">
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Travel (m)</label>
-                                <input type="number" id="route-travel-mins" class="form-control" min="10" max="720" step="5" value="90" required oninput="recalculateRouteModalPreview()">
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Stop (m)</label>
-                                <input type="number" id="route-stop-mins" class="form-control" min="5" max="240" step="5" value="20" required oninput="updateAllStopsDurationInModal(this.value)">
-                            </div>
-                        </div>
-
-                        <!-- Decoupled Fleet & Driver Pool Summary -->
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:7px 10px; border-radius:8px; background:#f0fdf4; border:1px solid #bbf7d0; font-size:11.5px; color:#166534;">
-                            <span><strong>Decoupled Fleet &amp; Driver Pools:</strong> Select any available truck and pair with any on-duty driver.</span>
-                            <span id="schedule-pool-counts" style="font-weight:800;">0 Trucks Ready &bull; 0 Drivers Ready</span>
-                        </div>
-
-                        <!-- Truck & Driver Selection (Decoupled) -->
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Selected Truck (Fleet Pool) *</label>
-                                <select id="route-truck-id" class="form-control" required onchange="syncDriverFromSelectedTruck()">
-                                    <option value="">-- Select Available Truck --</option>
-                                </select>
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label>Assign Driver (Driver Pool) *</label>
-                                <select id="route-driver-id" class="form-control" required>
-                                    <option value="">-- Select Available Driver --</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div style="font-size:11px; color:var(--text-muted); margin-top:-4px;">
-                            Trucks and drivers are managed independently. Units or drivers already on an active trip are blocked.
-                        </div>
-
-                        <div id="dss-stop-summary-card" style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:12px;">
-                            <strong>Historical Route Summary:</strong> Evaluating selected stops...
-                        </div>
-
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label>Route Notes / Instructions</label>
-                            <textarea id="route-notes" class="form-control" rows="2" placeholder="Optional dispatch remarks or Cycle 2 reason..."></textarea>
-                        </div>
-                    </div>
-
-                    <!-- RIGHT COLUMN: DSS Truck Recommendation & Alternative Trucks -->
-                    <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div class="dss-panel">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                                <h4 style="margin:0; font-size:14px;">DSS truck recommendation</h4>
-                                <span id="dss-rec-records-pill" class="exec-tag green">0 historical records</span>
-                            </div>
-
-                            <div class="dss-rec-card" id="dss-recommended-card">
-                                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
-                                    <div>
-                                        <div style="font-size:10px; font-weight:800; color:#15803d; letter-spacing:0.5px;">RECOMMENDED TRUCK</div>
-                                        <div style="font-size:18px; font-weight:800; color:var(--text);" id="dss-rec-truck-plate">--</div>
-                                        <div style="font-size:12px; color:var(--text-muted);" id="dss-rec-truck-meta">Waiting for route stops...</div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <div style="font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">EXPECTED VOLUME</div>
-                                        <div style="font-size:20px; font-weight:800; color:var(--text);" id="dss-rec-expected-tons">0.0 t</div>
-                                        <div style="font-size:11.5px; font-weight:700; color:#15803d;" id="dss-rec-util-label">0% utilization</div>
-                                    </div>
-                                </div>
-                                <div class="dss-cap-bar-bg">
-                                    <div class="dss-cap-bar-fill" id="dss-rec-util-bar" style="width:0%;"></div>
-                                </div>
-                            </div>
-
-                            <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Historical basis</div>
-                            <ul id="dss-historical-basis-list" style="margin:0 0 10px; padding-left:18px; font-size:12px; color:var(--text-muted); display:flex; flex-direction:column; gap:4px;">
-                                <li>Select barangays to compute daily expected volume and best truck fit.</li>
-                            </ul>
-
-                            <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:9px 11px;">
-                                <div style="font-size:11.5px; font-weight:700; margin-bottom:2px;">Why this truck</div>
-                                <div id="dss-why-this-truck" style="font-size:12px; color:var(--text-muted);">--</div>
-                            </div>
-                        </div>
-
-                        <div class="dss-panel">
-                            <h4 style="margin:0 0 8px; font-size:14px;">Alternative trucks</h4>
-                            <div id="dss-alternative-trucks-list" style="display:flex; flex-direction:column; gap:7px; max-height:220px; overflow-y:auto;">
-                                <div style="font-size:12px; color:var(--text-muted);">Loading ranked fleet units...</div>
-                            </div>
-                        </div>
-
-                        <!-- Live Arrival Calculation Preview -->
-                        <div id="route-live-preview-box" style="background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
-                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                                <strong style="color: var(--green-700); font-size: 11.5px; text-transform: uppercase;">Calculated Arrival (Asia/Manila)</strong>
-                                <span id="preview-midnight-badge" style="display:none; background:#FEF3C7; color:#92400E; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:999px;">+1 day</span>
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size:11.5px; margin-bottom: 6px;">
-                                <div><span style="color:var(--text-muted);">Start:</span> <strong id="preview-start-time">6:00 AM</strong></div>
-                                <div><span style="color:var(--text-muted);">Travel:</span> <strong id="preview-travel-duration">1h 30m</strong></div>
-                                <div><span style="color:var(--text-muted);">Stops:</span> <strong id="preview-collection-duration">1h</strong></div>
-                                <div><span style="color:var(--text-muted);">ETA:</span> <strong id="preview-arrival-time" style="color:var(--green-700);">8:30 AM</strong></div>
-                            </div>
-                            <div id="preview-total-duration" style="display:none;"></div>
-                            <div id="preview-timeline-steps" style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--text-muted); max-height:90px; overflow-y:auto;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="route-form-error" style="display:none; padding:10px; border-radius:6px; background:#FEE2E2; color:#991B1B; font-size:12.5px; font-weight:600; margin:12px 0;"></div>
-
-                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; border-top:1px solid var(--border); padding-top:12px;">
-                    <button type="button" class="btn" style="width: auto; background: var(--surface-alt); color: var(--text); border:1px solid var(--border);" onclick="closeRouteModal()">Cancel</button>
-                    <button type="submit" id="route-save-btn" class="btn" style="width: auto; background: #15803d; font-weight:700;">Confirm &amp; Dispatch Route</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- QR Scan & Facility Arrival Verification Modal -->
-    <div id="qr-verify-modal" class="modal">
-        <div class="modal-content" style="max-width: 480px;">
-            <div class="modal-header">
-                <h3 style="margin:0;">QR Checkpoint &amp; MRF/Landfill Verification</h3>
-                <span class="close-btn" onclick="closeQrVerifyModal()">&times;</span>
-            </div>
-            <form id="qr-verify-form" onsubmit="handleQrVerifySubmit(event)">
-                <input type="hidden" id="qr-route-id">
-                <div class="form-group">
-                    <label>Workflow Stage *</label>
-                    <select id="qr-stage" class="form-control" onchange="toggleQrStageFields()">
-                        <option value="depot_departure">1. Truck QR Scan (Verify Departure at Depot)</option>
-                        <option value="barangay_arrival">2. Barangay QR Scan (Verify Arrival at Stop)</option>
-                        <option value="disposal_arrival">3. MRF / Landfill Verification &amp; Trip Completion</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Scanned QR Token / Plate / Location Code</label>
-                    <input type="text" id="qr-code-input" class="form-control" placeholder="e.g. KK-TRK-01-KAL101">
-                </div>
-                <div id="qr-disposal-fields" style="display:none;">
-                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-                        <div class="form-group">
-                            <label>Verified Net Weight (Tons) *</label>
-                            <input type="number" step="0.1" min="0.1" max="50" id="qr-net-weight" class="form-control" placeholder="e.g. 5.8">
-                        </div>
-                        <div class="form-group">
-                            <label>Destination Facility *</label>
-                            <select id="qr-dest-type" class="form-control">
-                                <option value="sanitary_landfill">Sanitary Landfill</option>
-                                <option value="mrf">Centralized MRF</option>
-                            </select>
-                        </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group">
+                        <label>Route Name / Identifier *</label>
+                        <input type="text" id="route-name" class="form-control" placeholder="e.g. Route A" value="Route A" required>
                     </div>
                     <div class="form-group">
-                        <label>WACS Primary Waste Category</label>
-                        <select id="qr-waste-type" class="form-control">
-                            <option value="Residual">Residual</option>
-                            <option value="Biodegradable">Biodegradable</option>
-                            <option value="Recyclable">Recyclable</option>
-                            <option value="Special Waste">Special Waste</option>
+                        <label>Route Status *</label>
+                        <select id="route-status" class="form-control" required>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="ongoing">Ongoing</option>
+                            <option value="completed">Completed</option>
+                            <option value="delayed">Delayed</option>
                         </select>
                     </div>
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
-                    <button type="button" class="btn" style="width:auto; background:var(--surface-alt); color:var(--text); border:1px solid var(--border);" onclick="closeQrVerifyModal()">Cancel</button>
-                    <button type="submit" class="btn" style="width:auto; background:#15803d;">Verify &amp; Save</button>
-                </div>
-            </form>
-        </div>
-    </div>
 
-    <!-- Emergency Monitoring Modal (Breakdown / 100% Full Capacity) -->
-    <div id="emergency-modal" class="modal">
-        <div class="modal-content" style="max-width: 460px;">
-            <div class="modal-header">
-                <h3 style="margin:0;">Emergency / Overload Monitoring</h3>
-                <span class="close-btn" onclick="closeEmergencyModal()">&times;</span>
-            </div>
-            <form id="emergency-form" onsubmit="handleEmergencySubmit(event)">
-                <input type="hidden" id="emergency-route-id">
-                <div class="form-group">
-                    <label>Incident Type *</label>
-                    <select id="emergency-type" class="form-control">
-                        <option value="full_capacity">Full Capacity (100% — Needs Cycle 2 Dispatch)</option>
-                        <option value="breakdown">Vehicle Breakdown (Needs Relief Dispatch)</option>
-                        <option value="missed_checkpoint">Missed Checkpoint Alert</option>
-                    </select>
+                <!-- Start Route and End Route -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group">
+                        <label>Start Route (Starting Location) *</label>
+                        <input type="text" id="route-start-location" class="form-control" placeholder="e.g. Dispatch Point" value="Dispatch Point" required oninput="recalculateRouteModalPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>End Route (Final Destination) *</label>
+                        <input type="text" id="route-end-location" class="form-control" placeholder="e.g. Waste Disposal Facility" value="Waste Disposal Facility" required oninput="recalculateRouteModalPreview()">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Current Truck Load (Tons, optional)</label>
-                    <input type="number" step="0.1" min="0" max="50" id="emergency-load-tons" class="form-control" placeholder="e.g. 5.0">
+
+                <!-- Ordered Barangay Collection Stops -->
+                <div class="form-group" style="background: var(--surface-alt); padding: 12px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 14px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                        <label style="margin: 0; font-weight: 700; color: var(--green-800);">Collection Stops (Ordered Sequence) *</label>
+                        <span style="font-size: 11.5px; color: var(--text-muted);">Arrange barangay stops in collection order</span>
+                    </div>
+                    <div id="route-stops-list" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;"></div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <select id="route-add-barangay-select" class="form-control" style="flex: 1; min-width: 170px;">
+                            <option value="">-- Select Barangay Stop --</option>
+                        </select>
+                        <input type="text" id="route-add-custom-stop" class="form-control" style="flex: 1; min-width: 170px;" placeholder="Or type custom stop name...">
+                        <button type="button" class="btn" style="width: auto; background: #15803d; padding: 0 14px;" onclick="addStopToRouteModal()">+ Add Stop</button>
+                        <button type="button" class="btn" style="width: auto; background: var(--surface); color: var(--green-700); border: 1px solid var(--green-600); padding: 0 12px;" onclick="quickAddNewBarangayFromSchedule('route')" title="Register a new barangay outside 1–40">+ New Barangay</button>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Incident Details / Field Notes *</label>
-                    <textarea id="emergency-notes" class="form-control" rows="3" required placeholder="e.g. Hydraulic leak reported or 100% full at Purok 4 with 2 stops remaining"></textarea>
+
+                <!-- Date, Starting Time, Travel Duration & Stop Collection Duration -->
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
+                    <div class="form-group">
+                        <label>Collection Date *</label>
+                        <input type="date" id="route-date" class="form-control" required onchange="recalculateRouteModalPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>Starting Time *</label>
+                        <input type="time" id="route-start-time" class="form-control" value="09:00" required oninput="recalculateRouteModalPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>Est. Travel (Mins) *</label>
+                        <input type="number" id="route-travel-mins" class="form-control" min="10" max="720" step="5" value="120" required oninput="recalculateRouteModalPreview()" title="e.g. 120 mins = 2 hours">
+                    </div>
+                    <div class="form-group">
+                        <label>Mins per Stop *</label>
+                        <input type="number" id="route-stop-mins" class="form-control" min="5" max="240" step="5" value="20" required oninput="updateAllStopsDurationInModal(this.value)" title="e.g. 20 mins x 3 stops = 1 hour collection duration">
+                    </div>
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
-                    <button type="button" class="btn" style="width:auto; background:var(--surface-alt); color:var(--text); border:1px solid var(--border);" onclick="closeEmergencyModal()">Cancel</button>
-                    <button type="submit" class="btn" style="width:auto; background:#dc2626;">Submit Alert to DSS Queue</button>
+
+                <!-- Assigned Truck and Driver -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group">
+                        <label>Assigned Garbage Truck *</label>
+                        <select id="route-truck-id" class="form-control" required onchange="syncDriverFromSelectedTruck()">
+                            <option value="">-- Select Garbage Truck --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Assigned Truck Driver *</label>
+                        <select id="route-driver-id" class="form-control">
+                            <option value="">-- Auto-Assign from Selected Truck --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Live Calculated Schedule & Route Timeline Preview -->
+                <div id="route-live-preview-box" style="background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                        <strong style="color: var(--green-700); font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px;">
+                            Automatic Schedule &amp; Arrival Time Calculation (Asia/Manila)
+                        </strong>
+                        <span id="preview-midnight-badge" style="display:none; background:#FEF3C7; color:#92400E; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px;">
+                            Crosses Midnight (+1 day)
+                        </span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; background: var(--surface); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
+                        <div>
+                            <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Starting Time</div>
+                            <div id="preview-start-time" style="font-size: 14px; font-weight: 800; color: var(--text);">9:00 AM</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Travel Duration</div>
+                            <div id="preview-travel-duration" style="font-size: 13.5px; font-weight: 700; color: var(--green-700);">2 hours</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Collection Duration</div>
+                            <div id="preview-collection-duration" style="font-size: 13.5px; font-weight: 700; color: var(--green-700);">1 hour</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Est. Arrival Time</div>
+                            <div id="preview-arrival-time" style="font-size: 14px; font-weight: 800; color: var(--green-600);">12:00 PM</div>
+                        </div>
+                    </div>
+                    <div style="font-size: 11.5px; font-weight: 700; color: var(--green-700); margin-bottom: 6px;">Calculated Route Timeline (<span id="preview-total-duration">3 hours</span> total):</div>
+                    <div id="preview-timeline-steps" style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text);"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Route Notes / Instructions</label>
+                    <textarea id="route-notes" class="form-control" rows="2" placeholder="Optional dispatch remarks or instructions for the assigned driver..."></textarea>
+                </div>
+
+                <div id="route-form-error" style="display:none; padding:10px; border-radius:6px; background:#FEE2E2; color:#991B1B; font-size:12.5px; font-weight:600; margin-bottom:12px;"></div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="btn" style="width: auto; background: var(--border); color: var(--text);" onclick="closeRouteModal()">Cancel</button>
+                    <button type="submit" id="route-save-btn" class="btn" style="width: auto; background: #15803d;">Save Collection Route</button>
                 </div>
             </form>
         </div>
@@ -1607,16 +1365,6 @@
             }
         }
 
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
         function formatTime12(timeStr) {
             if (!timeStr) return '';
             const parts = timeStr.split(':');
@@ -1641,6 +1389,8 @@
                 return '<span class="status-pill status-pill-blue"><span class="status-pill-dot"></span>Ongoing</span>';
             } else if (norm === 'delayed') {
                 return '<span class="status-pill status-pill-red"><span class="status-pill-dot"></span>Delayed</span>';
+            } else if (norm === 'rescheduled') {
+                return '<span class="status-pill status-pill-orange"><span class="status-pill-dot"></span>Rescheduled</span>';
             } else if (norm === 'cancelled') {
                 return '<span class="status-pill status-pill-gray"><span class="status-pill-dot"></span>Cancelled</span>';
             } else {
@@ -2174,7 +1924,7 @@
 
         async function loadRouteFormOptions() {
             try {
-                const res = await apiRequest('/collection-routes/options', 'GET', null, { fresh: true });
+                const res = await apiRequest('/collection-routes/options');
                 if (res && res.success) {
                     routeVehicles = res.vehicles || [];
                     routePersonnel = res.personnel || [];
@@ -2204,7 +1954,30 @@
                 ];
             }
 
-            renderRouteSelectOptions(null);
+            const truckSelect = document.getElementById('route-truck-id');
+            if (truckSelect) {
+                truckSelect.innerHTML = '<option value="">-- Select Garbage Truck --</option>';
+                routeVehicles.forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.textContent = `${v.truck_number} (${v.plate_number}) — Driver: ${v.driver_name || 'Assigned'}`;
+                    truckSelect.appendChild(opt);
+                });
+                if (routeVehicles.length > 0) {
+                    truckSelect.value = routeVehicles[0].id;
+                }
+            }
+
+            const driverSelect = document.getElementById('route-driver-id');
+            if (driverSelect) {
+                driverSelect.innerHTML = '<option value="">-- Auto-Assign from Selected Truck --</option>';
+                routePersonnel.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = `${p.name} (${p.email || 'Personnel'})`;
+                    driverSelect.appendChild(opt);
+                });
+            }
 
             const stopBrgySelect = document.getElementById('route-add-barangay-select');
             if (stopBrgySelect) {
@@ -2251,242 +2024,13 @@
             });
         }
 
-        let lastDssResult = null;
-        let dssFetchTimer = null;
-
-        function syncDestinationFromType() {
-            const destType = document.getElementById('route-destination-type')?.value || 'sanitary_landfill';
-            const endInput = document.getElementById('route-end-location');
-            if (endInput) {
-                endInput.value = destType === 'mrf'
-                    ? 'Centralized MRF (Dagong Zayas)'
-                    : 'Pagalungan Sanitary Landfill Facility';
-            }
-            recalculateRouteModalPreview();
-        }
-
-        function refreshCreateDispatchDss(immediate = false) {
-            if (dssFetchTimer) clearTimeout(dssFetchTimer);
-            const run = async () => {
-                const stops = modalRouteStops
-                    .map(s => String(s.name || '').trim())
-                    .filter(Boolean);
-                const dateVal = document.getElementById('route-date')?.value || getManilaTodayYmd();
-                const expectedEl = document.getElementById('route-expected-tons');
-                const customExpected = parseFloat(expectedEl?.value || '');
-                try {
-                    const qs = stops.map(s => `stops[]=${encodeURIComponent(s)}`).join('&');
-                    const url = `/dispatch/recommendations?date=${encodeURIComponent(dateVal)}${qs ? '&' + qs : ''}`;
-                    const res = await apiRequest(url);
-                    if (res && res.success) {
-                        lastDssResult = res;
-                        const dss = res.route_dss || {};
-                        if (expectedEl && document.activeElement !== expectedEl && dss.expected_total_tons > 0) {
-                            expectedEl.value = Number(dss.expected_total_tons).toFixed(1);
-                        }
-                        renderCreateDispatchDssPanel(dss, Number.isFinite(customExpected) && customExpected > 0 && document.activeElement === expectedEl ? customExpected : dss.expected_total_tons);
-                    }
-                } catch (err) {
-                    renderCreateDispatchDssFallback(stops);
-                }
-            };
-            if (immediate) {
-                run();
-            } else {
-                dssFetchTimer = setTimeout(run, 180);
-            }
-        }
-
-        function renderCreateDispatchDssFallback(stops) {
-            const sumCard = document.getElementById('dss-stop-summary-card');
-            if (sumCard) {
-                sumCard.innerHTML = `<strong>Historical Route Summary:</strong> ${stops.length} stop(s) selected &mdash; live DSS awaiting API sync.`;
-            }
-        }
-
-        function selectDssTruck(truckId) {
-            const truckSelect = document.getElementById('route-truck-id');
-            if (!truckSelect) return;
-            const opt = Array.from(truckSelect.options).find(o => String(o.value) === String(truckId));
-            if (!opt || opt.disabled) {
-                if (typeof showToast === 'function') showToast('This truck is currently unavailable or assigned to an active route.', 'warning');
-                return;
-            }
-            truckSelect.value = String(truckId);
-            syncDriverFromSelectedTruck();
-            if (lastDssResult && lastDssResult.route_dss) {
-                renderCreateDispatchDssPanel(lastDssResult.route_dss, Number(document.getElementById('route-expected-tons')?.value || 0));
-            }
-        }
-
-        function renderCreateDispatchDssPanel(dss, expectedTonsOverride) {
-            const expectedTons = Number(expectedTonsOverride || dss.expected_total_tons || 0);
-            const rec = dss.recommended_truck || null;
-            const alts = Array.isArray(dss.alternative_trucks) ? dss.alternative_trucks : [];
-            const stopsInfo = Array.isArray(dss.stops) ? dss.stops : [];
-
-            const recRecordsEl = document.getElementById('dss-rec-records-pill');
-            if (recRecordsEl) recRecordsEl.textContent = `${Number(dss.historical_records_count || 0)} historical records`;
-
-            const sumCard = document.getElementById('dss-stop-summary-card');
-            if (sumCard) {
-                const stopBreakdown = stopsInfo.length
-                    ? stopsInfo.map(s => `${escapeHtml(s.barangay_name || s.name)} (${Number(s.historical_daily_tons || 0).toFixed(1)}t)`).join(' + ')
-                    : 'No stops selected';
-                const cycleWarn = dss.requires_second_cycle
-                    ? `<div style="margin-top:4px; color:#b45309; font-weight:700;">Overload alert: +${Number(dss.overflow_tons || 0).toFixed(1)}t exceeds single-trip capacity &mdash; Cycle 2 dispatch will be enabled if needed.</div>`
-                    : '';
-                sumCard.innerHTML = `<div><strong>Historical Tonnage Basis:</strong> ${stopBreakdown} = <strong>${expectedTons.toFixed(1)} t/day</strong></div>${cycleWarn}`;
-            }
-
-            const plateEl = document.getElementById('dss-rec-truck-plate');
-            const metaEl = document.getElementById('dss-rec-truck-meta');
-            const volEl = document.getElementById('dss-rec-expected-tons');
-            const utilLabelEl = document.getElementById('dss-rec-util-label');
-            const utilBarEl = document.getElementById('dss-rec-util-bar');
-            const basisList = document.getElementById('dss-historical-basis-list');
-            const whyEl = document.getElementById('dss-why-this-truck');
-
-            if (volEl) volEl.textContent = `${expectedTons.toFixed(1)} t`;
-
-            if (rec) {
-                const util = Number(rec.utilization_pct || 0);
-                if (plateEl) plateEl.textContent = `${rec.plate_number || rec.truck_number} (${rec.truck_number})`;
-                if (metaEl) metaEl.textContent = `${rec.truck_type || 'Compactor'} \u2022 ${Number(rec.capacity_tons || 4).toFixed(1)} t capacity${rec.last_maintenance_date ? ' \u2022 last maint ' + rec.last_maintenance_date : ''}`;
-                if (utilLabelEl) {
-                    utilLabelEl.textContent = `${util}% utilization`;
-                    utilLabelEl.style.color = util > 100 ? '#dc2626' : '#15803d';
-                }
-                if (utilBarEl) {
-                    utilBarEl.style.width = `${Math.min(100, util)}%`;
-                    utilBarEl.style.background = util > 100 ? '#dc2626' : (util > 85 ? '#d97706' : '#15803d');
-                }
-                if (basisList) {
-                    const basis = Array.isArray(rec.historical_basis) ? rec.historical_basis : [];
-                    basisList.innerHTML = basis.length
-                        ? basis.map(b => `<li>${escapeHtml(b)}</li>`).join('')
-                        : `<li>Aggregated historical average: ${expectedTons.toFixed(1)} t across selected stops.</li>`;
-                }
-                if (whyEl) {
-                    whyEl.textContent = rec.why_this_truck || `${rec.truck_number} (${Number(rec.capacity_tons || 4).toFixed(1)} t) covers ${expectedTons.toFixed(1)} t at ${util}% utilization.`;
-                }
-            } else {
-                if (plateEl) plateEl.textContent = 'No Eligible Unit';
-                if (metaEl) metaEl.textContent = 'All matching units are currently On Route, Under Maintenance, or Uncommissioned.';
-                if (utilLabelEl) utilLabelEl.textContent = '0% utilization';
-                if (utilBarEl) utilBarEl.style.width = '0%';
-                if (whyEl) whyEl.textContent = 'Free an assigned truck or check fleet status in Monitor Truck before dispatching.';
-            }
-
-            const altsList = document.getElementById('dss-alternative-trucks-list');
-            if (altsList) {
-                const selectedTruckId = document.getElementById('route-truck-id')?.value;
-                if (!alts.length) {
-                    altsList.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">No fleet units loaded.</div>';
-                } else {
-                    altsList.innerHTML = alts.map(t => {
-                        const tId = t.truck_id ?? t.id;
-                        const isSelectable = Boolean(t.selectable ?? t.is_selectable);
-                        const isSelected = String(selectedTruckId) === String(tId);
-                        const statusColor = t.status === 'available' ? '#15803d' : (t.status === 'maintenance' ? '#d97706' : '#64748b');
-                        const statusLabel = t.status_badge || (t.status === 'available' ? 'Available' : (t.status === 'on_route' ? 'Assigned / On Route' : (t.status === 'maintenance' ? 'Under Maintenance' : 'Uncommissioned')));
-                        const util = Number(t.utilization_pct || 0);
-                        const actionBtn = isSelectable
-                            ? `<button type="button" class="btn-sm ${isSelected ? 'btn-primary-pill' : 'btn-outline-action'}" style="flex-shrink:0;" onclick="selectDssTruck(${tId})">${isSelected ? 'Selected' : 'Select'}</button>`
-                            : `<button type="button" class="btn-sm btn-outline-action" disabled style="flex-shrink:0; opacity:0.55; cursor:not-allowed;">Unavailable</button>`;
-                        return `
-                            <div class="dss-alt-row ${isSelected ? 'selected' : ''}">
-                                <div style="min-width:0; flex:1;">
-                                    <div style="font-size:12.5px; font-weight:700; color:var(--text);">
-                                        ${escapeHtml(t.plate_number || t.truck_number)} <span style="font-weight:500; color:var(--text-muted);">&bull; ${escapeHtml(t.truck_type)} \u2022 ${Number(t.capacity_tons || 4).toFixed(1)} t</span>
-                                    </div>
-                                    <div style="font-size:11px; margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                        <span style="color:${statusColor}; font-weight:700;">&bull; ${escapeHtml(statusLabel)}</span>
-                                        <span style="color:${util > 100 ? '#dc2626' : 'var(--text-muted)'}; font-weight:600;">${util}% utilization</span>
-                                        ${t.warning ? `<span style="color:#b45309;">${escapeHtml(t.warning)}</span>` : ''}
-                                    </div>
-                                </div>
-                                ${actionBtn}
-                            </div>
-                        `;
-                    }).join('');
-                }
-            }
-        }
-
-        function renderRouteSelectOptions(editingRouteId = null) {
-            const truckSelect = document.getElementById('route-truck-id');
-            const orderedVehicles = [...(routeVehicles || [])].sort((a, b) => {
-                const aAvail = (a.status === 'available' && !a.has_active_route) ? 0 : 1;
-                const bAvail = (b.status === 'available' && !b.has_active_route) ? 0 : 1;
-                if (aAvail !== bAvail) return aAvail - bAvail;
-                return Number(b.id || 0) - Number(a.id || 0);
-            });
-            let readyTrucksCount = 0;
-
-            if (truckSelect) {
-                const prev = truckSelect.value;
-                truckSelect.innerHTML = '<option value="">-- Select Available Truck --</option>';
-                orderedVehicles.forEach(v => {
-                    const effSt = String(v.effective_status || v.status || 'available').toLowerCase();
-                    const isSameRoute = editingRouteId && v.active_route_id && String(v.active_route_id) === String(editingRouteId);
-                    const isToDispatch = !isSameRoute && effSt === 'to_dispatch';
-                    const isOnRoute = !isSameRoute && (effSt === 'on_route' || effSt === 'delayed' || (Boolean(v.has_active_route) && !isToDispatch));
-                    const isDown = (effSt === 'maintenance' || effSt === 'inactive');
-                    const disabled = isToDispatch || isOnRoute || (isDown && !isSameRoute);
-                    if (!disabled) readyTrucksCount++;
-                    const opt = document.createElement('option');
-                    opt.value = v.id;
-                    opt.disabled = disabled;
-                    const capVal = Number(v.capacity_tons || 0);
-                    const capLabel = capVal > 0 ? `${capVal.toFixed(1)}t` : '';
-                    const typeShort = String(v.truck_type || 'Truck').split(' (')[0];
-                    const busyTag = isToDispatch
-                        ? ` [To Dispatch: ${v.active_route_trip_code || v.active_route_name || 'Assigned'}]`
-                        : (isOnRoute
-                            ? ` [On Route: ${v.active_route_trip_code || v.active_route_name || 'Active'}]`
-                            : (isDown ? ` [${effSt === 'maintenance' ? 'Maintenance' : 'Uncommissioned'}]` : ' [Available]'));
-                    opt.textContent = `${v.truck_number} (${v.plate_number}) \u2022 ${typeShort}${capLabel ? ' \u00B7 ' + capLabel : ''}${busyTag}`;
-                    truckSelect.appendChild(opt);
-                });
-                if (prev) truckSelect.value = prev;
-            }
-
-            const driverSelect = document.getElementById('route-driver-id');
-            let readyDriversCount = 0;
-            if (driverSelect) {
-                const prevD = driverSelect.value;
-                driverSelect.innerHTML = '<option value="">-- Select Available Driver --</option>';
-                const orderedPersonnel = [...(routePersonnel || [])].sort((a, b) => {
-                    const aBusy = Boolean(a.has_active_route) ? 1 : 0;
-                    const bBusy = Boolean(b.has_active_route) ? 1 : 0;
-                    if (aBusy !== bBusy) return aBusy - bBusy;
-                    return String(a.name || '').localeCompare(String(b.name || ''));
-                });
-                orderedPersonnel.forEach(p => {
-                    const isSameRoute = editingRouteId && p.active_route_id && String(p.active_route_id) === String(editingRouteId);
-                    const isBusy = !isSameRoute && Boolean(p.has_active_route);
-                    if (!isBusy) readyDriversCount++;
-                    const opt = document.createElement('option');
-                    opt.value = p.id;
-                    opt.disabled = isBusy;
-                    const busyTag = isBusy ? ` [Busy: ${p.active_route_name || 'Active Trip'}]` : ' [On Duty / Ready]';
-                    opt.textContent = `${p.name}${busyTag}`;
-                    driverSelect.appendChild(opt);
-                });
-                if (prevD) driverSelect.value = prevD;
-            }
-
-            const poolCountsEl = document.getElementById('schedule-pool-counts');
-            if (poolCountsEl) {
-                poolCountsEl.textContent = `${readyTrucksCount} Truck${readyTrucksCount === 1 ? '' : 's'} Ready \u2022 ${readyDriversCount} Driver${readyDriversCount === 1 ? '' : 's'} Ready`;
-            }
-        }
-
         function syncDriverFromSelectedTruck() {
-            // Decoupled Truck & Driver pools: changing the truck does not overwrite the selected driver.
-            if (lastDssResult && lastDssResult.route_dss) {
-                renderCreateDispatchDssPanel(lastDssResult.route_dss, Number(document.getElementById('route-expected-tons')?.value || 0));
+            const truckId = document.getElementById('route-truck-id')?.value;
+            const driverSelect = document.getElementById('route-driver-id');
+            if (!truckId || !driverSelect) return;
+            const matched = routeVehicles.find(v => String(v.id) === String(truckId));
+            if (matched && matched.driver_id) {
+                driverSelect.value = matched.driver_id;
             }
         }
 
@@ -2495,45 +2039,32 @@
             if (!container) return;
 
             container.innerHTML = modalRouteStops.map((stop, idx) => `
-                <div class="dss-stop-row">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green-600); color: #fff; font-size: 11px; font-weight: 700;">
+                <div style="display: flex; align-items: center; gap: 8px; background: var(--surface); padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border);">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--green-600); color: #fff; font-size: 11.5px; font-weight: 700; flex-shrink: 0;">
                         ${idx + 1}
                     </span>
-                    <input type="text" class="form-control" style="height: 30px; padding: 4px 8px; font-size: 12px; font-weight: 600;"
+                    <input type="text" class="form-control" style="flex: 1; height: 32px; padding: 4px 8px; font-size: 13px; font-weight: 600;"
                            value="${escapeHtml(stop.name)}"
                            oninput="updateStopNameInModal(${idx}, this.value)">
-                    <input type="text" class="form-control" style="height: 30px; padding: 4px 6px; font-size: 11.5px;"
-                           placeholder="Zone" value="${escapeHtml(stop.zone_name || '')}"
-                           oninput="updateStopMetaInModal(${idx}, 'zone_name', this.value)">
-                    <input type="text" class="form-control" style="height: 30px; padding: 4px 6px; font-size: 11.5px;"
-                           placeholder="Purok" value="${escapeHtml(stop.purok || '')}"
-                           oninput="updateStopMetaInModal(${idx}, 'purok', this.value)">
-                    <input type="number" class="form-control" style="height: 30px; padding: 3px 4px; font-size: 11.5px; text-align: center;"
-                           min="5" max="240" value="${Number(stop.duration_minutes) || 20}"
-                           oninput="updateSingleStopDurationInModal(${idx}, this.value)" title="Minutes at this stop">
-                    <div style="display:inline-flex; gap:3px;">
-                        <button type="button" class="cal-nav-btn" style="width: 25px; height: 25px;" onclick="moveRouteStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up">&uarr;</button>
-                        <button type="button" class="cal-nav-btn" style="width: 25px; height: 25px;" onclick="moveRouteStop(${idx}, 1)" ${idx === modalRouteStops.length - 1 ? 'disabled' : ''} title="Move Down">&darr;</button>
-                        <button type="button" class="cal-nav-btn" style="width: 25px; height: 25px; color: #DC2626; border-color: #FECACA;" onclick="removeRouteStop(${idx})" title="Remove Stop">&times;</button>
+                    <div style="display: flex; align-items: center; gap: 4px;">
+                        <input type="number" class="form-control" style="width: 64px; height: 32px; padding: 4px 6px; font-size: 12px; text-align: center;"
+                               min="5" max="240" value="${Number(stop.duration_minutes) || 20}"
+                               oninput="updateSingleStopDurationInModal(${idx}, this.value)" title="Minutes at this stop">
+                        <span style="font-size: 11px; color: var(--text-muted);">mins</span>
                     </div>
+                    <button type="button" class="cal-nav-btn" style="width: 28px; height: 28px;" onclick="moveRouteStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up">&uarr;</button>
+                    <button type="button" class="cal-nav-btn" style="width: 28px; height: 28px;" onclick="moveRouteStop(${idx}, 1)" ${idx === modalRouteStops.length - 1 ? 'disabled' : ''} title="Move Down">&darr;</button>
+                    <button type="button" class="cal-nav-btn" style="width: 28px; height: 28px; color: #DC2626; border-color: #FECACA;" onclick="removeRouteStop(${idx})" title="Remove Stop">&times;</button>
                 </div>
             `).join('');
 
             recalculateRouteModalPreview();
-            refreshCreateDispatchDss();
         }
 
         function updateStopNameInModal(idx, val) {
             if (modalRouteStops[idx]) {
                 modalRouteStops[idx].name = val;
                 recalculateRouteModalPreview();
-                refreshCreateDispatchDss();
-            }
-        }
-
-        function updateStopMetaInModal(idx, field, val) {
-            if (modalRouteStops[idx]) {
-                modalRouteStops[idx][field] = val.trim();
             }
         }
 
@@ -2553,53 +2084,16 @@
         function addStopToRouteModal() {
             const brgySelect = document.getElementById('route-add-barangay-select');
             const customInput = document.getElementById('route-add-custom-stop');
-            const zoneInput = document.getElementById('route-add-stop-zone');
-            const purokInput = document.getElementById('route-add-stop-purok');
             const defaultMins = Math.max(5, parseInt(document.getElementById('route-stop-mins')?.value, 10) || 20);
 
             const nameToAdd = (customInput?.value || '').trim() || (brgySelect?.value || '').trim();
-            const zoneToAdd = (zoneInput?.value || '').trim();
-            const purokToAdd = (purokInput?.value || '').trim();
-
             if (!nameToAdd) {
                 if (typeof showToast === 'function') showToast('Please select a Barangay or enter a collection stop name.', 'warning');
                 return;
             }
-
-            // Anti-duplication: prevent duplicate barangay unless a distinct Purok is specified; also prevent duplicate Purok or Zone inside the same route.
-            const normName = nameToAdd.toLowerCase();
-            const normZone = zoneToAdd.toLowerCase();
-            const normPurok = purokToAdd.toLowerCase();
-
-            const duplicateStop = modalRouteStops.find(s => {
-                const sName = String(s.name || '').trim().toLowerCase();
-                const sZone = String(s.zone_name || '').trim().toLowerCase();
-                const sPurok = String(s.purok || '').trim().toLowerCase();
-                if (sName === normName) {
-                    if (!normPurok || !sPurok || normPurok === sPurok) return true;
-                }
-                if (normZone && sZone === normZone) return true;
-                return false;
-            });
-
-            if (duplicateStop) {
-                if (typeof showToast === 'function') {
-                    showToast(`Duplicate blocked: "${nameToAdd}"${purokToAdd ? ' (' + purokToAdd + ')' : ''} or zone "${zoneToAdd}" is already included in this route. Specify a distinct Purok for multi-route barangays like Carmen.`, 'warning');
-                }
-                return;
-            }
-
-            modalRouteStops.push({
-                name: nameToAdd,
-                zone_name: zoneToAdd || null,
-                purok: purokToAdd || null,
-                duration_minutes: defaultMins,
-                status: 'pending'
-            });
+            modalRouteStops.push({ name: nameToAdd, duration_minutes: defaultMins, status: 'pending' });
             if (customInput) customInput.value = '';
             if (brgySelect) brgySelect.value = '';
-            if (zoneInput) zoneInput.value = '';
-            if (purokInput) purokInput.value = '';
             renderRouteModalStops();
         }
 
@@ -2665,85 +2159,54 @@
             }
         }
 
-        async function openRouteModal(prefillStops = null, cycleOptions = null) {
+        function openRouteModal() {
             document.getElementById('route-id').value = '';
-            document.getElementById('route-parent-id').value = cycleOptions?.parentId || '';
-            document.getElementById('route-cycle-number').value = cycleOptions?.cycleNumber || '1';
-            document.getElementById('route-modal-title').textContent = cycleOptions?.title || 'Create Dispatch (DSS)';
-            document.getElementById('route-name').value = cycleOptions?.routeName || 'Route A';
+            document.getElementById('route-modal-title').textContent = 'Create Collection Route';
+            document.getElementById('route-name').value = 'Route A';
             document.getElementById('route-status').value = 'scheduled';
-            const destSelect = document.getElementById('route-destination-type');
-            if (destSelect) destSelect.value = cycleOptions?.destinationType || 'sanitary_landfill';
-            document.getElementById('route-start-location').value = 'CLENRO Central Depot';
-            syncDestinationFromType();
-            document.getElementById('route-date').value = cycleOptions?.collectionDate || getManilaTodayYmd();
-            document.getElementById('route-start-time').value = cycleOptions?.startTime || '06:00';
-            document.getElementById('route-travel-mins').value = '90';
+            document.getElementById('route-start-location').value = 'Dispatch Point';
+            document.getElementById('route-end-location').value = 'Waste Disposal Facility';
+            document.getElementById('route-date').value = getManilaTodayYmd();
+            document.getElementById('route-start-time').value = '09:00';
+            document.getElementById('route-travel-mins').value = '120';
             document.getElementById('route-stop-mins').value = '20';
-            document.getElementById('route-expected-tons').value = cycleOptions?.expectedTons ? Number(cycleOptions.expectedTons).toFixed(1) : '5.8';
-            document.getElementById('route-crew-size').value = cycleOptions?.crewSize || '3';
-            document.getElementById('route-notes').value = cycleOptions?.notes || '';
+            document.getElementById('route-notes').value = '';
             const errEl = document.getElementById('route-form-error');
             if (errEl) errEl.style.display = 'none';
 
-            modalRouteStops = Array.isArray(prefillStops) && prefillStops.length
-                ? prefillStops
-                : [
-                    { name: 'Barangay 1', duration_minutes: 20, status: 'pending' },
-                    { name: 'Barangay 2', duration_minutes: 20, status: 'pending' },
-                    { name: 'Barangay 3', duration_minutes: 20, status: 'pending' }
-                ];
-
-            document.getElementById('route-modal').classList.add('active');
-            try {
-                if (typeof loadRouteFormOptions === 'function') {
-                    await loadRouteFormOptions();
-                }
-            } catch (e) {}
-
-            renderRouteSelectOptions(null);
-            const firstAvailableTruck = routeVehicles.find(v => !v.has_active_route && v.status === 'available')
-                || routeVehicles.find(v => !v.has_active_route && v.status !== 'on_route' && v.status !== 'maintenance' && v.status !== 'inactive');
-            const firstAvailableDriver = routePersonnel.find(p => !p.has_active_route);
-
-            document.getElementById('route-truck-id').value = firstAvailableTruck ? String(firstAvailableTruck.id) : '';
-            document.getElementById('route-driver-id').value = firstAvailableDriver ? String(firstAvailableDriver.id) : '';
+            modalRouteStops = [
+                { name: 'Barangay 1', duration_minutes: 20, status: 'pending' },
+                { name: 'Barangay 2', duration_minutes: 20, status: 'pending' },
+                { name: 'Barangay 3', duration_minutes: 20, status: 'pending' }
+            ];
+            if (routeVehicles.length > 0) {
+                document.getElementById('route-truck-id').value = routeVehicles[0].id;
+                syncDriverFromSelectedTruck();
+            }
             renderRouteModalStops();
-            refreshCreateDispatchDss(true);
+            document.getElementById('route-modal').classList.add('active');
         }
 
         function closeRouteModal() {
             document.getElementById('route-modal').classList.remove('active');
         }
 
-        async function editCollectionRoute(id) {
+        function editCollectionRoute(id) {
             const route = recentReportsData.find(r => String(r.id) === String(id));
             if (!route) return;
 
             document.getElementById('route-id').value = route.id;
-            document.getElementById('route-parent-id').value = route.parent_route_id || '';
-            document.getElementById('route-cycle-number').value = route.cycle_number || '1';
-            document.getElementById('route-modal-title').textContent = `Edit Dispatch Route #${route.id}`;
+            document.getElementById('route-modal-title').textContent = `Edit Collection Route #${route.id}`;
             document.getElementById('route-name').value = route.route_name || `Route #${route.id}`;
             document.getElementById('route-status').value = (route.status === 'in_progress' ? 'ongoing' : (route.status || 'scheduled'));
-            const destSelect = document.getElementById('route-destination-type');
-            if (destSelect) destSelect.value = route.destination_type || (String(route.end_location || '').toLowerCase().includes('mrf') ? 'mrf' : 'sanitary_landfill');
-            document.getElementById('route-start-location').value = route.start_location || 'CLENRO Central Depot';
-            document.getElementById('route-end-location').value = route.end_location || 'Pagalungan Sanitary Landfill Facility';
+            document.getElementById('route-start-location').value = route.start_location || 'Dispatch Point';
+            document.getElementById('route-end-location').value = route.end_location || 'Waste Disposal Facility';
             document.getElementById('route-date').value = route.collection_date ? String(route.collection_date).substring(0, 10) : getManilaTodayYmd();
-            document.getElementById('route-start-time').value = route.start_time ? String(route.start_time).substring(0, 5) : '06:00';
+            document.getElementById('route-start-time').value = route.start_time ? String(route.start_time).substring(0, 5) : '09:00';
             document.getElementById('route-travel-mins').value = route.travel_duration_minutes || Math.round((Number(route.distance_km) || 30) * 4);
             document.getElementById('route-stop-mins').value = route.stop_duration_minutes || 20;
-            document.getElementById('route-expected-tons').value = route.expected_tonnage ? Number(route.expected_tonnage).toFixed(1) : '5.8';
-            document.getElementById('route-crew-size').value = route.crew_size || '3';
             document.getElementById('route-notes').value = route.notes || '';
 
-            document.getElementById('route-modal').classList.add('active');
-            try {
-                await loadRouteFormOptions();
-            } catch (e) {}
-
-            renderRouteSelectOptions(route.id);
             if (route.truck_id || route.assigned_vehicle?.id) {
                 document.getElementById('route-truck-id').value = route.truck_id || route.assigned_vehicle.id;
             }
@@ -2754,8 +2217,6 @@
             if (Array.isArray(route.collection_stops) && route.collection_stops.length > 0) {
                 modalRouteStops = route.collection_stops.map(s => ({
                     name: typeof s === 'string' ? s : (s.name || s.location_name || 'Stop'),
-                    zone_name: typeof s === 'object' ? (s.zone_name || '') : '',
-                    purok: typeof s === 'object' ? (s.purok || '') : '',
                     duration_minutes: Number(s.duration_minutes) || Number(route.stop_duration_minutes) || 20,
                     status: s.status || 'pending',
                     completed_at: s.completed_at || null,
@@ -2774,7 +2235,6 @@
             if (errEl) errEl.style.display = 'none';
 
             renderRouteModalStops();
-            refreshCreateDispatchDss(true);
             document.getElementById('route-modal').classList.add('active');
         }
 
@@ -2788,105 +2248,35 @@
             if (errEl) errEl.style.display = 'none';
 
             const id = document.getElementById('route-id').value;
-            const parentRouteId = document.getElementById('route-parent-id')?.value || '';
-            const cycleNumber = Math.max(1, parseInt(document.getElementById('route-cycle-number')?.value || '1', 10));
             const routeName = document.getElementById('route-name').value.trim();
             const status = document.getElementById('route-status').value;
-            const destinationType = document.getElementById('route-destination-type')?.value || 'sanitary_landfill';
             const startLocation = document.getElementById('route-start-location').value.trim();
             const endLocation = document.getElementById('route-end-location').value.trim();
             const collectionDate = document.getElementById('route-date').value;
             const startTime = document.getElementById('route-start-time').value;
-            const travelMins = parseInt(document.getElementById('route-travel-mins').value, 10) || 90;
+            const travelMins = parseInt(document.getElementById('route-travel-mins').value, 10) || 120;
             const stopMins = parseInt(document.getElementById('route-stop-mins').value, 10) || 20;
-            const expectedTonnage = parseFloat(document.getElementById('route-expected-tons')?.value || '0') || 0;
-            const crewSize = Math.max(1, parseInt(document.getElementById('route-crew-size')?.value || '3', 10));
             const truckId = document.getElementById('route-truck-id').value;
             const driverId = document.getElementById('route-driver-id').value;
             const notes = document.getElementById('route-notes').value.trim();
 
-            const showFormErr = (msg) => {
-                if (errEl) {
-                    errEl.textContent = msg;
-                    errEl.style.display = 'block';
-                }
-                if (typeof showToast === 'function') showToast(msg, 'error');
-            };
-
             const validStops = modalRouteStops
-                .map(s => ({
-                    ...s,
-                    name: String(s.name || '').trim(),
-                    zone_name: s.zone_name ? String(s.zone_name).trim() : null,
-                    purok: s.purok ? String(s.purok).trim() : null
-                }))
+                .map(s => ({ ...s, name: String(s.name || '').trim() }))
                 .filter(s => s.name.length > 0);
 
-            if (!truckId || !driverId) {
-                showFormErr('Please select both an Available Truck and an Available Driver independently.');
-                return;
-            }
             if (!startLocation || !endLocation) {
-                showFormErr('Both Start Location and Final Destination are required.');
+                if (errEl) {
+                    errEl.textContent = 'Both Start Route and End Route locations are required.';
+                    errEl.style.display = 'block';
+                }
                 return;
             }
             if (validStops.length === 0) {
-                showFormErr('Please add at least one Barangay Collection Stop.');
+                if (errEl) {
+                    errEl.textContent = 'Please add at least one Barangay Collection Stop.';
+                    errEl.style.display = 'block';
+                }
                 return;
-            }
-
-            // Anti-duplication check inside stops list
-            const seenKeys = new Set();
-            const seenZones = new Set();
-            for (const st of validStops) {
-                const key = `${st.name.toLowerCase()}::${(st.purok || '').toLowerCase()}`;
-                if (seenKeys.has(key)) {
-                    showFormErr(`Duplicate Barangay/Purok stop detected: "${st.name}"${st.purok ? ' (' + st.purok + ')' : ''}.`);
-                    return;
-                }
-                seenKeys.add(key);
-                if (st.zone_name) {
-                    const zk = st.zone_name.toLowerCase();
-                    if (seenZones.has(zk)) {
-                        showFormErr(`Duplicate Zone detected in stops: "${st.zone_name}".`);
-                        return;
-                    }
-                    seenZones.add(zk);
-                }
-            }
-
-            // Anti-duplication check for already assigned Driver or overlapping Schedule (unless Cycle 2+)
-            if (driverId) {
-                const driverBusy = routePersonnel.find(p =>
-                    String(p.id) === String(driverId) &&
-                    p.has_active_route &&
-                    (!id || String(p.active_route_id) !== String(id))
-                );
-                if (driverBusy) {
-                    showFormErr(`Driver "${driverBusy.name}" is already assigned to active route "${driverBusy.active_route_name || 'On Route'}". Duplicate driver assignments are blocked.`);
-                    return;
-                }
-            }
-            if (cycleNumber === 1 && Array.isArray(recentReportsData)) {
-                const stopKeySet = new Set(validStops.map(s => `${s.name.toLowerCase()}::${(s.purok || '').toLowerCase()}`));
-                const dupRoute = recentReportsData.find(r => {
-                    if (id && String(r.id) === String(id)) return false;
-                    const rDate = r.collection_date ? String(r.collection_date).substring(0, 10) : '';
-                    const rTime = r.start_time ? String(r.start_time).substring(0, 5) : '';
-                    const stNorm = String(r.status || '').toLowerCase();
-                    if (stNorm === 'cancelled' || stNorm === 'completed') return false;
-                    if (rDate !== collectionDate || rTime !== startTime) return false;
-                    const rStops = Array.isArray(r.collection_stops) ? r.collection_stops : [];
-                    return rStops.some(rs => {
-                        const rn = typeof rs === 'string' ? rs : (rs.name || rs.location_name || '');
-                        const rp = typeof rs === 'object' ? (rs.purok || '') : '';
-                        return stopKeySet.has(`${rn.trim().toLowerCase()}::${rp.trim().toLowerCase()}`);
-                    });
-                });
-                if (dupRoute) {
-                    showFormErr(`Duplicate schedule blocked: Overlapping active route "${dupRoute.route_name}" already covers the same barangay/purok on ${collectionDate} at ${startTime}. Use Cycle 2 dispatch only after capacity overload or trip completion.`);
-                    return;
-                }
             }
 
             const calc = calculateRouteScheduleJs(startLocation, endLocation, startTime, validStops, travelMins, stopMins);
@@ -2908,11 +2298,6 @@
             const apiPayload = {
                 route_name: routeName || 'Route A',
                 status,
-                destination_type: destinationType,
-                expected_tonnage: expectedTonnage > 0 ? expectedTonnage : undefined,
-                crew_size: crewSize,
-                cycle_number: cycleNumber,
-                parent_route_id: parentRouteId ? Number(parentRouteId) : undefined,
                 start_location: startLocation,
                 end_location: endLocation,
                 collection_stops: validStops,
@@ -2932,7 +2317,7 @@
             const btn = document.getElementById('route-save-btn');
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = 'Dispatching...';
+                btn.textContent = 'Saving...';
             }
 
             let savedFromApi = null;
@@ -2945,12 +2330,15 @@
                 }
             } catch (err) {
                 const msg = (err && err.message) ? err.message : 'Could not save collection route.';
-                showFormErr(msg);
-                return;
+                if (!/failed to fetch|network/i.test(msg)) {
+                    if (typeof showToast === 'function') showToast(msg, 'error');
+                    return;
+                }
+                // Offline / network unavailable — persist locally below
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = 'Confirm & Dispatch Route';
+                    btn.textContent = 'Save Collection Route';
                 }
             }
 
@@ -3130,6 +2518,12 @@
                                 </button>
                                 <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #1E40AF;" title="Edit Collection Route" onclick="editCollectionRoute(${report.id})">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                </button>
+                                <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #D97706;" title="Reschedule Route" onclick="openRescheduleModal(${report.id})">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                </button>
+                                <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #0D9488;" title="Reassign Relief Driver" onclick="openReassignDriverModal(${report.id})">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
                                 </button>
                                 <button type="button" class="cal-nav-btn" style="width: 30px; height: 30px; color: #DC2626;" title="Delete Collection Route" onclick="deleteCollectionRoute(${report.id})">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
@@ -3684,322 +3078,6 @@
             renderCalendar();
         }
 
-        let latestDssBoardData = null;
-
-        async function loadDispatchDecisionBoard() {
-            try {
-                const res = await apiRequest(`/dispatch/recommendations?date=${encodeURIComponent(getManilaTodayYmd())}`);
-                if (!res || !res.success) return;
-                latestDssBoardData = res;
-                renderDssCommandBoard(res);
-            } catch (err) {
-                console.warn('DSS board sync deferred:', err);
-            }
-        }
-
-        function renderDssCommandBoard(data) {
-            const metrics = data.metrics || {};
-            const mrfWacs = data.mrf_wacs_summary || {};
-            const fleet = data.fleet_availability || {};
-
-            const manpowerEl = document.getElementById('stat-manpower-rate');
-            const readyTagEl = document.getElementById('stat-ready-trucks-tag');
-            const mrfSubEl = document.getElementById('stat-mrf-diversion-sub');
-            const crewSubEl = document.getElementById('stat-crew-sub');
-            const mrfBadgeEl = document.getElementById('dss-mrf-badge');
-
-            if (manpowerEl) manpowerEl.textContent = `${Number(metrics.manpower_readiness_pct || 0)}%`;
-            if (readyTagEl) readyTagEl.textContent = `${Number(fleet.available || 0)} Ready`;
-            if (mrfSubEl) mrfSubEl.textContent = `MRF ${Number(mrfWacs.mrf_tons || 0).toFixed(1)}t / Landfill ${Number(mrfWacs.landfill_tons || 0).toFixed(1)}t`;
-            if (crewSubEl) crewSubEl.textContent = `${Number(metrics.total_crew_deployed || 0)} Crew`;
-            if (mrfBadgeEl) mrfBadgeEl.textContent = `MRF ${Number(mrfWacs.mrf_tons || 0).toFixed(1)} t \u2022 ${Number(mrfWacs.diversion_rate_pct || 0)}% diverted`;
-
-            // 1. Live Collection Monitoring Table
-            const liveTbody = document.getElementById('live-monitoring-tbody');
-            if (liveTbody) {
-                const trips = Array.isArray(data.live_monitoring) ? data.live_monitoring : [];
-                if (!trips.length) {
-                    liveTbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">No active or scheduled trips today. Click <strong>+ Create Dispatch (DSS)</strong> to assign a truck.</td></tr>';
-                } else {
-                    liveTbody.innerHTML = trips.map(t => {
-                        const pct = Math.min(100, Math.max(0, Number(t.capacity_pct || 0)));
-                        const barColor = pct >= 95 ? '#dc2626' : (pct >= 75 ? '#d97706' : '#16a34a');
-                        const destLabel = t.destination_type === 'mrf' ? 'MRF' : 'Landfill';
-                        const statusNorm = String(t.status || 'scheduled').toLowerCase();
-                        const statusPill = statusNorm === 'completed'
-                            ? '<span class="status-pill status-pill-green">Completed</span>'
-                            : (statusNorm === 'ongoing' || statusNorm === 'in_progress'
-                                ? '<span class="status-pill status-pill-blue">Out for Collection</span>'
-                                : (statusNorm === 'delayed'
-                                    ? '<span class="status-pill" style="background:#FEE2E2;color:#991B1B;">Alert / Delayed</span>'
-                                    : '<span class="status-pill" style="background:#F1F5F9;color:#334155;">To Dispatch</span>'));
-                        const cycleBadge = Number(t.cycle_number || 1) > 1
-                            ? `<span style="background:#EDE9FE;color:#5B21B6;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:4px;">Cycle ${Number(t.cycle_number)}</span>`
-                            : '';
-                        const canCycle2 = t.capacity_overloaded || pct >= 95 || statusNorm === 'completed';
-
-                        return `
-                            <tr>
-                                <td>
-                                    <div style="font-weight:700; color:var(--text);">${escapeHtml(t.trip_code || ('TRIP-' + t.id))}${cycleBadge}</div>
-                                    <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(t.truck_label || 'Unassigned')}</div>
-                                </td>
-                                <td style="font-weight:600;">${escapeHtml(t.driver_name || 'Unassigned')}</td>
-                                <td>${statusPill}</td>
-                                <td>
-                                    <div style="display:flex; align-items:center; gap:6px;">
-                                        <div style="width:52px; height:6px; border-radius:999px; background:var(--border); overflow:hidden;">
-                                            <div style="height:100%; width:${pct}%; background:${barColor};"></div>
-                                        </div>
-                                        <span style="font-size:11px; font-weight:700;">${pct}%</span>
-                                    </div>
-                                </td>
-                                <td style="font-size:11.5px;">${escapeHtml(t.last_checkpoint || 'Awaiting depot scan')}</td>
-                                <td style="font-size:11.5px; font-weight:600;">${Number(t.remaining_stops || 0)} stops</td>
-                                <td><span style="font-size:11.5px; font-weight:700; color:${t.destination_type === 'mrf' ? '#15803d' : '#1e40af'};">${destLabel}</span></td>
-                                <td style="text-align:center;">
-                                    <div style="display:inline-flex; gap:4px; flex-wrap:wrap; justify-content:center;">
-                                        <button type="button" class="btn-sm btn-outline-action" style="padding:3px 7px; font-size:11px;" onclick="openQrVerifyModal(${t.id})">QR Scan</button>
-                                        <button type="button" class="btn-sm btn-outline-action" style="padding:3px 7px; font-size:11px; color:#dc2626; border-color:#fecaca;" onclick="openEmergencyModal(${t.id})">Alert</button>
-                                        ${canCycle2 ? `<button type="button" class="btn-sm btn-primary-pill" style="padding:3px 7px; font-size:11px;" onclick="dispatchNextCycleFromUi(${t.id})">Cycle 2</button>` : ''}
-                                    </div>
-                                </td>
-                            </tr>
-                        `;
-                    }).join('');
-                }
-            }
-
-            // 2. Historical Waste Volume per Barangay + WACS Pills
-            const wacsRow = document.getElementById('wacs-pills-row');
-            if (wacsRow) {
-                const wacs = mrfWacs.wacs_totals || {};
-                const wacsItems = Object.entries(wacs);
-                wacsRow.innerHTML = wacsItems.length
-                    ? wacsItems.map(([k, v]) => `<span class="exec-tag subtle">${escapeHtml(k)}: <strong>${Number(v).toFixed(1)}t</strong></span>`).join('')
-                    : '<span class="exec-tag subtle">WACS: Residual / Bio / Recyclable synced</span>';
-            }
-
-            const barsContainer = document.getElementById('historical-barangay-bars');
-            if (barsContainer) {
-                const bars = Array.isArray(data.historical_barangay_chart) ? data.historical_barangay_chart : [];
-                if (!bars.length) {
-                    barsContainer.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">No historical barangay waste tonnage recorded yet.</div>';
-                } else {
-                    const maxTons = Math.max(1, ...bars.map(b => Number(b.tons || b.historical_daily_tons || 0)));
-                    barsContainer.innerHTML = bars.slice(0, 8).map(b => {
-                        const tons = Number(b.tons || b.historical_daily_tons || 0);
-                        const pct = Math.min(100, Math.round((tons / maxTons) * 100));
-                        const records = Number(b.records_count || b.n || 0);
-                        return `
-                            <div style="display:grid; grid-template-columns: 165px 1fr 95px; gap:10px; align-items:center; font-size:12px;">
-                                <span style="font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(b.name)}">${escapeHtml(b.name)}</span>
-                                <div style="height:8px; background:var(--surface-alt); border-radius:999px; overflow:hidden; border:1px solid var(--border);">
-                                    <div style="height:100%; width:${pct}%; background:linear-gradient(90deg, #16a34a, #22c55e); border-radius:999px;"></div>
-                                </div>
-                                <span style="text-align:right; font-weight:700; color:var(--text-muted);">${tons.toFixed(1)} t &bull; n=${records}</span>
-                            </div>
-                        `;
-                    }).join('');
-                }
-            }
-
-            // 3. DSS Recommendation Queue
-            const queueEl = document.getElementById('dss-recommendation-queue');
-            const queueBadgeEl = document.getElementById('dss-queue-count-badge');
-            const queueItems = Array.isArray(data.recommendation_queue) ? data.recommendation_queue : [];
-            if (queueBadgeEl) queueBadgeEl.textContent = `${queueItems.length} pending`;
-            if (queueEl) {
-                if (!queueItems.length) {
-                    queueEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">All queued barangays have active trucks assigned.</div>';
-                } else {
-                    queueEl.innerHTML = queueItems.map((item, idx) => {
-                        const kind = String(item.type || 'TRUCK SELECTION').toUpperCase();
-                        const badgeColor = kind.includes('EMERGENCY') ? '#dc2626' : (kind.includes('CAPACITY') ? '#d97706' : '#7c3aed');
-                        const bgBadge = kind.includes('EMERGENCY') ? '#FEE2E2' : (kind.includes('CAPACITY') ? '#FEF3C7' : '#EDE9FE');
-                        const actionBtn = item.route_id && kind.includes('CAPACITY')
-                            ? `<button type="button" class="btn-sm btn-outline-action" onclick="dispatchNextCycleFromUi(${item.route_id})">Dispatch Cycle 2 &rarr;</button>`
-                            : `<button type="button" class="btn-sm btn-outline-action" onclick="applyQueuedRecommendation(${idx})">Review &amp; Dispatch &rarr;</button>`;
-                        return `
-                            <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface-alt); display:flex; flex-direction:column; gap:5px;">
-                                <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; background:${bgBadge}; color:${badgeColor};">${escapeHtml(kind)}</span>
-                                    <span style="font-size:10.5px; color:var(--text-muted);">${escapeHtml(item.age_label || 'Live')}</span>
-                                </div>
-                                <div style="font-size:13px; font-weight:700; color:var(--text);">${escapeHtml(item.title || item.barangay || 'Dispatch Recommendation')}</div>
-                                <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(item.summary || '')}</div>
-                                <div style="margin-top:2px;">${actionBtn}</div>
-                            </div>
-                        `;
-                    }).join('');
-                }
-            }
-
-            // 4. Alerts & Notifications
-            const alertsEl = document.getElementById('dss-alerts-feed');
-            const alertsCountEl = document.getElementById('dss-alerts-count-badge');
-            const alerts = Array.isArray(data.alerts_and_notifications) ? data.alerts_and_notifications : [];
-            if (alertsCountEl) alertsCountEl.textContent = String(alerts.length);
-            if (alertsEl) {
-                if (!alerts.length) {
-                    alertsEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">No emergency breakdowns or overload alerts.</div>';
-                } else {
-                    alertsEl.innerHTML = alerts.map(a => {
-                        const isCrit = a.severity === 'critical';
-                        const bg = isCrit ? '#FEF2F2' : '#FFFBEB';
-                        const bd = isCrit ? '#FECACA' : '#FDE68A';
-                        const clr = isCrit ? '#991B1B' : '#92400E';
-                        return `
-                            <div style="background:${bg}; border:1px solid ${bd}; border-radius:8px; padding:8px 10px;">
-                                <div style="font-size:12px; font-weight:700; color:${clr};">&bull; ${escapeHtml(a.message || '')}</div>
-                                <div style="font-size:10.5px; color:${clr}; opacity:0.8; margin-top:2px;">${escapeHtml(a.severity_label || 'Alert')} ${a.time_label ? '&bull; ' + escapeHtml(a.time_label) : ''}</div>
-                            </div>
-                        `;
-                    }).join('');
-                }
-            }
-        }
-
-        function applyQueuedRecommendation(idx) {
-            const queue = latestDssBoardData?.recommendation_queue || [];
-            const item = queue[idx];
-            if (!item) {
-                openRouteModal();
-                return;
-            }
-            const brgyName = item.barangay || item.title || 'Barangay 1';
-            openRouteModal(
-                [{ name: brgyName, zone_name: '', purok: '', duration_minutes: 20, status: 'pending' }],
-                {
-                    routeName: `${brgyName} DSS Run`,
-                    expectedTons: item.expected_tons || 5.8
-                }
-            );
-        }
-
-        function openQrVerifyModal(routeId) {
-            const modal = document.getElementById('qr-verify-modal');
-            if (!modal) return;
-            const route = recentReportsData.find(r => String(r.id) === String(routeId));
-            document.getElementById('qr-route-id').value = routeId;
-            const stageEl = document.getElementById('qr-stage');
-            if (route) {
-                if (!route.depot_qr_verified_at) {
-                    stageEl.value = 'depot_departure';
-                    document.getElementById('qr-code-input').value = route.assigned_vehicle?.qr_code || route.truck?.qr_code || `KK-TRK-${route.truck_id || routeId}`;
-                } else if (Number(route.completed_stops_count || 0) < Number(route.total_stops_count || 1)) {
-                    stageEl.value = 'barangay_arrival';
-                    document.getElementById('qr-code-input').value = `KK-BRGY-ROUTE-${route.id}`;
-                } else {
-                    stageEl.value = 'disposal_arrival';
-                    document.getElementById('qr-code-input').value = route.destination_type === 'mrf' ? 'KK-MRF-DAGONG' : 'KK-LANDFILL-PAGALUNGAN';
-                }
-                document.getElementById('qr-dest-type').value = route.destination_type || 'sanitary_landfill';
-                document.getElementById('qr-net-weight').value = route.expected_tonnage || '4.0';
-            }
-            toggleQrStageFields();
-            modal.classList.add('active');
-        }
-
-        function closeQrVerifyModal() {
-            document.getElementById('qr-verify-modal')?.classList.remove('active');
-        }
-
-        function toggleQrStageFields() {
-            const stage = document.getElementById('qr-stage')?.value;
-            const fields = document.getElementById('qr-disposal-fields');
-            if (fields) {
-                fields.style.display = stage === 'disposal_arrival' ? 'block' : 'none';
-            }
-        }
-
-        async function handleQrVerifySubmit(e) {
-            e.preventDefault();
-            const routeId = document.getElementById('qr-route-id')?.value;
-            const stage = document.getElementById('qr-stage')?.value;
-            const qrCode = document.getElementById('qr-code-input')?.value?.trim();
-            const netWeight = parseFloat(document.getElementById('qr-net-weight')?.value || '0');
-            const destType = document.getElementById('qr-dest-type')?.value;
-            const wasteType = document.getElementById('qr-waste-type')?.value;
-
-            if (stage === 'disposal_arrival' && (!Number.isFinite(netWeight) || netWeight <= 0)) {
-                if (typeof showToast === 'function') showToast('Verified Net Weight (tons) is required to close a trip at MRF/Landfill.', 'warning');
-                return;
-            }
-
-            try {
-                const payload = { stage, qr_code: qrCode };
-                if (stage === 'disposal_arrival') {
-                    payload.net_weight_tons = netWeight;
-                    payload.destination_type = destType;
-                    payload.waste_type = wasteType;
-                }
-                const res = await apiRequest(`/collection-routes/${routeId}/scan-qr`, 'POST', payload);
-                closeQrVerifyModal();
-                if (typeof showToast === 'function') showToast(res?.message || 'QR checkpoint verified.', 'success');
-                await refreshAllScheduleViews(true);
-            } catch (err) {
-                if (typeof showToast === 'function') showToast(err?.message || 'QR verification failed.', 'error');
-            }
-        }
-
-        function openEmergencyModal(routeId) {
-            const modal = document.getElementById('emergency-modal');
-            if (!modal) return;
-            document.getElementById('emergency-route-id').value = routeId;
-            document.getElementById('emergency-type').value = 'full_capacity';
-            document.getElementById('emergency-load-tons').value = '';
-            document.getElementById('emergency-notes').value = '';
-            modal.classList.add('active');
-        }
-
-        function closeEmergencyModal() {
-            document.getElementById('emergency-modal')?.classList.remove('active');
-        }
-
-        async function handleEmergencySubmit(e) {
-            e.preventDefault();
-            const routeId = document.getElementById('emergency-route-id')?.value;
-            const emergencyType = document.getElementById('emergency-type')?.value;
-            const currentLoad = parseFloat(document.getElementById('emergency-load-tons')?.value || '');
-            const notes = document.getElementById('emergency-notes')?.value?.trim();
-            try {
-                const payload = {
-                    emergency_type: emergencyType,
-                    notes,
-                    ...(Number.isFinite(currentLoad) ? { current_load_tons: currentLoad } : {})
-                };
-                const res = await apiRequest(`/collection-routes/${routeId}/emergency`, 'POST', payload);
-                closeEmergencyModal();
-                if (typeof showToast === 'function') showToast(res?.message || 'Emergency incident escalated to DSS queue.', 'warning');
-                await refreshAllScheduleViews(true);
-            } catch (err) {
-                if (typeof showToast === 'function') showToast(err?.message || 'Failed to report incident.', 'error');
-            }
-        }
-
-        async function dispatchNextCycleFromUi(routeId) {
-            const confirmed = typeof showConfirmDialog === 'function'
-                ? await showConfirmDialog({
-                    badge: 'Cycle 2 Overload Dispatch',
-                    variant: 'primary',
-                    title: 'Dispatch Relief / Cycle 2 Route',
-                    message: 'Dispatch another collection cycle for uncollected stops using an available truck while keeping all duplicate driver & truck restrictions enforced?',
-                    confirmText: 'Dispatch Cycle 2',
-                    cancelText: 'Cancel'
-                })
-                : confirm('Dispatch Cycle 2 for this route using an available truck?');
-            if (!confirmed) return;
-
-            try {
-                const res = await apiRequest(`/collection-routes/${routeId}/dispatch-next-cycle`, 'POST', {});
-                if (typeof showToast === 'function') showToast(res?.message || 'Cycle 2 route dispatched!', 'success');
-                await refreshAllScheduleViews(true);
-            } catch (err) {
-                if (typeof showToast === 'function') showToast(err?.message || 'Could not dispatch Cycle 2.', 'error');
-            }
-        }
-
         let isSyncingSchedules = false;
         async function refreshAllScheduleViews(forceFresh = false) {
             if (isSyncingSchedules && !forceFresh) return;
@@ -4017,7 +3095,8 @@
 
                 await Promise.all([
                     loadData(forceFresh),
-                    loadRecentAdminReports(forceFresh)
+                    loadRecentAdminReports(forceFresh),
+                    loadDispatchRecommendations(forceFresh)
                 ]);
                 saveSchedulePageSnapshot();
             } finally {
@@ -4028,10 +3107,6 @@
         window.addEventListener('click', (e) => {
             const routeModal = document.getElementById('route-modal');
             if (e.target === routeModal) closeRouteModal();
-            const qrModal = document.getElementById('qr-verify-modal');
-            if (e.target === qrModal) closeQrVerifyModal();
-            const emergencyModal = document.getElementById('emergency-modal');
-            if (e.target === emergencyModal) closeEmergencyModal();
             const formModal = document.getElementById('form-modal');
             if (e.target === formModal) closeModal();
             const reportModal = document.getElementById('report-modal');
@@ -4045,8 +3120,6 @@
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeRouteModal();
-                closeQrVerifyModal();
-                closeEmergencyModal();
                 closeModal();
                 closeReportModal();
                 closeBroadcastModal();
@@ -4078,6 +3151,203 @@
                 schedulePoller = createSmartPoller(() => refreshAllScheduleViews(true), 30000);
             }
         });
+    </script>
+    <!-- Reschedule Route Modal (Phase 4.2) -->
+    <div id="reschedule-route-modal" class="modal">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3>Reschedule Collection Route</h3>
+                <button type="button" class="close-btn" onclick="document.getElementById('reschedule-route-modal').classList.remove('active')">&times;</button>
+            </div>
+            <form id="reschedule-route-form" onsubmit="submitRescheduleRoute(event)">
+                <input type="hidden" id="reschedule-route-id">
+                <div class="form-group">
+                    <label>New Collection Date</label>
+                    <input type="date" id="reschedule-date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>New Start Time</label>
+                    <input type="time" id="reschedule-time" class="form-control" value="08:00" required>
+                </div>
+                <div class="form-group">
+                    <label>Reschedule Reason</label>
+                    <select id="reschedule-reason" class="form-control" required>
+                        <option value="driver_unavailable">Driver Unavailable</option>
+                        <option value="truck_breakdown">Truck Breakdown</option>
+                        <option value="weather_or_road_block">Weather / Road Block</option>
+                        <option value="operational_adjustment">Operational Adjustment</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Notes (Optional)</label>
+                    <textarea id="reschedule-notes" class="form-control" rows="2" placeholder="Additional context for driver & residents..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary-pill" onclick="document.getElementById('reschedule-route-modal').classList.remove('active')">Cancel</button>
+                    <button type="submit" class="btn-primary-pill">Confirm Reschedule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reassign Relief Driver Modal (Phase 4.1) -->
+    <div id="reassign-driver-modal" class="modal">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3>Assign Relief Driver</h3>
+                <button type="button" class="close-btn" onclick="document.getElementById('reassign-driver-modal').classList.remove('active')">&times;</button>
+            </div>
+            <form id="reassign-driver-form" onsubmit="submitReassignDriver(event)">
+                <input type="hidden" id="reassign-route-id">
+                <div class="form-group">
+                    <label>Select Available Relief Driver</label>
+                    <select id="reassign-driver-select" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Substitute Reason</label>
+                    <input type="text" id="reassign-reason" class="form-control" value="Assigned driver unavailable / on leave" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary-pill" onclick="document.getElementById('reassign-driver-modal').classList.remove('active')">Cancel</button>
+                    <button type="submit" class="btn-primary-pill">Assign Relief Driver</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let latestDispatchDss = null;
+        async function loadDispatchRecommendations(forceFresh = false) {
+            try {
+                const res = await apiRequest('/dispatch/recommendations', 'GET', null, forceFresh ? { fresh: true } : {});
+                latestDispatchDss = res?.data || res || null;
+                const dss = latestDispatchDss || {};
+
+                const priorityEl = document.getElementById('dss-priority-barangays');
+                const volEl = document.getElementById('dss-volume-summary');
+                const fleetEl = document.getElementById('dss-fleet-readiness');
+
+                const priorities = Array.isArray(dss.priority_barangays) ? dss.priority_barangays.slice(0, 6) : [];
+                if (priorityEl) {
+                    priorityEl.innerHTML = priorities.length
+                        ? priorities.map(p => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; padding:8px 10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div>
+                                    <strong style="color:#0F172A;">${escapeHtml(p.barangay_name || p.name || 'Barangay')}</strong>
+                                    <div style="font-size:11px; color:#64748B;">Est. ${Number(p.expected_tons || 0).toFixed(2)} t &bull; ${Number(p.trips_needed || 1)} trip(s)</div>
+                                </div>
+                                <button type="button" class="btn-secondary-pill" style="padding:4px 10px; font-size:11px;" onclick="quickDispatchBarangay('${escapeJsAttr(p.barangay_name || p.name || '')}')">Dispatch</button>
+                            </div>
+                        `).join('')
+                        : '<span>All barangays are up to date.</span>';
+                }
+
+                if (volEl) {
+                    const m = dss.metrics || dss.summary || {};
+                    volEl.innerHTML = `
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Top-10 Expected Demand</div>
+                                <div style="font-size:16px; font-weight:800; color:#1E40AF;">${Number(m.top10_demand_tons ?? m.total_expected_tons ?? 0).toFixed(1)} tons</div>
+                            </div>
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Est. Trips Needed</div>
+                                <div style="font-size:16px; font-weight:800; color:#166534;">${Number(m.estimated_trips_needed_top10 ?? m.total_trips_needed ?? 0)} trips</div>
+                            </div>
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Available Fleet Capacity</div>
+                                <div style="font-size:15px; font-weight:700; color:#0F172A;">${Number(m.available_capacity_tons ?? 0).toFixed(1)} tons</div>
+                            </div>
+                            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                                <div style="font-size:11px; color:#64748B;">Driver Readiness</div>
+                                <div style="font-size:15px; font-weight:700; color:#0F172A;">${Number(m.manpower_readiness_pct ?? m.driver_readiness_rate ?? 0).toFixed(0)}%</div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (fleetEl) {
+                    const fa = dss.fleet_availability || dss.fleet_readiness || {};
+                    fleetEl.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#DCFCE7; color:#166534; border-radius:8px; font-weight:700;"><span>Ready to Pull Out</span><span>${(fa.ready_to_pull_out || fa.ready || []).length}</span></div>
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#DBEAFE; color:#1E40AF; border-radius:8px; font-weight:700;"><span>Currently Deployed</span><span>${(fa.currently_deployed || fa.deployed || []).length}</span></div>
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#FEF3C7; color:#92400E; border-radius:8px; font-weight:700;"><span>Driver Unavailable</span><span>${(fa.driver_unavailable || []).length}</span></div>
+                        <div style="display:flex; justify-content:space-between; padding:6px 8px; background:#FEE2E2; color:#991B1B; border-radius:8px; font-weight:700;"><span>Out of Service</span><span>${(fa.pulled_out_of_service || fa.out_of_service || []).length}</span></div>
+                    `;
+                }
+            } catch (e) {
+                console.warn('DSS load skipped:', e);
+            }
+        }
+
+        function quickDispatchBarangay(barangayName) {
+            openRouteModal();
+            if (barangayName) {
+                const customInput = document.getElementById('route-add-custom-stop');
+                if (customInput) customInput.value = barangayName;
+                if (typeof modalRouteStops !== 'undefined' && Array.isArray(modalRouteStops) && !modalRouteStops.some(s => String(s.name || s).toLowerCase() === barangayName.toLowerCase())) {
+                    modalRouteStops.push({ name: barangayName, location_name: barangayName, duration_minutes: 20 });
+                    if (typeof renderModalRouteStops === 'function') renderModalRouteStops();
+                }
+            }
+        }
+
+        function openRescheduleModal(routeId) {
+            document.getElementById('reschedule-route-id').value = routeId;
+            document.getElementById('reschedule-date').value = getManilaTodayYmd();
+            document.getElementById('reschedule-route-modal').classList.add('active');
+        }
+
+        async function submitRescheduleRoute(e) {
+            e.preventDefault();
+            const id = document.getElementById('reschedule-route-id').value;
+            try {
+                await apiRequest(`/collection-routes/${id}/reschedule`, 'POST', {
+                    collection_date: document.getElementById('reschedule-date').value,
+                    start_time: document.getElementById('reschedule-time').value,
+                    reschedule_reason: document.getElementById('reschedule-reason').value,
+                    notes: document.getElementById('reschedule-notes').value,
+                });
+                document.getElementById('reschedule-route-modal').classList.remove('active');
+                if (typeof showToast === 'function') showToast('Route rescheduled successfully.', 'success');
+                await refreshAllScheduleViews(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err?.message || 'Failed to reschedule route.', 'error');
+            }
+        }
+
+        async function openReassignDriverModal(routeId) {
+            document.getElementById('reassign-route-id').value = routeId;
+            const sel = document.getElementById('reassign-driver-select');
+            if (sel) {
+                const drivers = latestDispatchDss?.fleet_availability?.available_relief_drivers || latestDispatchDss?.relief_drivers || [];
+                sel.innerHTML = drivers.length
+                    ? drivers.map(d => `<option value="${d.id}">${escapeHtml(d.name)} (${escapeHtml(d.employee_code || 'Driver')})</option>`).join('')
+                    : '<option value="">No relief drivers available</option>';
+            }
+            document.getElementById('reassign-driver-modal').classList.add('active');
+        }
+
+        async function submitReassignDriver(e) {
+            e.preventDefault();
+            const id = document.getElementById('reassign-route-id').value;
+            const driverId = document.getElementById('reassign-driver-select').value;
+            if (!driverId) {
+                if (typeof showToast === 'function') showToast('Please select a relief driver.', 'warning');
+                return;
+            }
+            try {
+                await apiRequest(`/collection-routes/${id}/reassign-driver`, 'POST', {
+                    assigned_personnel_id: Number(driverId),
+                    substitute_reason: document.getElementById('reassign-reason').value,
+                });
+                document.getElementById('reassign-driver-modal').classList.remove('active');
+                if (typeof showToast === 'function') showToast('Relief driver assigned successfully.', 'success');
+                await refreshAllScheduleViews(true);
+            } catch (err) {
+                if (typeof showToast === 'function') showToast(err?.message || 'Failed to assign relief driver.', 'error');
+            }
+        }
     </script>
 </body>
 </html>

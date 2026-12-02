@@ -89,6 +89,17 @@ function escapeHtml(str) {
 }
 window.escapeHtml = escapeHtml;
 
+function escapeJsAttr(str) {
+    if (str === null || str === undefined) return '';
+    const jsEscaped = String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n');
+    return escapeHtml(jsEscaped);
+}
+window.escapeJsAttr = escapeJsAttr;
+
 /*
 |--------------------------------------------------------------------------
 | ROLE & ACCOUNT SCOPED STORAGE ENGINE (SUPER ADMIN vs BARANGAY ADMIN)
@@ -458,7 +469,12 @@ function isAuthPage() {
 
 const SUPER_ADMIN_ONLY_PAGES = new Set([
     'analytics',
-    'activity-logs'
+    'employees',
+    'contractors',
+    'vendors',
+    'activity-logs',
+    'inspections',
+    'clenro-reports'
 ]);
 
 function requireRole(allowedRoles) {
@@ -977,33 +993,62 @@ function loadSidebar() {
     // SVG icon helper
     const icon = (path, extra = '') => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" ${extra}>${path}</svg>`;
 
-    // Unified Flat Sidebar Navigation (Super Admin vs Barangay Admin)
+    // Role-Separated Categorized Navigation Structure (Super Admin vs Barangay Admin)
+    const navGroup = (label, itemsHtml) => `
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-section">${label}</div>
+            ${itemsHtml}
+        </div>
+    `;
     let links = '';
 
     if (isSuperAdmin) {
-        links = `
+        links += navGroup('Overview', `
             <a href="analytics.html" class="nav-link" id="nav-analytics">${icon('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>')}Dashboard Analytics</a>
+        `);
+
+        links += navGroup('Operations &amp; Fleet', `
             <a href="trucks.html" class="nav-link" id="nav-trucks">${icon('<rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>')}Monitor Truck</a>
             <a href="schedule.html" class="nav-link" id="nav-schedule">${icon('<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>')}Collection Schedule</a>
             <a href="barangays.html" class="nav-link" id="nav-barangays">${icon('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>')}Barangays &amp; Zones</a>
+            <a href="contractors.html" class="nav-link" id="nav-contractors">${icon('<path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 3H8a2 2 0 0 0-2 2v2h12V5a2 2 0 0 0-2-2z"/>')}Contractor Fleets</a>
+        `);
+
+        links += navGroup('Compliance &amp; Reports', `
+            <a href="vendors.html" class="nav-link" id="nav-vendors">${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}Vendors &amp; Stalls</a>
+            <a href="inspections.html" class="nav-link" id="nav-inspections">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>')}Market Compliance</a>
             <a href="reports.html" class="nav-link" id="nav-reports">${icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>')}Reports &amp; Issues</a>
             <a href="clenro-reports.html" class="nav-link" id="nav-clenro">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>')}CLENRO Historical Data</a>
-            <a href="users.html" class="nav-link" id="nav-users">${icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')}User Management</a>
+        `);
+
+        links += navGroup('Workforce &amp; System', `
+            <a href="employees.html" class="nav-link" id="nav-employees">${icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')}Field Employees</a>
+            <a href="attendance.html" class="nav-link" id="nav-attendance">${icon('<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>')}Attendance Roster</a>
+            <a href="users.html" class="nav-link" id="nav-users">${icon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>')}User Management</a>
             <a href="archives.html" class="nav-link" id="nav-archives">${icon('<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>')}Records &amp; Archives</a>
             <a href="activity-logs.html" class="nav-link" id="nav-activity-logs">${icon('<path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>')}Activity Logs</a>
-        `;
+        `);
     } else {
-        links = `
+        links += navGroup('Overview', `
             <a href="barangay-overview.html" class="nav-link" id="nav-overview">${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}Barangay Overview</a>
+        `);
+
+        links += navGroup('Field Operations', `
             <a href="trucks.html" class="nav-link" id="nav-trucks">${icon('<rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>')}Monitor Truck</a>
             <a href="schedule.html" class="nav-link" id="nav-schedule">${icon('<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>')}Collection Schedule</a>
             <a href="barangays.html" class="nav-link" id="nav-barangays">${icon('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>')}Barangays &amp; Zones</a>
+        `);
+
+        links += navGroup('Community &amp; Reports', `
             <a href="residents.html" class="nav-link" id="nav-residents">${icon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>')}Resident Accounts</a>
             <a href="reports.html" class="nav-link" id="nav-reports">${icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>')}Reports &amp; Issues</a>
-            <a href="clenro-reports.html" class="nav-link" id="nav-clenro">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>')}CLENRO Historical Data</a>
-            <a href="users.html" class="nav-link" id="nav-users">${icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')}User Management</a>
+        `);
+
+        links += navGroup('Workforce &amp; Records', `
+            <a href="attendance.html" class="nav-link" id="nav-attendance">${icon('<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>')}Attendance Roster</a>
+            <a href="users.html" class="nav-link" id="nav-users">${icon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>')}User Management</a>
             <a href="archives.html" class="nav-link" id="nav-archives">${icon('<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>')}Records &amp; Archives</a>
-        `;
+        `);
     }
 
     const navContainer = document.getElementById('sidebar-nav');
@@ -1021,8 +1066,48 @@ function loadSidebar() {
             `.nav-link[href="${pageWithExt}"], .nav-link[href="${pageWithoutExt}"], .nav-link[href="${pageName}"]`
         );
 
+        const vendorsGroup = document.getElementById('nav-group-vendors');
+        const vendorsToggle = document.getElementById('nav-vendors-toggle');
+        const closeVendorsSubmenu = () => {
+            if (!vendorsGroup || !vendorsToggle) return;
+            vendorsGroup.classList.remove('open', 'has-active-child');
+            vendorsToggle.classList.remove('active');
+            vendorsToggle.setAttribute('aria-expanded', 'false');
+            vendorsGroup.querySelectorAll('.nav-sublink.active').forEach(el => el.classList.remove('active'));
+            try { sessionStorage.removeItem('kk_nav_vendors_open'); } catch (e) {}
+        };
+
+        // Always clear legacy sticky-open state so sub-options never linger outside Market Vendors
+        try { sessionStorage.removeItem('kk_nav_vendors_open'); } catch (e) {}
+
         if (activeLink) {
             activeLink.classList.add('active');
+            const parentGroup = activeLink.closest('.nav-collapsible');
+            if (parentGroup) {
+                parentGroup.classList.add('open', 'has-active-child');
+                const trig = parentGroup.querySelector('.nav-dropdown-trigger');
+                if (trig) {
+                    trig.classList.add('active');
+                    trig.setAttribute('aria-expanded', 'true');
+                }
+            }
+        }
+
+        // Clicking Market Vendors navigates to Vendors & Stalls (default) without reloading if already there
+        if (vendorsGroup && vendorsToggle) {
+            vendorsToggle.addEventListener('click', (e) => {
+                if (pageWithExt === 'vendors.html') {
+                    e.preventDefault();
+                    vendorsGroup.classList.add('open', 'has-active-child');
+                    vendorsToggle.classList.add('active');
+                    vendorsToggle.setAttribute('aria-expanded', 'true');
+                }
+            });
+
+            // Immediately close sub-options when clicking any other module link
+            navContainer.querySelectorAll('.nav-link:not(.nav-dropdown-trigger)').forEach(link => {
+                link.addEventListener('click', closeVendorsSubmenu);
+            });
         }
     }
 
@@ -1070,8 +1155,8 @@ function loadSidebar() {
             .join('') || 'CL';
         const effectiveAvatar = getEffectiveUserAvatar(user);
         const avatarImg = effectiveAvatar
-            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="" onerror="this.onerror=null; this.parentElement.textContent='${initials}';">`
-            : initials;
+            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="" data-fallback="${escapeHtml(initials)}" onerror="this.onerror=null; var fb=this.getAttribute('data-fallback')||'CL'; this.parentElement.textContent=fb;">`
+            : escapeHtml(initials);
         const isDark = getStoredThemeMode() === 'dark';
 
         userNameEl.innerHTML = `
@@ -1803,6 +1888,24 @@ function initRealtimeClock(elementId) {
 }
 window.initRealtimeClock = initRealtimeClock;
 
+// Global capture-phase double-submit guard across all web forms
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || form.tagName !== 'FORM') return;
+    if (form.dataset.submitting === 'true') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+    }
+    form.dataset.submitting = 'true';
+    const submitBtns = Array.from(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
+    submitBtns.forEach((btn) => { btn.disabled = true; });
+    setTimeout(() => {
+        delete form.dataset.submitting;
+        submitBtns.forEach((btn) => { btn.disabled = false; });
+    }, 2000);
+}, true);
+
 // ==============================================================================
 // GLOBAL TOAST NOTIFICATION COMPONENT & WINDOW.ALERT DEPRECATION
 // ==============================================================================
@@ -1876,8 +1979,11 @@ window.alert = function(msg) {
 |  - Reports & Issues (reports.html)
 |  - CLENRO Historical Data & DSS (clenro-reports.html)
 |  - Collection Schedule (schedule.html)
-|  - User, Field Workforce & Attendance Management (users.html)
-|  - Activity Logs (activity-logs.html)
+|  - Market Vendors (vendors.html)
+|  - Attendance Roster (attendance.html)
+|  - Field Employees (employees.html)
+|  - Contractor Fleets (contractors.html)
+|  - User Management & Activity Logs (users.html / activity-logs.html)
 */
 const GLOBAL_NOTIF_STORAGE_KEY = 'clenro_global_notifications_v1';
 const GLOBAL_NOTIF_READ_IDS_KEY = 'clenro_global_notif_read_ids_v1';
@@ -1939,8 +2045,13 @@ function detectCurrentModuleMeta() {
     if (path.includes('reports') && !path.includes('clenro-reports')) return { moduleKey: 'reports', moduleLabel: 'Reports & Issues', link: 'reports.html', avatarText: 'RI', avatarClass: 'mod-reports', badgeEmoji: '📋' };
     if (path.includes('clenro-reports')) return { moduleKey: 'dss', moduleLabel: 'CLENRO Historical Data', link: 'clenro-reports.html', avatarText: 'HD', avatarClass: 'mod-dss', badgeEmoji: '🛡️' };
     if (path.includes('schedule')) return { moduleKey: 'schedule', moduleLabel: 'Collection Schedule', link: 'schedule.html', avatarText: 'CS', avatarClass: 'mod-schedule', badgeEmoji: '📅' };
+    if (path.includes('inspections')) return { moduleKey: 'vendors', moduleLabel: 'Market Compliance', link: 'inspections.html', avatarText: 'MC', avatarClass: 'mod-vendors', badgeEmoji: '🛡️' };
+    if (path.includes('vendors')) return { moduleKey: 'vendors', moduleLabel: 'Market Vendors', link: 'vendors.html', avatarText: 'MV', avatarClass: 'mod-vendors', badgeEmoji: '🏪' };
+    if (path.includes('attendance')) return { moduleKey: 'attendance', moduleLabel: 'Attendance Roster', link: 'attendance.html', avatarText: 'AR', avatarClass: 'mod-attendance', badgeEmoji: '✅' };
+    if (path.includes('employees')) return { moduleKey: 'employees', moduleLabel: 'Field Employees', link: 'employees.html', avatarText: 'FE', avatarClass: 'mod-employees', badgeEmoji: '👷' };
+    if (path.includes('contractors')) return { moduleKey: 'contractors', moduleLabel: 'Contractor Fleets', link: 'contractors.html', avatarText: 'CF', avatarClass: 'mod-contractors', badgeEmoji: '🏢' };
     if (path.includes('residents')) return { moduleKey: 'users', moduleLabel: 'Resident Accounts', link: 'residents.html', avatarText: 'RA', avatarClass: 'mod-users', badgeEmoji: '👤' };
-    if (path.includes('users')) return { moduleKey: 'users', moduleLabel: 'User & Workforce Management', link: 'users.html', avatarText: 'UM', avatarClass: 'mod-users', badgeEmoji: '👥' };
+    if (path.includes('users')) return { moduleKey: 'users', moduleLabel: 'User Management', link: 'users.html', avatarText: 'UM', avatarClass: 'mod-users', badgeEmoji: '👤' };
     if (path.includes('archives')) return { moduleKey: 'archives', moduleLabel: 'Records & Archives', link: 'archives.html', avatarText: 'RC', avatarClass: 'mod-dss', badgeEmoji: '🗄️' };
     if (path.includes('activity-logs')) return { moduleKey: 'analytics', moduleLabel: 'Activity Logs', link: 'activity-logs.html', avatarText: 'AL', avatarClass: 'mod-analytics', badgeEmoji: '🕒' };
     if (path.includes('settings')) return { moduleKey: 'settings', moduleLabel: 'Settings & Preferences', link: 'settings.html', avatarText: 'SP', avatarClass: 'mod-users', badgeEmoji: '⚙️' };
@@ -2077,7 +2188,7 @@ function getAllMergedNotifications() {
         if (prefs.trucks === false && mk === 'trucks') return;
         if (prefs.reports === false && mk === 'reports') return;
         if (prefs.markets === false && (mk === 'vendors' || mk === 'schedule')) return;
-        if (prefs.workforce === false && (mk === 'attendance' || mk === 'employees' || mk === 'dss')) return;
+        if (prefs.workforce === false && (mk === 'attendance' || mk === 'employees' || mk === 'contractors' || mk === 'dss')) return;
         if (!isSuper && item.link) {
             const linkSlug = String(item.link).replace(/\.html$/i, '').toLowerCase();
             if (SUPER_ADMIN_ONLY_PAGES.has(linkSlug)) {
@@ -2164,8 +2275,10 @@ function recordApiMutationNotification(endpoint, method, data, result) {
     if (ep.includes('truck')) mod = { moduleKey: 'trucks', moduleLabel: 'Monitor Truck', link: 'trucks.html', avatarText: 'MT', avatarClass: 'mod-trucks', badgeEmoji: '🚛' };
     else if (ep.includes('report')) mod = { moduleKey: 'reports', moduleLabel: 'Reports & Issues', link: 'reports.html', avatarText: 'RI', avatarClass: 'mod-reports', badgeEmoji: '📋' };
     else if (ep.includes('schedule')) mod = { moduleKey: 'schedule', moduleLabel: 'Collection Schedule', link: 'schedule.html', avatarText: 'CS', avatarClass: 'mod-schedule', badgeEmoji: '📅' };
-    else if (ep.includes('attendance')) mod = { moduleKey: 'attendance', moduleLabel: 'Attendance Roster', link: 'users.html?tab=attendance', avatarText: 'AR', avatarClass: 'mod-attendance', badgeEmoji: '✅' };
-    else if (ep.includes('employee')) mod = { moduleKey: 'employees', moduleLabel: 'Field Employees', link: 'users.html?tab=employees', avatarText: 'FE', avatarClass: 'mod-employees', badgeEmoji: '👷' };
+    else if (ep.includes('vendor') || ep.includes('market')) mod = { moduleKey: 'vendors', moduleLabel: 'Market Vendors', link: 'vendors.html', avatarText: 'MV', avatarClass: 'mod-vendors', badgeEmoji: '🏪' };
+    else if (ep.includes('attendance')) mod = { moduleKey: 'attendance', moduleLabel: 'Attendance Roster', link: 'attendance.html', avatarText: 'AR', avatarClass: 'mod-attendance', badgeEmoji: '✅' };
+    else if (ep.includes('employee')) mod = { moduleKey: 'employees', moduleLabel: 'Field Employees', link: 'employees.html', avatarText: 'FE', avatarClass: 'mod-employees', badgeEmoji: '👷' };
+    else if (ep.includes('contractor')) mod = { moduleKey: 'contractors', moduleLabel: 'Contractor Fleets', link: 'contractors.html', avatarText: 'CF', avatarClass: 'mod-contractors', badgeEmoji: '🏢' };
     else if (ep.includes('user')) mod = { moduleKey: 'users', moduleLabel: 'User Management', link: 'users.html', avatarText: 'UM', avatarClass: 'mod-users', badgeEmoji: '👤' };
 
     const verb = method === 'POST' ? 'created a new record in' : (method === 'DELETE' ? 'removed a record from' : 'updated a record in');
