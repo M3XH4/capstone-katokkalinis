@@ -14,15 +14,22 @@ class CollectionRouteStop extends Model
         'collection_route_id',
         'stop_order',
         'location_name',
+        'purok',
+        'zone_name',
         'duration_minutes',
         'travel_minutes',
         'estimated_time',
+        'qr_verified_at',
+        'collected_tons',
+        'wacs_category',
     ];
 
     protected $casts = [
         'stop_order' => 'integer',
         'duration_minutes' => 'integer',
         'travel_minutes' => 'integer',
+        'qr_verified_at' => 'datetime',
+        'collected_tons' => 'float',
     ];
 
     public function route(): BelongsTo

@@ -1,4 +1,5 @@
 :root {
+    color-scheme: light;
     --green-50: #f0fdf4;
     --green-100: #dcfce7;
     --green-200: #bbf7d0;
@@ -28,6 +29,7 @@
 }
 
 [data-theme="dark"] {
+    color-scheme: dark;
     --bg: #0b140e;
     --surface: #122116;
     --surface-alt: #182c1f;
@@ -5803,61 +5805,27 @@ textarea:focus {
 }
 
 /* ==========================================================================
-   7. UNIVERSAL FLOATING BAR LAZY-LOADING STAGES (SILENT BACKGROUND ENGINE)
+   7. UNIVERSAL FLOATING BAR LAZY-LOADING STAGES (CALM NO-SHIFT ENGINE)
    ========================================================================== */
 
-/* Keep lazy-loading stage transitions active on all floating bars without any popup pill */
+/* Keep lazy-loading stage classes non-shifting (zero opacity blink or layout jump) */
 .lazy-floating-bar {
     position: relative;
-    transition: opacity 0.36s cubic-bezier(0.16, 1, 0.3, 1),
-                transform 0.36s cubic-bezier(0.16, 1, 0.3, 1),
-                filter 0.32s ease;
-    will-change: opacity, transform;
 }
 
-/* Stage 1: Initial Skeleton Stage */
 .lazy-floating-bar.lazy-stage-loading {
-    opacity: 0.72;
-    transform: translateY(5px);
+    opacity: 1;
+    transform: none;
 }
 
 .lazy-floating-bar.lazy-stage-loading::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(
-        100deg,
-        rgba(255, 255, 255, 0) 20%,
-        rgba(255, 255, 255, 0.42) 50%,
-        rgba(255, 255, 255, 0) 80%
-    );
-    background-size: 220% 100%;
-    animation: lazyFloatingBarShimmer 1.15s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 15;
+    display: none;
 }
 
-[data-theme="dark"] .lazy-floating-bar.lazy-stage-loading::after {
-    background: linear-gradient(
-        100deg,
-        rgba(255, 255, 255, 0) 20%,
-        rgba(74, 222, 128, 0.14) 50%,
-        rgba(255, 255, 255, 0) 80%
-    );
-    background-size: 220% 100%;
-}
-
-/* Stage 2: Hydrated & Interactive Stage */
 .lazy-floating-bar.lazy-stage-ready {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
     filter: none;
-}
-
-@keyframes lazyFloatingBarShimmer {
-    0% { background-position: 120% 0; }
-    100% { background-position: -120% 0; }
 }
 
 /* Progress & Visual Bar Fill Lazy-Load Stage */
@@ -5867,43 +5835,48 @@ textarea:focus {
     transition: none !important;
 }
 
-.visual-bar-fill.lazy-bar-animate,
-.stacked-bar-segment.lazy-bar-animate {
-    transition: width 0.75s cubic-bezier(0.16, 1, 0.3, 1) !important;
+@media (prefers-reduced-motion: no-preference) {
+    .visual-bar-fill.lazy-bar-animate,
+    .stacked-bar-segment.lazy-bar-animate {
+        transition: width 0.55s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
 }
 
-/* Notification Dropdown Skeleton Stage (Adaptive Light / Dark Palette) */
+/* Notification Dropdown Skeleton Stage (Adaptive Light / Dark Palette, Compositor-Only) */
 .gnotif-skeleton-card {
     display: flex;
     align-items: center;
     gap: 11px;
     padding: 10px 12px;
     background: var(--surface-alt);
-    border-radius: 10px;
+    border-radius: 8px;
     border: 1px solid var(--border);
     position: relative;
     overflow: hidden;
 }
 
-.gnotif-skeleton-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        90deg,
-        rgba(255, 255, 255, 0) 0%,
-        rgba(22, 163, 74, 0.1) 50%,
-        rgba(255, 255, 255, 0) 100%
-    );
-    background-size: 200% 100%;
-    animation: lazyFloatingBarShimmer 1.1s infinite;
+@media (prefers-reduced-motion: no-preference) {
+    .gnotif-skeleton-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(
+            90deg,
+            transparent 0%,
+            var(--kk-skel-shine, rgba(255, 255, 255, 0.65)) 50%,
+            transparent 100%
+        );
+        animation: kkSkelSweep 1.35s ease-in-out infinite;
+        pointer-events: none;
+    }
 }
 
 .gnotif-skeleton-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--green-100);
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--kk-skel-bg, #e7ede8);
     flex-shrink: 0;
 }
 
@@ -5916,16 +5889,16 @@ textarea:focus {
 
 .gnotif-skeleton-line {
     height: 10px;
-    border-radius: 6px;
-    background: var(--border);
-    width: 90%;
+    border-radius: 5px;
+    background: var(--kk-skel-bg, #e7ede8);
+    width: 88%;
 }
 
 .gnotif-skeleton-line.short {
     width: 52%;
     height: 8px;
-    background: var(--border);
-    opacity: 0.7;
+    background: var(--kk-skel-bg, #e7ede8);
+    opacity: 0.75;
 }
 
 .gnotif-lazy-more-indicator {
@@ -6093,32 +6066,59 @@ textarea:focus {
     margin-top: 2px;
 }
 
-/* Topbar User Cluster with Avatar */
+/* Topbar Account Button & Unified Popup Menu */
+.sidebar-role:empty,
+.sidebar-footer:empty,
+.sidebar-tree-motif {
+    display: none;
+}
+
+.account-menu-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
 .topbar-user-cluster {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 4px 12px 4px 5px;
-    border-radius: 999px;
+    gap: 9px;
+    min-height: 38px;
+    padding: 4px 10px 4px 5px;
+    border-radius: 8px;
     background: var(--surface, #ffffff);
-    border: 1px solid var(--border, #e2e8f0);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    border: 1px solid var(--border, #e2ece4);
+    color: var(--text, #132a1c);
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.topbar-user-cluster:hover,
+.topbar-user-cluster[aria-expanded="true"] {
+    background: var(--surface-alt, #f0fdf4);
+    border-color: var(--green-600, #16a34a);
+}
+
+.topbar-user-cluster:focus-visible {
+    outline: 2px solid var(--green-600, #16a34a);
+    outline-offset: 2px;
 }
 
 .topbar-avatar-small {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #0f3d20 0%, #16a34a 100%);
+    background: var(--green-700, #15803d);
     color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
-    font-weight: 800;
+    font-size: 11.5px;
+    font-weight: 700;
     overflow: hidden;
     flex-shrink: 0;
-    border: 1.5px solid #86efac;
 }
 
 .topbar-avatar-small img {
@@ -6132,19 +6132,198 @@ textarea:focus {
 .topbar-user-text {
     display: flex;
     flex-direction: column;
-    line-height: 1.25;
+    line-height: 1.2;
 }
 
 .topbar-greeting-name {
     font-size: 13px;
-    font-weight: 700;
-    color: var(--text, #1e293b);
+    font-weight: 600;
+    color: var(--text, #132a1c);
 }
 
 .topbar-greeting-role {
     font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted, #526c5b);
+}
+
+.account-menu-chevron {
+    color: var(--text-muted, #526c5b);
+    flex-shrink: 0;
+    transition: transform 0.14s ease;
+}
+
+.topbar-user-cluster[aria-expanded="true"] .account-menu-chevron {
+    transform: rotate(180deg);
+}
+
+.account-menu-popover {
+    min-width: 224px;
+    padding: 6px;
+    background: var(--surface, #ffffff);
+    color: var(--text, #132a1c);
+    border: 1px solid var(--border, #e2ece4);
+    border-radius: 10px;
+    margin: 0;
+}
+
+@supports (position-area: block-end) {
+    .account-menu-popover {
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        inset: auto;
+        margin-top: 6px;
+    }
+}
+
+@supports not (position-area: block-end) {
+    .account-menu-popover {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+    }
+}
+
+@supports not selector(:popover-open) {
+    .account-menu-popover:not(.is-open) {
+        display: none;
+    }
+    .account-menu-popover.is-open {
+        display: block;
+        z-index: 10000;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .account-menu-popover {
+        opacity: 0;
+        transition: opacity 0.12s ease, display 0.12s ease, overlay 0.12s ease;
+        transition-behavior: allow-discrete;
+    }
+    .account-menu-popover:is(:popover-open, .is-open) {
+        opacity: 1;
+    }
+    @starting-style {
+        .account-menu-popover:popover-open {
+            opacity: 0;
+        }
+    }
+}
+
+.account-menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.account-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text, #132a1c);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.account-menu-item svg {
+    width: 15px;
+    height: 15px;
+    color: var(--text-muted, #526c5b);
+    flex-shrink: 0;
+}
+
+.account-menu-item:hover {
+    background: var(--surface-alt, #f0fdf4);
+    color: var(--green-800, #166534);
+}
+
+.account-menu-item:focus-visible {
+    background: var(--surface-alt, #f0fdf4);
+    color: var(--green-800, #166534);
+    outline: 2px solid var(--green-600, #16a34a);
+    outline-offset: -2px;
+}
+
+.account-menu-item:hover svg,
+.account-menu-item:focus-visible svg {
+    color: var(--green-600, #16a34a);
+}
+
+[data-theme="dark"] .account-menu-item:hover,
+[data-theme="dark"] .account-menu-item:focus-visible {
+    background: var(--surface-alt, #182c1f);
+    color: #86efac;
+}
+
+[data-theme="dark"] .account-menu-item:hover svg,
+[data-theme="dark"] .account-menu-item:focus-visible svg {
+    color: #4ade80;
+}
+
+.account-menu-hint {
+    margin-left: auto;
+    font-size: 12px;
     font-weight: 600;
-    color: var(--text-muted, #64748b);
+    color: var(--text-muted, #526c5b);
+}
+
+.account-menu-checkbox[aria-checked="true"] .account-menu-hint::before {
+    content: "\2713\00a0";
+    color: var(--green-600, #16a34a);
+}
+
+[data-theme="dark"] .account-menu-checkbox[aria-checked="true"] .account-menu-hint::before {
+    color: #4ade80;
+}
+
+.account-menu-separator {
+    border: none;
+    border-top: 1px solid var(--border, #e2ece4);
+    margin: 4px 4px;
+}
+
+.account-menu-item-logout {
+    color: #b91c1c;
+}
+
+.account-menu-item-logout svg {
+    color: #dc2626;
+}
+
+.account-menu-item-logout:hover,
+.account-menu-item-logout:focus-visible {
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.account-menu-item-logout:hover svg,
+.account-menu-item-logout:focus-visible svg {
+    color: #b91c1c;
+}
+
+[data-theme="dark"] .account-menu-item-logout {
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .account-menu-item-logout svg {
+    color: #f87171;
+}
+
+[data-theme="dark"] .account-menu-item-logout:hover,
+[data-theme="dark"] .account-menu-item-logout:focus-visible {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fecaca;
 }
 
 /* ==========================================================================
@@ -8382,6 +8561,557 @@ html[data-theme="dark"] .kk-icon-btn-delete { color: #f87171; }
 html[data-theme="dark"] .kk-icon-btn-delete:hover { background: rgba(239, 68, 68, 0.18); border-color: #f87171; }
 html[data-theme="dark"] .kk-icon-btn-qr { color: #4ade80; }
 html[data-theme="dark"] .kk-icon-btn-qr:hover { background: rgba(34, 197, 94, 0.18); border-color: #4ade80; }
+
+/* =========================================================================
+   GLOBAL VISUAL REFINEMENT (LESS AI-GENERIC, APPLIED ACROSS ALL 17 PAGES)
+   Preserves KatokKalinis native layouts, dark/light themes, and interactions
+   while removing gradients, glows, backdrop blur, hover bounce, and pill noise.
+   ========================================================================= */
+:root {
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+    --kk-skel-bg: #e6ece7;
+    --kk-skel-bg-strong: #d9e2db;
+    --kk-skel-shine: rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="dark"] {
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
+    --shadow-lg: 0 14px 30px rgba(0, 0, 0, 0.55);
+    --kk-skel-bg: #1c3023;
+    --kk-skel-bg-strong: #233b2c;
+    --kk-skel-shine: rgba(255, 255, 255, 0.07);
+}
+
+/* 1. Sidebar: flat active state without gradient/glow or slide jitter */
+body .dashboard-layout .sidebar .nav-link {
+    border-radius: 7px;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+body .dashboard-layout .sidebar .nav-link:hover {
+    transform: none;
+    background-color: rgba(255, 255, 255, 0.09);
+}
+
+body .dashboard-layout .sidebar .nav-link.active,
+body .dashboard-layout .sidebar .nav-collapsible.has-active-child > .nav-dropdown-trigger,
+body .dashboard-layout .sidebar .nav-collapsible.has-active-child > .nav-dropdown-trigger:hover {
+    background: #16a34a;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: none;
+    transform: none;
+}
+
+html[data-theme="dark"] body .dashboard-layout .sidebar .nav-link.active,
+html[data-theme="dark"] body .dashboard-layout .sidebar .nav-collapsible.has-active-child > .nav-dropdown-trigger {
+    background: #15803d;
+}
+
+body .dashboard-layout .sidebar .sidebar-toggle-btn-inside {
+    border-radius: 7px;
+    box-shadow: none;
+}
+
+body .dashboard-layout .sidebar .sidebar-toggle-btn-inside:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+/* 2. Topbar: crisp flat border without drop blur */
+body .dashboard-layout .topbar {
+    box-shadow: none;
+    border-bottom: 1px solid var(--border);
+}
+
+/* 3. Executive Header Banner across all 17 modules: solid deep green, no glow orb */
+body .dashboard-layout .content .exec-header-banner,
+body .dashboard-layout .content .clenro-header-banner {
+    background: #0f3d20;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+html[data-theme="dark"] body .dashboard-layout .content .exec-header-banner,
+html[data-theme="dark"] body .dashboard-layout .content .clenro-header-banner {
+    background: #112b1a;
+    border-color: var(--border);
+}
+
+body .dashboard-layout .content .exec-header-banner::after,
+body .dashboard-layout .content .clenro-header-banner::after {
+    display: none;
+}
+
+body .dashboard-layout .content .exec-shield-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: #86efac;
+    box-shadow: none;
+}
+
+body .dashboard-layout .content .exec-header-title-row h2,
+body .dashboard-layout .content .exec-title-block h1,
+body .dashboard-layout .content .exec-title-block h2 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+body .dashboard-layout .content .exec-clenro-pill {
+    background: rgba(255, 255, 255, 0.12);
+    color: #dcfce7;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    letter-spacing: 0.04em;
+}
+
+/* Banner action buttons: crisp 7px buttons instead of bubbly pills with glow */
+body .dashboard-layout .content .exec-btn-brief,
+body .dashboard-layout .content .exec-btn-notice,
+body .dashboard-layout .content .exec-btn-cross-connect,
+body .dashboard-layout .content .exec-btn-dispatch,
+body .dashboard-layout .content .exec-shift-select {
+    border-radius: 7px;
+    box-shadow: none;
+    transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+body .dashboard-layout .content .exec-btn-brief:hover,
+body .dashboard-layout .content .exec-btn-notice:hover,
+body .dashboard-layout .content .exec-btn-cross-connect:hover,
+body .dashboard-layout .content .exec-btn-dispatch:hover {
+    transform: none;
+    box-shadow: none;
+    opacity: 0.92;
+}
+
+body .dashboard-layout .content .exec-btn-cross-connect {
+    background: #16a34a;
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+body .dashboard-layout .content .exec-btn-cross-connect:hover {
+    background: #15803d;
+}
+
+/* 4. Flat Cards & KPI Strips across all 17 pages: crisp borders, zero hover jump */
+body .dashboard-layout .content .exec-kpi-card,
+body .dashboard-layout .content .card,
+body .dashboard-layout .content .ops-card,
+body .dashboard-layout .content .analytics-chart-card,
+body .dashboard-layout .content .exec-sectors-container,
+body .dashboard-layout .content .fleet-readiness-strip,
+body .dashboard-layout .content .reports-progress-strip,
+body .dashboard-layout .content .filter-panel,
+body .dashboard-layout .content .table-card,
+body .dashboard-layout .content .directives-card,
+body .dashboard-layout .content .settings-card,
+body .dashboard-layout .content .overview-card,
+body .dashboard-layout .content .overview-stat-card,
+body .dashboard-layout .content .ops-metric-card,
+body .dashboard-layout .content .contractor-card,
+body .dashboard-layout .content .emp-card,
+body .dashboard-layout .content .report-grid-card,
+body .dashboard-layout .content .sector-card {
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+body .dashboard-layout .content .exec-kpi-card:hover,
+body .dashboard-layout .content .analytics-chart-card:hover,
+body .dashboard-layout .content .overview-stat-card:hover,
+body .dashboard-layout .content .ops-metric-card:hover,
+body .dashboard-layout .content .contractor-card:hover,
+body .dashboard-layout .content .emp-card:hover,
+body .dashboard-layout .content .report-grid-card:hover,
+body .dashboard-layout .content .sector-card:hover,
+body .dashboard-layout .content .compliance-status-card:hover,
+body .dashboard-layout .content .compliance-card-simple:hover {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+    border-color: var(--green-500);
+}
+
+body .dashboard-layout .content .exec-kpi-card.kpi-active {
+    border-color: var(--green-600);
+    box-shadow: 0 0 0 1px var(--green-600);
+}
+
+body .dashboard-layout .content .overview-stat-card::before {
+    display: none;
+}
+
+/* Calmer KPI typography & icon boxes */
+body .dashboard-layout .content .exec-kpi-label {
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+}
+
+body .dashboard-layout .content .exec-kpi-val,
+body .dashboard-layout .content .exec-kpi-num,
+body .dashboard-layout .content .overview-stat-num {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+}
+
+body .dashboard-layout .content .exec-icon-circle,
+body .dashboard-layout .content .exec-kpi-icon-wrap,
+body .dashboard-layout .content .chart-header-icon,
+body .dashboard-layout .content .exec-pin-icon-wrap {
+    border-radius: 7px;
+    box-shadow: none;
+}
+
+/* Calmer tags, pills, filter buttons, and CTAs (less bubbly AI template look) */
+body .dashboard-layout .content .exec-tag,
+body .dashboard-layout .content .exec-kpi-trend,
+body .dashboard-layout .content .module-count-pill,
+body .dashboard-layout .content .settings-pill-tag,
+body .dashboard-layout .content .sector-status-pill,
+body .dashboard-layout .content .status-pill,
+body .dashboard-layout .content .truck-type-badge {
+    border-radius: 6px;
+    font-weight: 600;
+}
+
+body .dashboard-layout .content .btn-primary-pill,
+body .dashboard-layout .content .btn-refresh,
+body .dashboard-layout .content .exec-filter-pill,
+body .dashboard-layout .content .module-card-link,
+body .dashboard-layout .content .fleet-legend-chip,
+body .dashboard-layout .content .btn:not(.auth-btn) {
+    border-radius: 7px;
+    box-shadow: none;
+}
+
+body .dashboard-layout .content .btn-primary-pill:hover,
+body .dashboard-layout .content .kk-icon-btn:hover,
+body .dashboard-layout .content .btn:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+body .dashboard-layout .content .module-card-link {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--green-700);
+    padding: 4px 10px;
+}
+
+html[data-theme="dark"] body .dashboard-layout .content .module-card-link {
+    background: transparent;
+    border-color: var(--border);
+    color: #86efac;
+}
+
+body .dashboard-layout .content .module-card-link:hover {
+    background: var(--surface-alt);
+    color: var(--green-800);
+    border-color: var(--green-500);
+}
+
+html[data-theme="dark"] body .dashboard-layout .content .module-card-link:hover {
+    background: var(--surface-alt);
+    color: #bbf7d0;
+    border-color: var(--green-500);
+}
+
+/* 5. Modals, Dialogs, Lightbox & Toasts: zero backdrop blur, flat headers, no dashed list dividers */
+.modal,
+.kk-dialog-backdrop,
+.katok-gear-modal-overlay,
+.exec-modal-backdrop,
+.image-lightbox-modal,
+.toast,
+.toast-item {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+.kk-dialog-card,
+.katok-gear-modal-card,
+.modal-content {
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+}
+
+.katok-gear-modal-header {
+    background: #0f3d20;
+}
+
+.katok-gear-btn-primary {
+    background: #16a34a;
+    border-radius: 7px;
+    box-shadow: none;
+}
+
+.katok-gear-btn-primary:hover {
+    background: #15803d;
+    transform: none;
+    box-shadow: none;
+}
+
+.kk-dialog-card.variant-danger .kk-dialog-accent { background: #dc2626; }
+.kk-dialog-card.variant-warning .kk-dialog-accent { background: #d97706; }
+.kk-dialog-card.variant-info .kk-dialog-accent { background: #0f766e; }
+.kk-dialog-card.variant-success .kk-dialog-accent { background: #15803d; }
+
+.kk-dialog-brand {
+    border-radius: 5px;
+    font-weight: 700;
+}
+
+.kk-dialog-list-item {
+    border-bottom: 1px solid var(--border);
+}
+
+.kk-dialog-btn {
+    border-radius: 7px;
+    box-shadow: none !important;
+}
+
+.kk-dialog-btn-confirm:hover {
+    transform: none;
+}
+
+.katok-help-live-dot {
+    box-shadow: none;
+}
+
+.live-sync-dot,
+.pulse-dot {
+    animation: none;
+    box-shadow: none;
+}
+
+.katok-switch-acct-item:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+/* =========================================================================
+   GLOBAL COMPOSITOR-ONLY SKELETON LOADER SYSTEM (ALL 17 PAGES)
+   Static neutral blocks by default; GPU translateX sweep only when user
+   allows motion (@media (prefers-reduced-motion: no-preference)).
+   ========================================================================= */
+@keyframes kkSkelSweep {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(100%);
+    }
+}
+
+/* Slim top loading rail during active API requests */
+#kk-global-load-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    z-index: 99999;
+    pointer-events: none;
+    opacity: 0;
+    overflow: hidden;
+    background: rgba(22, 163, 74, 0.14);
+    transition: opacity 0.16s ease;
+}
+
+html[data-lazy-stage="loading"] #kk-global-load-bar {
+    opacity: 1;
+}
+
+#kk-global-load-bar::after {
+    content: "";
+    display: block;
+    width: 38%;
+    height: 100%;
+    background: var(--green-600, #16a34a);
+    transform: translateX(65%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html[data-lazy-stage="loading"] #kk-global-load-bar::after {
+        animation: kkLoadRailSlide 1.15s ease-in-out infinite;
+    }
+}
+
+@keyframes kkLoadRailSlide {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(360%);
+    }
+}
+
+/* Core skeleton block */
+.kk-skel {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    background: var(--kk-skel-bg);
+    border-radius: 5px;
+    color: transparent !important;
+    user-select: none;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .kk-skel::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(
+            90deg,
+            transparent 0%,
+            var(--kk-skel-shine) 50%,
+            transparent 100%
+        );
+        animation: kkSkelSweep 1.35s ease-in-out infinite;
+        pointer-events: none;
+    }
+}
+
+.kk-skel-line {
+    height: 11px;
+    width: 100%;
+}
+
+.kk-skel-line.xs { height: 9px; }
+.kk-skel-line.md { height: 13px; }
+.kk-skel-line.lg { height: 18px; }
+
+.kk-skel-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    flex-shrink: 0;
+}
+
+.kk-skel-pill {
+    display: inline-block;
+    height: 22px;
+    width: 78px;
+    border-radius: 6px;
+}
+
+.kk-skel-btn {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+}
+
+/* Table row skeletons (auto-replaces "Loading..." rows on all pages) */
+tr.kk-skel-row td {
+    padding: 13px 14px !important;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border);
+    background: transparent !important;
+}
+
+tr.kk-skel-row:hover {
+    background: transparent !important;
+}
+
+.kk-skel-cell-stack {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.kk-skel-cell-lines {
+    flex: 1;
+    min-width: 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kk-skel-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Card / panel list skeletons (auto-replaces "Loading..." containers) */
+.kk-skel-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 0;
+    text-align: left;
+    grid-column: 1 / -1;
+}
+
+.kk-skel-card-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+}
+
+.kk-skel-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+/* Non-shifting KPI number skeleton during initial page boot */
+.exec-kpi-val.kk-kpi-loading,
+.exec-kpi-num.kk-kpi-loading,
+.overview-stat-num.kk-kpi-loading {
+    position: relative;
+    display: inline-block;
+    min-width: 68px;
+    border-radius: 6px;
+    color: transparent !important;
+    background: var(--kk-skel-bg);
+    overflow: hidden;
+    user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .exec-kpi-val.kk-kpi-loading::after,
+    .exec-kpi-num.kk-kpi-loading::after,
+    .overview-stat-num.kk-kpi-loading::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(
+            90deg,
+            transparent 0%,
+            var(--kk-skel-shine) 50%,
+            transparent 100%
+        );
+        animation: kkSkelSweep 1.35s ease-in-out infinite;
+    }
+}
+
 
 
 

@@ -101,6 +101,10 @@ class CollectionDssSyncService
             return round($amount * 0.000453592, 3);
         }
 
+        if ($normalizedUnit === 'volume_cu_m' || $normalizedUnit === 'cu.m' || $normalizedUnit === 'cum' || $normalizedUnit === 'm3' || $normalizedUnit === 'm³') {
+            return round($amount * 0.5, 3);
+        }
+
         return round($amount, 2);
     }
 

@@ -574,5 +574,59 @@ export async function updateDriverRouteProgress(
   }
 }
 
+export interface RouteQrScanPayload {
+  stage: "depot_departure" | "barangay_arrival" | "disposal_arrival";
+  qr_code?: string;
+  stop_order?: number;
+  stop_name?: string;
+  net_weight_tons?: number;
+  destination_type?: "sanitary_landfill" | "mrf";
+  waste_type?: string;
+}
+
+/**
+ * Scan Truck Depot QR, Barangay Stop QR, or MRF/Landfill Weighbridge Verification QR.
+ */
+export async function scanDriverRouteQr(
+  routeId: number,
+  payload: RouteQrScanPayload
+): Promise<{ success: boolean; route?: any; message?: string }> {
+  try {
+    const res = await apiRequest(`/collection-routes/${routeId}/scan-qr`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (res?.success) return res;
+    return { success: false, message: res?.message || "Failed to verify QR scan." };
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Failed to verify QR scan." };
+  }
+}
+
+export interface RouteEmergencyPayload {
+  emergency_type: "breakdown" | "full_capacity" | "missed_checkpoint";
+  current_load_tons?: number;
+  notes?: string;
+}
+
+/**
+ * Escalate a truck breakdown or 100% full-capacity event to the central DSS Emergency Monitoring Queue.
+ */
+export async function reportDriverRouteEmergency(
+  routeId: number,
+  payload: RouteEmergencyPayload
+): Promise<{ success: boolean; route?: any; message?: string }> {
+  try {
+    const res = await apiRequest(`/collection-routes/${routeId}/emergency`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (res?.success) return res;
+    return { success: false, message: res?.message || "Failed to submit emergency report." };
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Failed to submit emergency report." };
+  }
+}
+
 
 

@@ -114,6 +114,19 @@ class UserController extends Controller
             ], 422);
         }
 
+        $normName = mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $request->name)));
+        $dupName = User::where('is_archived', false)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [$normName])
+            ->first();
+        if ($dupName) {
+            $msg = "An active user named \"{$dupName->name}\" already exists ({$dupName->email}).";
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+                'errors' => ['name' => [$msg]],
+            ], 422);
+        }
+
         $isSuperAdmin = $this->isSuperAdmin($request->user());
         $superAdminRole = Role::where('name', 'super_admin')->first();
 
@@ -225,6 +238,8 @@ class UserController extends Controller
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
 
+            'phone' => 'sometimes|nullable|string|max:40',
+
             'password' => 'sometimes|nullable|string|min:6',
         ]);
 
@@ -237,11 +252,28 @@ class UserController extends Controller
         }
 
         if ($request->has('name')) {
+            $normName = mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $request->name)));
+            $dupName = User::where('is_archived', false)
+                ->where('id', '!=', $user->id)
+                ->whereRaw('LOWER(TRIM(name)) = ?', [$normName])
+                ->first();
+            if ($dupName) {
+                $msg = "An active user named \"{$dupName->name}\" already exists ({$dupName->email}).";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['name' => [$msg]],
+                ], 422);
+            }
             $user->name = $request->name;
         }
 
         if ($request->has('email')) {
             $user->email = $request->email;
+        }
+
+        if ($request->has('phone')) {
+            $user->phone = $request->phone;
         }
 
         if ($request->filled('password')) {

@@ -43,9 +43,18 @@ class AuthController extends Controller
         $loginInput = trim($request->email);
 
         $user = User::with('roles')
-            ->where('email', $loginInput)
-            ->orWhere('name', $loginInput)
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower($loginInput)])
             ->first();
+
+        if (!$user) {
+            $nameMatches = User::with('roles')
+                ->where('name', $loginInput)
+                ->limit(2)
+                ->get();
+            if ($nameMatches->count() === 1) {
+                $user = $nameMatches->first();
+            }
+        }
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return response()->json([
@@ -474,9 +483,21 @@ class AuthController extends Controller
 
         $user->save();
 
-        // Sync driver license number when updated from driver profile module
+        // Sync driver license number when updated from driver profile module (enforce uniqueness)
         if ($request->has('license_number') && ($roleScope === 'driver' || $user->driver)) {
-            $licVal = trim((string) ($request->input('license_number') ?? ''));
+            $licVal = strtoupper(trim((string) ($request->input('license_number') ?? '')));
+            if ($licVal !== '') {
+                $dupLic = \App\Models\Driver::whereRaw('UPPER(TRIM(license_number)) = ?', [$licVal])
+                    ->where('user_id', '!=', $user->id)
+                    ->first();
+                if ($dupLic) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Driver license number \"{$licVal}\" is already registered to another driver.",
+                        'errors' => ['license_number' => ["Driver license number \"{$licVal}\" is already registered to another driver."]],
+                    ], 422);
+                }
+            }
             \App\Models\Driver::updateOrCreate(
                 ['user_id' => $user->id],
                 ['license_number' => $licVal !== '' ? $licVal : null]

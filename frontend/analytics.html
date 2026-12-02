@@ -11,6 +11,7 @@
             display: flex;
             flex-direction: column;
             gap: 12px;
+            min-width: 0;
         }
 
         /* 1. Top Executive Header Banner */
@@ -1112,639 +1113,499 @@
             color: var(--text);
         }
 
-        /* ── Operational Analytics Cards ── */
-        .analytics-chart-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
+        /* ── Offline Approximate Route Map & LBC-Style Truck Tracker ── */
+        .tracking-viz-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+            gap: 14px;
+            align-items: stretch;
+            width: 100%;
+            min-width: 0;
+        }
+        @media (max-width: 1140px) {
+            .tracking-viz-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+        .tracking-card {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
             border-radius: 14px;
-            box-shadow: 0 2px 10px rgba(18, 56, 30, 0.04);
+            padding: 16px 18px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
             display: flex;
             flex-direction: column;
+            gap: 12px;
+            min-width: 0;
             overflow: hidden;
-            margin-bottom: 0;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
-
-        .analytics-chart-card:hover {
-            box-shadow: 0 6px 18px rgba(18, 56, 30, 0.08);
-            transform: translateY(-1px);
-        }
-
-        .chart-card-header {
-            padding: 12px 14px 8px;
-            border-bottom: 1px solid var(--border);
+        .tracking-card-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            background: transparent;
+            flex-wrap: wrap;
         }
-
-        .chart-header-left {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            min-width: 0;
-        }
-
-        .chart-header-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .chart-card-header h3 {
-            font-size: 13.5px;
-            font-weight: 700;
-            color: var(--text);
+        .tracking-card-head h3 {
             margin: 0;
-            line-height: 1.2;
-        }
-
-        .chart-header-sub {
-            font-size: 10.5px;
-            color: var(--text-muted);
-            margin: 2px 0 0;
-        }
-
-        .analytics-chart-body {
-            padding: 16px 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            flex: 1;
-        }
-
-        /* ── Driver Attendance Roster Rows ── */
-        .driver-roster-container {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            max-height: 216px;
-            overflow-y: auto;
-            padding-right: 3px;
-        }
-
-        .driver-roster-container::-webkit-scrollbar {
-            width: 4px;
-        }
-        .driver-roster-container::-webkit-scrollbar-thumb {
-            background: var(--border);
-            border-radius: 4px;
-        }
-
-        .driver-roster-row {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            padding: 7px 9px;
-            border: 1px solid var(--border);
-            background: var(--surface);
-            border-radius: 8px;
-            transition: border-color 0.15s ease, background-color 0.15s ease;
-        }
-
-        .driver-roster-row:hover {
-            border-color: rgba(22, 163, 74, 0.35);
-            background: var(--surface-alt);
-        }
-
-        .driver-roster-row.is-active {
-            border-color: rgba(22, 163, 74, 0.3);
-        }
-
-        .driver-avatar-circle {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            background: rgba(100, 116, 139, 0.15);
-            color: var(--text-muted);
-            font-size: 11px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .driver-avatar-circle.avatar-active {
-            background: rgba(16, 185, 129, 0.15);
-            color: #059669;
-            border: 1px solid rgba(16, 185, 129, 0.3);
-        }
-
-        [data-theme="dark"] .driver-avatar-circle.avatar-active {
-            color: #4ade80;
-        }
-
-        .driver-info-main {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            flex: 1;
-            min-width: 0;
-        }
-
-        .driver-info-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-        }
-
-        .driver-name {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .driver-status-tag {
-            font-size: 9.5px;
-            font-weight: 600;
-            padding: 1px 6px;
-            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text, #0f172a);
             display: inline-flex;
             align-items: center;
-            gap: 4px;
-            flex-shrink: 0;
+            gap: 8px;
+            white-space: nowrap;
         }
-
-        .driver-status-tag.tag-active {
-            background: #dcfce7;
+        .map-filter-pills {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .map-pill-btn {
+            padding: 4px 11px;
+            border-radius: 999px;
+            border: 1px solid var(--border, #e2e8f0);
+            background: var(--surface-alt, #f8fafc);
+            color: var(--text-muted, #475569);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .map-pill-btn:hover {
+            border-color: #16a34a;
             color: #15803d;
         }
-
-        .driver-status-tag.tag-late {
-            background: #fef3c7;
-            color: #b45309;
+        .map-pill-btn.active {
+            background: #15803d;
+            border-color: #15803d;
+            color: #ffffff;
         }
-
-        .driver-status-tag.tag-absent {
-            background: #fee2e2;
-            color: #b91c1c;
-        }
-
-        .driver-status-tag.tag-standby {
-            background: rgba(100, 116, 139, 0.12);
-            color: var(--text-muted);
-        }
-
-        [data-theme="dark"] .driver-status-tag.tag-active {
-            background: rgba(22, 163, 74, 0.25);
-            color: #86efac;
-        }
-
-        [data-theme="dark"] .driver-status-tag.tag-standby {
-            background: rgba(255, 255, 255, 0.08);
-            color: var(--text-muted);
-        }
-
-        .driver-pulse {
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-            background: #16a34a;
-            animation: pulseDot 1.5s infinite;
-        }
-
-        @keyframes pulseDot {
-            0% { transform: scale(0.9); opacity: 0.8; }
-            50% { transform: scale(1.4); opacity: 1; }
-            100% { transform: scale(0.9); opacity: 0.8; }
-        }
-
-        .driver-mini-bar-track {
-            height: 4px;
-            background: rgba(0, 0, 0, 0.06);
-            border-radius: 2px;
-            overflow: hidden;
-            display: flex;
+        .offline-map-stage {
+            position: relative;
             width: 100%;
+            flex: 1;
+            min-height: 360px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 11px;
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+            background: #e0f2fe;
+            cursor: grab;
+            touch-action: none;
         }
-
-        [data-theme="dark"] .driver-mini-bar-track {
-            background: rgba(255, 255, 255, 0.08);
+        .offline-map-stage.is-panning {
+            cursor: grabbing;
         }
-
-        .driver-mini-seg {
+        .offline-map-svg {
+            display: block;
+            width: 100%;
             height: 100%;
+            min-height: 360px;
+            user-select: none;
         }
-
-        .driver-standby-track {
-            font-size: 9.5px;
-            color: var(--text-muted);
-            opacity: 0.75;
-        }
-
-        .driver-counts-pills {
+        .map-interactive-controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 6;
             display: flex;
             align-items: center;
             gap: 4px;
-            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(5px);
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            padding: 4px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
         }
-
-        .driver-chip {
-            font-size: 10px;
-            font-weight: 600;
-            padding: 2px 5px;
-            border-radius: 4px;
+        .map-ctrl-btn {
+            height: 26px;
+            min-width: 26px;
+            padding: 0 7px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: all 0.14s ease;
         }
-
-        .driver-chip strong {
+        .map-ctrl-btn:hover {
+            background: #f0fdf4;
+            border-color: #16a34a;
+            color: #15803d;
+        }
+        .map-ctrl-btn.mrf-btn {
+            background: #f5f3ff;
+            border-color: #c4b5fd;
+            color: #6d28d9;
+        }
+        .map-ctrl-btn.mrf-btn:hover {
+            background: #7c3aed;
+            border-color: #7c3aed;
+            color: #ffffff;
+        }
+        .map-zoom-label {
+            font-size: 10.5px;
             font-weight: 700;
-        }
-
-        .driver-chip.chip-p {
-            background: rgba(16, 185, 129, 0.12);
-            color: #059669;
-        }
-
-        .driver-chip.chip-l {
-            background: rgba(245, 158, 11, 0.12);
-            color: #d97706;
-        }
-
-        .driver-chip.chip-a {
-            background: rgba(239, 68, 68, 0.12);
-            color: #dc2626;
-        }
-
-        [data-theme="dark"] .driver-chip.chip-p {
-            color: #34d399;
-        }
-        [data-theme="dark"] .driver-chip.chip-l {
-            color: #fbbf24;
-        }
-        [data-theme="dark"] .driver-chip.chip-a {
-            color: #f87171;
-        }
-
-        /* ── Loading Skeletons & Empty States ── */
-        .telemetry-skeleton-stack {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .telemetry-skeleton-card {
-            height: 76px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            background: linear-gradient(90deg, var(--surface-alt) 25%, rgba(22, 163, 74, 0.05) 50%, var(--surface-alt) 75%);
-            background-size: 200% 100%;
-            animation: kkSkelShimmer 1.2s ease-in-out infinite;
-        }
-        @keyframes kkSkelShimmer {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-        }
-
-        .chart-empty-state {
-            padding: 20px;
+            color: #475569;
+            padding: 0 4px;
+            min-width: 36px;
             text-align: center;
-            color: var(--text-muted);
-            font-size: 12px;
         }
-
-        /* ── Cross-Module Analytics Section Styles (Flat, Balanced 3x2 Grid) ── */
-        .module-analytics-section-header {
+        .map-hover-tooltip {
+            position: absolute;
+            z-index: 10;
+            pointer-events: none;
+            display: none;
+            max-width: 230px;
+            background: rgba(15, 23, 42, 0.94);
+            color: #f8fafc;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 11px;
+            line-height: 1.38;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+        }
+        .map-truck-pin,
+        .map-hub-pin,
+        .map-stop-pin {
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+        }
+        .map-truck-pin:hover .pin-core,
+        .map-hub-pin:hover .hub-core {
+            stroke-width: 3;
+        }
+        @keyframes pulseRadarRing {
+            0% { r: 11; opacity: 0.75; }
+            100% { r: 24; opacity: 0; }
+        }
+        .pin-pulse-ring {
+            animation: pulseRadarRing 1.9s ease-out infinite;
+            pointer-events: none;
+        }
+        @keyframes mrfBeaconRing {
+            0% { r: 10; opacity: 0.85; }
+            100% { r: 28; opacity: 0; }
+        }
+        .mrf-beacon-ring {
+            animation: mrfBeaconRing 2.2s ease-out infinite;
+            pointer-events: none;
+        }
+        @keyframes dashFlowAnim {
+            to { stroke-dashoffset: -24; }
+        }
+        .route-active-leg {
+            animation: dashFlowAnim 1.2s linear infinite;
+        }
+        .map-overlay-hud {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 10px;
             flex-wrap: wrap;
-            gap: 10px;
-            margin: 4px 0 0;
-        }
-
-        .module-analytics-section-title {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .module-analytics-section-title h3 {
-            margin: 0;
-            font-size: 15.5px;
-            font-weight: 800;
-            color: var(--text);
-            letter-spacing: -0.2px;
-        }
-
-        .module-analytics-section-title p {
-            margin: 2px 0 0;
-            font-size: 11.5px;
-            color: var(--text-muted);
-        }
-
-        .module-analytics-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 12px;
-            margin-bottom: 0;
-        }
-
-        @media (max-width: 1180px) {
-            .module-analytics-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-        @media (max-width: 760px) {
-            .module-analytics-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .module-analytics-grid .chart-card-header {
-            padding: 13px 15px 6px;
-            border-bottom: none;
-            background: transparent;
-            flex-wrap: nowrap;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .module-analytics-grid .chart-header-left {
-            min-width: 0;
-            flex: 1;
-        }
-
-        .module-analytics-grid .chart-header-left > div:last-child {
-            min-width: 0;
-        }
-
-        .module-analytics-grid .chart-card-header h3,
-        .module-analytics-grid .chart-header-sub {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .module-analytics-grid .analytics-chart-body {
-            padding: 6px 15px 14px !important;
-            display: flex;
-            flex-direction: column;
-            flex: 1;
-        }
-
-        .module-card-link {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--green-700);
-            text-decoration: none;
-            padding: 4px 9px;
-            border-radius: 999px;
-            background: rgba(22, 163, 74, 0.09);
-            border: 1px solid rgba(22, 163, 74, 0.22);
-            white-space: nowrap;
-            flex-shrink: 0;
-            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-        }
-
-        .module-card-link:hover {
-            background: #15803d;
-            color: #ffffff;
-            border-color: #15803d;
-        }
-
-        [data-theme="dark"] .module-card-link {
-            color: #86efac;
-            background: rgba(22, 163, 74, 0.18);
-            border-color: rgba(22, 163, 74, 0.35);
-        }
-
-        /* 7-Day Column Bar Chart (Flat Solid Fill) */
-        .trend-bars-wrap {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 8px;
-            align-items: end;
-            height: 112px;
-            padding: 10px 8px 6px;
-            background: var(--surface-alt);
-            border: 1px solid var(--border);
+            background: var(--surface-alt, #f8fafc);
+            border: 1px solid var(--border, #e2e8f0);
             border-radius: 10px;
-            margin-bottom: 10px;
+            padding: 9px 12px;
+            font-size: 12px;
         }
-
-        .trend-bar-col {
+        .map-legend-bar {
             display: flex;
-            flex-direction: column;
             align-items: center;
-            justify-content: flex-end;
-            height: 100%;
-            gap: 4px;
-        }
-
-        .trend-bar-val {
-            font-size: 9.5px;
-            font-weight: 800;
-            color: var(--text);
-            font-variant-numeric: tabular-nums;
-        }
-
-        .trend-bar-track {
-            width: 100%;
-            max-width: 24px;
-            height: 64px;
-            background: rgba(148, 163, 184, 0.16);
-            border-radius: 5px;
-            display: flex;
-            align-items: flex-end;
-            overflow: hidden;
-        }
-
-        .trend-bar-fill {
-            width: 100%;
-            border-radius: 5px 5px 2px 2px;
-            background: #16a34a;
-            transition: height 0.3s ease;
-        }
-
-        .trend-bar-day {
-            font-size: 10px;
-            font-weight: 700;
-            color: var(--text-muted);
-        }
-
-        /* Mini KPI Strip Inside Cards */
-        .mod-mini-kpis {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 8px;
-            margin-bottom: 10px;
-        }
-
-        .mod-mini-kpi {
-            background: var(--surface-alt);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 8px 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            min-width: 0;
-        }
-
-        .mod-mini-kpi-label {
-            font-size: 9.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.35px;
-            color: var(--text-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .mod-mini-kpi-val {
-            font-size: 16px;
-            font-weight: 800;
-            color: var(--text);
-            line-height: 1.15;
-            font-variant-numeric: tabular-nums;
-            white-space: nowrap;
-        }
-
-        .mod-mini-kpi-sub {
-            font-size: 10px;
-            color: var(--text-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        /* Stacked Breakdown Bar */
-        .mod-stacked-bar {
-            width: 100%;
-            height: 8px;
-            border-radius: 999px;
-            background: rgba(148, 163, 184, 0.18);
-            overflow: hidden;
-            display: flex;
-            margin: 4px 0 7px;
-        }
-
-        .mod-stacked-seg {
-            height: 100%;
-            transition: width 0.3s ease;
-        }
-
-        .mod-legend-grid {
-            display: flex;
+            justify-content: space-between;
+            gap: 10px;
             flex-wrap: wrap;
-            gap: 5px 10px;
             font-size: 11px;
-            color: var(--text-muted);
-            margin-bottom: 8px;
+            color: var(--text-muted, #64748b);
+            padding-top: 2px;
         }
-
-        .mod-legend-item {
+        .map-legend-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .map-legend-chip {
             display: inline-flex;
             align-items: center;
             gap: 5px;
+            font-weight: 600;
             white-space: nowrap;
         }
-
-        .mod-legend-dot {
-            width: 7px;
-            height: 7px;
+        .map-legend-dot {
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
+            display: inline-block;
             flex-shrink: 0;
         }
 
-        /* Ranked Horizontal Bars (Flat Solid Fill) */
-        .mod-rank-list {
+        /* ── LBC-Style Truck & Route Status Tracker ── */
+        .lbc-search-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #0d3a1e 0%, #15803d 100%);
+            padding: 8px 10px;
+            border-radius: 10px;
+        }
+        .lbc-search-input-wrap {
+            flex: 1;
+            min-width: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .lbc-search-input {
+            width: 100%;
+            height: 36px;
+            border-radius: 999px !important;
+            border: none !important;
+            padding: 0 60px 0 14px !important;
+            font-size: 12.5px !important;
+            font-weight: 700;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+        }
+        .lbc-search-input::placeholder {
+            font-weight: 500;
+            color: #64748b;
+        }
+        .lbc-search-clear {
+            position: absolute;
+            right: 34px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: none;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 800;
+            line-height: 1;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+        .lbc-search-clear:hover {
+            background: #cbd5e1;
+            color: #0f172a;
+        }
+        .lbc-search-clear.visible {
+            display: inline-flex;
+        }
+        .lbc-search-icon {
+            position: absolute;
+            right: 12px;
+            color: #15803d;
+            pointer-events: none;
+        }
+        .lbc-filter-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .lbc-filter-pills {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .lbc-filter-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: auto;
+        }
+        .lbc-type-select {
+            height: 28px;
+            padding: 2px 8px;
+            border-radius: 7px;
+            border: 1px solid var(--border, #cbd5e1);
+            background: var(--surface, #ffffff);
+            color: var(--text, #1e293b);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            outline: none;
+        }
+        .lbc-type-select:focus {
+            border-color: #16a34a;
+        }
+        .lbc-filter-count {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted, #64748b);
+            white-space: nowrap;
+        }
+        .lbc-unit-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-width: 100%;
+            max-height: 82px;
+            overflow-y: auto;
+            padding: 2px 2px 2px 0;
+        }
+        .lbc-unit-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 9px;
+            border-radius: 8px;
+            border: 1px solid var(--border, #e2e8f0);
+            background: var(--surface-alt, #f8fafc);
+            color: var(--text, #1e293b);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.14s ease;
+        }
+        .lbc-unit-chip:hover {
+            border-color: #16a34a;
+        }
+        .lbc-unit-chip.active {
+            background: #ecfdf5;
+            border-color: #16a34a;
+            color: #14532d;
+            box-shadow: 0 0 0 1px #16a34a inset;
+        }
+        .lbc-summary-banner {
+            background: var(--surface-alt, #f8fafc);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 10px;
+            padding: 11px 13px;
             display: flex;
             flex-direction: column;
+            gap: 9px;
+        }
+        .lbc-stage-bar {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 6px;
         }
-
-        .mod-rank-row {
+        .lbc-stage-seg {
             display: flex;
             flex-direction: column;
-            gap: 3px;
+            gap: 4px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-muted, #64748b);
         }
+        .lbc-stage-line {
+            height: 5px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+        .lbc-stage-seg.done .lbc-stage-line { background: #16a34a; }
+        .lbc-stage-seg.done { color: #15803d; }
+        .lbc-stage-seg.current .lbc-stage-line { background: #0284c7; }
+        .lbc-stage-seg.current { color: #0369a1; }
+        .lbc-stage-seg.alert .lbc-stage-line { background: #dc2626; }
+        .lbc-stage-seg.alert { color: #b91c1c; }
 
-        .mod-rank-head {
+        /* Authentic LBC-inspired chronological checkpoint rows */
+        .lbc-timeline-feed {
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 10px;
+            overflow-y: auto;
+            max-height: 290px;
+            flex: 1;
+            background: var(--surface, #ffffff);
+        }
+        .lbc-cp-item {
+            border-bottom: 1px solid var(--border, #e2e8f0);
+        }
+        .lbc-cp-item:last-child {
+            border-bottom: none;
+        }
+        .lbc-cp-timestamp {
+            background: var(--surface-alt, #f8fafc);
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted, #475569);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.7);
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 11px;
             gap: 8px;
         }
-
-        .mod-rank-name {
-            font-weight: 700;
-            color: var(--text);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .mod-rank-val {
-            font-weight: 700;
-            color: var(--text-muted);
-            white-space: nowrap;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .mod-rank-track {
-            width: 100%;
-            height: 5px;
-            border-radius: 999px;
-            background: rgba(148, 163, 184, 0.16);
-            overflow: hidden;
-        }
-
-        .mod-rank-fill {
-            height: 100%;
-            border-radius: 999px;
-            transition: width 0.3s ease;
-        }
-
-        .mod-sub-heading {
-            font-size: 10px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.45px;
-            color: var(--text-muted);
-            margin: 8px 0 4px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .grade-pills-row {
+        .lbc-cp-body {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 6px;
-            margin: 4px 0 0;
+            grid-template-columns: 40px 1fr;
+            align-items: center;
+            padding: 10px 12px;
+            gap: 10px;
         }
-
-        .grade-pill-box {
-            background: var(--surface-alt);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 6px 4px;
-            text-align: center;
+        .lbc-cp-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            margin: 0 auto;
+            flex-shrink: 0;
         }
-
-        .grade-pill-letter {
-            font-size: 10.5px;
-            font-weight: 800;
-            display: block;
-        }
-
-        .grade-pill-count {
+        .lbc-cp-icon.done { background: #16a34a; }
+        .lbc-cp-icon.active { background: #0284c7; box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.18); }
+        .lbc-cp-icon.alert { background: #dc2626; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18); }
+        .lbc-cp-icon.amber { background: #f59e0b; }
+        .lbc-cp-icon.pending { background: #94a3b8; }
+        .lbc-cp-title {
             font-size: 12.5px;
-            font-weight: 800;
+            font-weight: 700;
+            color: var(--text, #0f172a);
+            line-height: 1.35;
+        }
+        .lbc-cp-meta {
+            font-size: 11px;
+            color: var(--text-muted, #64748b);
+            margin-top: 2px;
+        }
+        .lbc-footer-links {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding-top: 2px;
+            font-size: 11.5px;
+            margin-top: auto;
+        }
+        [data-theme="dark"] .tracking-card,
+        [data-theme="dark"] .lbc-timeline-feed {
+            background: var(--surface);
+            border-color: var(--border);
+        }
+        [data-theme="dark"] .offline-map-stage {
+            border-color: var(--border);
+            background: #0f172a;
+        }
+        [data-theme="dark"] .map-overlay-hud {
+            background: var(--surface-alt);
+            border-color: var(--border);
             color: var(--text);
         }
     </style>
@@ -1806,10 +1667,10 @@
                             </div>
                         </div>
 
-                        <!-- Card 2: SLA Penalties Assessed -->
-                        <div class="exec-kpi-card">
+                        <!-- Card 2: Barangay Overcapacity -->
+                        <div class="exec-kpi-card" id="kpi-card-overcapacity" style="cursor:pointer;" onclick="focusOvercapacityBarangays()" title="Click to view overcapacity barangays">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label danger">SLA PENALTIES ASSESSED</span>
+                                <span class="exec-kpi-label danger">BARANGAY OVERCAPACITY</span>
                                 <div class="exec-icon-circle red">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
@@ -1819,12 +1680,12 @@
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
-                                <span class="exec-kpi-val danger" id="metric-penalties-count">0</span>
-                                <span class="exec-tag green" id="metric-penalties-tag">All Clear</span>
+                                <span class="exec-kpi-val" id="metric-overcapacity-count">0</span>
+                                <span class="exec-tag green" id="metric-overcapacity-tag">Within Cap</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span>Penalties</span>
-                                <span class="bold-green" id="metric-penalties-amount">&#8369;0 Total</span>
+                                <span id="metric-overcapacity-names" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:65%;">All barangays normal</span>
+                                <span class="bold-green" id="metric-overcapacity-overflow">0.0 t Excess</span>
                             </div>
                         </div>
 
@@ -1873,135 +1734,213 @@
                         </div>
                     </div>
 
-                    <!-- Cross-Module Operational Analytics Suite (Connected to All System Modules) -->
-                    <div class="module-analytics-section-header">
-                        <div class="module-analytics-section-title">
-                            <div class="exec-pin-icon-wrap" style="background: rgba(22, 163, 74, 0.12); color: #15803d;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="18" y1="20" x2="18" y2="10"/>
-                                    <line x1="12" y1="20" x2="12" y2="4"/>
-                                    <line x1="6" y1="20" x2="6" y2="14"/>
+                    <!-- Live Approximate Routing Map (Static/Offline) + LBC-Style Truck Checkpoint Tracker -->
+                    <div class="tracking-viz-grid" id="live-tracking-viz-section">
+                        <!-- LEFT: Offline Approximate Cagayan de Oro Operations Map -->
+                        <div class="tracking-card">
+                            <div class="tracking-card-head">
+                                <h3>
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+                                        <line x1="8" y1="2" x2="8" y2="18"></line>
+                                        <line x1="16" y1="6" x2="16" y2="22"></line>
+                                    </svg>
+                                    Live Route &amp; Truck Map
+                                </h3>
+                                <div class="map-filter-pills">
+                                    <button type="button" class="map-pill-btn active" id="map-filter-all" onclick="setMapStatusFilter('all')">All (0)</button>
+                                    <button type="button" class="map-pill-btn" id="map-filter-on_route" onclick="setMapStatusFilter('on_route')">On Route (0)</button>
+                                    <button type="button" class="map-pill-btn" id="map-filter-available" onclick="setMapStatusFilter('available')">Standby (0)</button>
+                                    <button type="button" class="map-pill-btn" id="map-filter-maintenance" onclick="setMapStatusFilter('maintenance')">Maint (0)</button>
+                                </div>
+                            </div>
+
+                            <div class="offline-map-stage" id="cdo-offline-map-stage">
+                                <!-- Interactive Pan / Zoom / MRF Pinpoint Controls -->
+                                <div class="map-interactive-controls" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+                                    <button type="button" class="map-ctrl-btn" onclick="zoomOfflineMap(1.25)" title="Zoom in">+</button>
+                                    <button type="button" class="map-ctrl-btn" onclick="zoomOfflineMap(0.8)" title="Zoom out">&minus;</button>
+                                    <span class="map-zoom-label" id="map-zoom-label">100%</span>
+                                    <button type="button" class="map-ctrl-btn mrf-btn" onclick="focusMapOnMrfPinpoint()" title="Center on MRF Drop-Off Pinpoint">MRF Pin</button>
+                                    <button type="button" class="map-ctrl-btn" onclick="focusMapOnSelectedTruck()" title="Center on tracked truck">Truck</button>
+                                    <button type="button" class="map-ctrl-btn" onclick="resetOfflineMapView()" title="Reset map view">Reset</button>
+                                </div>
+
+                                <!-- Floating Interactive Hover Tooltip -->
+                                <div class="map-hover-tooltip" id="map-hover-tooltip"></div>
+
+                                <svg id="cdo-offline-map-svg" class="offline-map-svg" viewBox="0 0 760 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Interactive Approximate Map of Cagayan de Oro Truck Routing anchored to MRF Drop-Off">
+                                    <defs>
+                                        <linearGradient id="bayWaterGrad" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="#bae6fd"/>
+                                            <stop offset="100%" stop-color="#e0f2fe"/>
+                                        </linearGradient>
+                                        <pattern id="cdoGridPattern" width="38" height="38" patternUnits="userSpaceOnUse">
+                                            <path d="M 38 0 L 0 0 0 38" fill="none" stroke="#e2e8f0" stroke-width="0.7"/>
+                                        </pattern>
+                                    </defs>
+
+                                    <g id="map-viewport-group" transform="translate(0, 0) scale(1)">
+                                        <!-- Static Base Land & Subtle Urban Grid -->
+                                        <rect x="-220" y="-140" width="1200" height="720" fill="#f8fafc"/>
+                                        <rect x="-220" y="-140" width="1200" height="720" fill="url(#cdoGridPattern)"/>
+
+                                        <!-- Macajalar Bay Coastline (North) -->
+                                        <path d="M -220,-140 L 980,-140 L 980,72 L 760,72 C 675,78 600,90 520,86 C 455,82 405,65 345,68 C 280,71 215,92 135,88 C 75,85 30,74 0,78 L -220,84 Z" fill="url(#bayWaterGrad)" stroke="#7dd3fc" stroke-width="1.5"/>
+                                        <text x="380" y="34" text-anchor="middle" fill="#0369a1" font-size="11.5" font-weight="800" letter-spacing="2.2">MACAJALAR BAY</text>
+
+                                        <!-- Cagayan de Oro River (Dividing West Carmen & East Poblacion) -->
+                                        <path d="M 328,67 C 324,115 342,155 330,205 C 318,255 292,295 278,345 C 266,385 262,415 258,520" fill="none" stroke="#93c5fd" stroke-width="14" stroke-linecap="round"/>
+                                        <path d="M 328,67 C 324,115 342,155 330,205 C 318,255 292,295 278,345 C 266,385 262,415 258,520" fill="none" stroke="#bae6fd" stroke-width="7" stroke-linecap="round"/>
+                                        <text x="307" y="248" fill="#1d4ed8" font-size="9.5" font-weight="700" transform="rotate(-74 307 248)">CDO RIVER</text>
+
+                                        <!-- MRF Drop-Off Pinpoint Approximate Distance Rings (2km / 4km / 6km around Dagong Zayas MRF at 168,298) -->
+                                        <g id="map-mrf-rings-layer" pointer-events="none">
+                                            <circle cx="168" cy="298" r="111" fill="rgba(124,58,237,0.035)" stroke="#a78bfa" stroke-width="1.1" stroke-dasharray="4 4"/>
+                                            <circle cx="168" cy="298" r="222" fill="none" stroke="#c4b5fd" stroke-width="1" stroke-dasharray="5 5"/>
+                                            <circle cx="168" cy="298" r="333" fill="none" stroke="#ddd6fe" stroke-width="1" stroke-dasharray="6 6"/>
+                                            <text x="275" y="294" fill="#7c3aed" font-size="8" font-weight="700" opacity="0.85">~2 km</text>
+                                            <text x="385" y="294" fill="#7c3aed" font-size="8" font-weight="700" opacity="0.75">~4 km</text>
+                                            <text x="496" y="294" fill="#7c3aed" font-size="8" font-weight="700" opacity="0.65">~6 km</text>
+                                        </g>
+
+                                        <!-- Sector Zone Shading (Approximate Corridors) -->
+                                        <rect x="352" y="108" width="215" height="145" rx="18" fill="#dcfce7" fill-opacity="0.34" stroke="#86efac" stroke-dasharray="4 4"/>
+                                        <text x="459" y="123" text-anchor="middle" fill="#166534" font-size="9.5" font-weight="800" letter-spacing="0.6">POBLACION (BRGY 1–40)</text>
+
+                                        <rect x="135" y="135" width="160" height="120" rx="16" fill="#fef3c7" fill-opacity="0.32" stroke="#fcd34d" stroke-dasharray="4 4"/>
+                                        <text x="215" y="150" text-anchor="middle" fill="#92400e" font-size="9.5" font-weight="800" letter-spacing="0.6">WEST (CARMEN / PATAG)</text>
+
+                                        <rect x="582" y="102" width="155" height="150" rx="16" fill="#e0f2fe" fill-opacity="0.32" stroke="#7dd3fc" stroke-dasharray="4 4"/>
+                                        <text x="660" y="117" text-anchor="middle" fill="#075985" font-size="9.5" font-weight="800" letter-spacing="0.6">EAST (LAPASAN / GUSA)</text>
+
+                                        <!-- Major Arterial Road Corridors -->
+                                        <path d="M 35,140 Q 210,132 332,145 T 595,142 T 745,130" fill="none" stroke="#cbd5e1" stroke-width="5.5" stroke-linecap="round"/>
+                                        <path d="M 35,140 Q 210,132 332,145 T 595,142 T 745,130" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="6 5"/>
+                                        <text x="645" y="134" fill="#64748b" font-size="8.5" font-weight="700">C.M. RECTO / NAT'L HWY</text>
+
+                                        <path d="M 225,188 L 333,188 L 495,192 L 620,215" fill="none" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/>
+                                        <path d="M 225,188 L 155,295 L 92,382" fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+                                        <path d="M 420,104 L 420,282 L 455,365" fill="none" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round"/>
+                                        <path d="M 520,104 L 520,290" fill="none" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round"/>
+
+                                        <!-- Dynamic Route Polylines Layer -->
+                                        <g id="map-routes-layer"></g>
+
+                                        <!-- Dynamic MRF Pinpoint Reference Vector Layer -->
+                                        <g id="map-mrf-vector-layer"></g>
+
+                                        <!-- Static Operations Hub Landmarks Layer -->
+                                        <g id="map-landmarks-layer"></g>
+
+                                        <!-- Dynamic Route Stops Layer -->
+                                        <g id="map-stops-layer"></g>
+
+                                        <!-- Dynamic Live Truck Markers Layer -->
+                                        <g id="map-trucks-layer"></g>
+                                    </g>
+
+                                    <!-- Fixed Compass Rose (Top-Right) -->
+                                    <g transform="translate(716, 40)" pointer-events="none">
+                                        <circle cx="0" cy="0" r="18" fill="rgba(255,255,255,0.9)" stroke="#94a3b8" stroke-width="1"/>
+                                        <polygon points="0,-12 4,0 0,-3 -4,0" fill="#dc2626"/>
+                                        <polygon points="0,12 4,0 0,3 -4,0" fill="#64748b"/>
+                                        <text x="0" y="-14" text-anchor="middle" fill="#0f172a" font-size="7.5" font-weight="800">N</text>
+                                    </g>
                                 </svg>
                             </div>
-                            <div>
-                                <h3>Module-Wide Operational Analytics</h3>
-                                <p>Live cross-module insights across Disposal Trends, Schedules, Vendors &amp; Inspections, Citizen Reports, Attendance, and Contractors</p>
-                            </div>
-                        </div>
-                    </div>
 
-                    <div class="module-analytics-grid">
-                        <!-- Module Analytics 1: 7-Day Waste Collection Trend & Composition -->
-                        <div class="analytics-chart-card">
-                            <div class="chart-card-header">
-                                <div class="chart-header-left">
-                                    <div class="chart-header-icon" style="background: rgba(22, 163, 74, 0.12); color: #15803d;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                                    </div>
-                                    <div>
-                                        <h3>7-Day Waste Collection</h3>
-                                        <p class="chart-header-sub">Monitor Truck &amp; Disposal Logs</p>
-                                    </div>
+                            <!-- Selected Unit Focus Strip (Below Map) -->
+                            <div class="map-overlay-hud" id="map-focus-hud">
+                                <div style="min-width:0; flex:1;">
+                                    <div style="font-weight:800; color:var(--text,#0f172a); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="map-hud-title">Loading fleet positions...</div>
+                                    <div style="font-size:11.5px; color:var(--text-muted,#64748b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="map-hud-sub">--</div>
                                 </div>
-                                <a href="trucks.html" class="module-card-link">Monitor Truck &rarr;</a>
+                                <span class="exec-tag blue" id="map-hud-badge">Syncing</span>
                             </div>
-                            <div id="mod-waste-analytics-body" class="analytics-chart-body">
-                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+
+                            <div class="map-legend-bar">
+                                <div class="map-legend-group">
+                                    <span class="map-legend-chip"><span class="map-legend-dot" style="background:#0284c7;"></span> On Route</span>
+                                    <span class="map-legend-chip"><span class="map-legend-dot" style="background:#16a34a;"></span> Standby / Depot</span>
+                                    <span class="map-legend-chip"><span class="map-legend-dot" style="background:#f59e0b;"></span> Maintenance</span>
+                                    <span class="map-legend-chip"><span class="map-legend-dot" style="background:#dc2626;"></span> Alert</span>
+                                    <span class="map-legend-chip"><span class="map-legend-dot" style="background:#7c3aed;"></span> MRF Drop-Off Pin</span>
+                                </div>
+                                <span style="font-size:10.5px;">Scroll to zoom &bull; Drag to pan</span>
                             </div>
                         </div>
 
-                        <!-- Module Analytics 2: Collection Schedules & Route Execution -->
-                        <div class="analytics-chart-card">
-                            <div class="chart-card-header">
-                                <div class="chart-header-left">
-                                    <div class="chart-header-icon" style="background: rgba(2, 132, 199, 0.12); color: #0284c7;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                    </div>
-                                    <div>
-                                        <h3>Schedules &amp; Route Execution</h3>
-                                        <p class="chart-header-sub">Route Status &amp; Stop Completion</p>
-                                    </div>
-                                </div>
-                                <a href="schedule.html" class="module-card-link">Collection Schedule &rarr;</a>
+                        <!-- RIGHT: LBC-Style Truck & Route Checkpoint Tracker -->
+                        <div class="tracking-card">
+                            <div class="tracking-card-head">
+                                <h3>
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="1" y="3" width="15" height="13"></rect>
+                                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                                        <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                                        <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                                    </svg>
+                                    Truck &amp; Route Status Tracker
+                                </h3>
+                                <button type="button" class="map-pill-btn" onclick="loadLiveTrackingVisualization(true)">Refresh</button>
                             </div>
-                            <div id="mod-routes-analytics-body" class="analytics-chart-body">
-                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
-                            </div>
-                        </div>
 
-                        <!-- Module Analytics 3: Market Vendors, Inspections & Violations -->
-                        <div class="analytics-chart-card">
-                            <div class="chart-card-header">
-                                <div class="chart-header-left">
-                                    <div class="chart-header-icon" style="background: rgba(124, 58, 237, 0.12); color: #7c3aed;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                                    </div>
-                                    <div>
-                                        <h3>Vendors &amp; Compliance</h3>
-                                        <p class="chart-header-sub">Market Grades, Pass Rates &amp; Violations</p>
-                                    </div>
+                            <!-- LBC-Style Tracking Search Input -->
+                            <div class="lbc-search-bar">
+                                <div class="lbc-search-input-wrap">
+                                    <input type="text" id="lbc-tracking-search" class="lbc-search-input"
+                                        placeholder="Search Trip #, Plate, Truck, Driver, Type, or Barangay..."
+                                        oninput="onTrackingSearchInput(this.value)"
+                                        onkeydown="if(event.key==='Escape'){clearTrackingSearch();}">
+                                    <button type="button" id="lbc-search-clear-btn" class="lbc-search-clear"
+                                        onclick="clearTrackingSearch()" title="Clear search">&times;</button>
+                                    <svg class="lbc-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <circle cx="11" cy="11" r="8"></circle>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                    </svg>
                                 </div>
-                                <a href="inspections.html" class="module-card-link">Market Compliance &rarr;</a>
                             </div>
-                            <div id="mod-vendors-analytics-body" class="analytics-chart-body">
-                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
-                            </div>
-                        </div>
 
-                        <!-- Module Analytics 4: Citizen & Driver Incident Reports -->
-                        <div class="analytics-chart-card">
-                            <div class="chart-card-header">
-                                <div class="chart-header-left">
-                                    <div class="chart-header-icon" style="background: rgba(159, 18, 57, 0.12); color: #9f1239;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                                    </div>
-                                    <div>
-                                        <h3>Citizen &amp; Driver Reports</h3>
-                                        <p class="chart-header-sub">Resolution Pipeline &amp; Hotspots</p>
-                                    </div>
+                            <!-- Synchronized Status & Vehicle Type Filter Toolbar -->
+                            <div class="lbc-filter-toolbar">
+                                <div class="lbc-filter-pills">
+                                    <button type="button" class="map-pill-btn active" id="tracker-filter-all" onclick="setMapStatusFilter('all')">All (0)</button>
+                                    <button type="button" class="map-pill-btn" id="tracker-filter-on_route" onclick="setMapStatusFilter('on_route')">On Route (0)</button>
+                                    <button type="button" class="map-pill-btn" id="tracker-filter-available" onclick="setMapStatusFilter('available')">Standby (0)</button>
+                                    <button type="button" class="map-pill-btn" id="tracker-filter-maintenance" onclick="setMapStatusFilter('maintenance')">Maint (0)</button>
+                                    <button type="button" class="map-pill-btn" id="tracker-filter-alert" onclick="setMapStatusFilter('alert')">Alert (0)</button>
                                 </div>
-                                <a href="reports.html" class="module-card-link">Reports &amp; Issues &rarr;</a>
+                                <div class="lbc-filter-right">
+                                    <select id="lbc-type-filter" class="lbc-type-select" onchange="setTrackerTypeFilter(this.value)" title="Filter by vehicle type">
+                                        <option value="all">All Types</option>
+                                    </select>
+                                    <span class="lbc-filter-count" id="lbc-filter-count">0 units</span>
+                                    <button type="button" class="map-pill-btn" id="lbc-reset-filters-btn" onclick="resetAllTrackerFilters()" style="display:none;">Reset</button>
+                                </div>
                             </div>
-                            <div id="mod-reports-analytics-body" class="analytics-chart-body">
-                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
-                            </div>
-                        </div>
 
-                        <!-- Module Analytics 5: Workforce & Driver Attendance -->
-                        <div class="analytics-chart-card">
-                            <div class="chart-card-header">
-                                <div class="chart-header-left">
-                                    <div class="chart-header-icon" style="background: rgba(13, 148, 136, 0.12); color: #0f766e;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                    </div>
-                                    <div>
-                                        <h3>Workforce &amp; Attendance</h3>
-                                        <p class="chart-header-sub">Punctuality, Duty Roster &amp; Present Rate</p>
-                                    </div>
-                                </div>
-                                <a href="attendance.html" class="module-card-link">Attendance Roster &rarr;</a>
+                            <!-- Quick Fleet / Active Trip Selector Chips -->
+                            <div class="lbc-unit-chips" id="lbc-unit-chips">
+                                <span style="font-size:11.5px; color:var(--text-muted);">Loading units...</span>
                             </div>
-                            <div id="mod-attendance-analytics-body" class="analytics-chart-body">
-                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
-                            </div>
-                        </div>
 
-                        <!-- Module Analytics 6: Contractors, Contracts & Top Waste Zones -->
-                        <div class="analytics-chart-card">
-                            <div class="chart-card-header">
-                                <div class="chart-header-left">
-                                    <div class="chart-header-icon" style="background: rgba(217, 119, 6, 0.12); color: #b45309;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-                                    </div>
-                                    <div>
-                                        <h3>Contractors &amp; Fleet Partners</h3>
-                                        <p class="chart-header-sub">Active Contracts, Fleet Split &amp; Top Zones</p>
-                                    </div>
-                                </div>
-                                <a href="contractors.html" class="module-card-link">Contractor Fleets &rarr;</a>
+                            <!-- Active Tracked Unit Summary Card -->
+                            <div class="lbc-summary-banner" id="lbc-summary-banner">
+                                <div style="font-size:12px; color:var(--text-muted);">Select a truck or trip.</div>
                             </div>
-                            <div id="mod-contractors-analytics-body" class="analytics-chart-body">
-                                <div class="telemetry-skeleton-stack"><div class="telemetry-skeleton-card"></div><div class="telemetry-skeleton-card"></div></div>
+
+                            <!-- LBC-Style Chronological Movement Feed -->
+                            <div class="lbc-timeline-feed" id="lbc-timeline-feed">
+                                <div style="padding:20px; text-align:center; font-size:12px; color:var(--text-muted);">Loading checkpoints...</div>
+                            </div>
+
+                            <div class="lbc-footer-links">
+                                <span style="color:var(--text-muted);" id="lbc-sync-stamp">Synced</span>
+                                <div style="display:flex; gap:12px;">
+                                    <a href="trucks.html" style="color:#15803d; font-weight:700; text-decoration:none;">Monitor Truck &rarr;</a>
+                                    <a href="schedule.html" style="color:#0284c7; font-weight:700; text-decoration:none;">Collection Schedule &rarr;</a>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2984,7 +2923,7 @@
         });
 
         /* ── API Loaders & Live Polling (Instant Snapshot + Single-Request Load) ── */
-        const ANALYTICS_SNAPSHOT_KEY = 'kk_analytics_snapshot_v3';
+        const ANALYTICS_SNAPSHOT_KEY = 'kk_analytics_snapshot_v4';
         const ANALYTICS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
         let telemetryRefreshTimer = null;
         let isLoadingAnalytics = false;
@@ -3077,367 +3016,6 @@
             return historicalLoadPromise;
         }
 
-        /* ── Cross-Module Operational Analytics Renderers ───────── */
-        function renderWasteAnalyticsCard(waste) {
-            const el = document.getElementById('mod-waste-analytics-body');
-            if (!el) return;
-            const w = waste || fallbackAnalytics.waste_analytics;
-            const trend = Array.isArray(w.daily_trend) ? w.daily_trend : [];
-            const maxTons = Math.max(1, ...trend.map(d => Number(d.tons || 0)));
-            const types = Array.isArray(w.by_waste_type) ? w.by_waste_type : [];
-            const typeColors = ['#15803d', '#0284c7', '#7c3aed', '#d97706', '#0f766e', '#64748b'];
-
-            const barsHtml = trend.map(d => {
-                const tons = Number(d.tons || 0);
-                const pct = tons > 0 ? Math.max(8, Math.round((tons / maxTons) * 100)) : 0;
-                return `
-                    <div class="trend-bar-col" title="${escapeHtml(d.label)}: ${tons.toFixed(2)} t (${d.logs_count || 0} logs)">
-                        <span class="trend-bar-val">${tons > 0 ? tons.toFixed(1) : '0'}</span>
-                        <div class="trend-bar-track">
-                            <div class="trend-bar-fill" style="height: ${pct}%;"></div>
-                        </div>
-                        <span class="trend-bar-day">${escapeHtml(d.day_short || d.label)}</span>
-                    </div>
-                `;
-            }).join('');
-
-            const stackedSegs = types.length > 0
-                ? types.map((t, i) => `<div class="mod-stacked-seg" style="width:${Number(t.pct || 0)}%; background:${typeColors[i % typeColors.length]};" title="${escapeHtml(t.type)}: ${Number(t.tons || 0).toFixed(2)}t (${Number(t.pct || 0)}%)"></div>`).join('')
-                : '<div class="mod-stacked-seg" style="width:100%; background:#cbd5e1;"></div>';
-
-            const typeLegend = types.length > 0
-                ? types.slice(0, 5).map((t, i) => `
-                    <span class="mod-legend-item">
-                        <span class="mod-legend-dot" style="background:${typeColors[i % typeColors.length]};"></span>
-                        <span>${escapeHtml(t.type)}: <strong>${Number(t.tons || 0).toFixed(2)}t</strong> (${Number(t.pct || 0)}%)</span>
-                    </span>
-                `).join('')
-                : '<span class="mod-legend-item">No categorized disposal logs yet</span>';
-
-            el.innerHTML = `
-                <div class="mod-mini-kpis">
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Total Logged</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(w.total_tons || 0).toFixed(2)} t</span>
-                        <span class="mod-mini-kpi-sub">${(Number(w.finalized_logs || 0) + Number(w.pending_logs || 0))} entries</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Finalized</span>
-                        <span class="mod-mini-kpi-val">${Number(w.finalized_tons || 0).toFixed(2)} t</span>
-                        <span class="mod-mini-kpi-sub">${Number(w.finalized_logs || 0)} locked</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">In Progress</span>
-                        <span class="mod-mini-kpi-val" style="color:#d97706;">${Number(w.pending_tons || 0).toFixed(2)} t</span>
-                        <span class="mod-mini-kpi-sub">${Number(w.pending_logs || 0)} active</span>
-                    </div>
-                </div>
-                <div class="trend-bars-wrap">${barsHtml}</div>
-                <div class="mod-sub-heading">Waste Classification Breakdown</div>
-                <div class="mod-stacked-bar">${stackedSegs}</div>
-                <div class="mod-legend-grid">${typeLegend}</div>
-            `;
-        }
-
-        function renderRouteScheduleAnalyticsCard(rt) {
-            const el = document.getElementById('mod-routes-analytics-body');
-            if (!el) return;
-            const r = rt || fallbackAnalytics.route_schedule_analytics;
-            const total = Number(r.total_routes || 0);
-            const exact = (n) => total > 0 && Number(n || 0) > 0 ? ((Number(n) / total) * 100).toFixed(2) : '0';
-            const totalStops = Number(r.total_stops || 0);
-            const completedStops = Number(r.completed_stops || 0);
-            const remainingStops = Math.max(0, totalStops - completedStops);
-            const stopsDonePct = totalStops > 0 ? ((completedStops / totalStops) * 100).toFixed(2) : '0';
-            const stopsRemPct = totalStops > 0 ? ((remainingStops / totalStops) * 100).toFixed(2) : '0';
-
-            el.innerHTML = `
-                <div class="mod-mini-kpis">
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Total Routes</span>
-                        <span class="mod-mini-kpi-val">${total}</span>
-                        <span class="mod-mini-kpi-sub">${Number(r.today_routes_count || 0)} today</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Completion</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(r.completion_rate_pct || 0).toFixed(1)}%</span>
-                        <span class="mod-mini-kpi-sub">${Number(r.completed || 0)} completed</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Stops Cleared</span>
-                        <span class="mod-mini-kpi-val" style="color:#0284c7;">${Number(r.stops_completion_pct || 0).toFixed(0)}%</span>
-                        <span class="mod-mini-kpi-sub">${completedStops} / ${totalStops} stops</span>
-                    </div>
-                </div>
-
-                <div class="mod-sub-heading">Route Status Distribution</div>
-                <div class="mod-stacked-bar">
-                    <div class="mod-stacked-seg" style="width:${exact(r.completed)}%; background:#16a34a;" title="Completed"></div>
-                    <div class="mod-stacked-seg" style="width:${exact(r.ongoing)}%; background:#0284c7;" title="Ongoing"></div>
-                    <div class="mod-stacked-seg" style="width:${exact(r.scheduled)}%; background:#f59e0b;" title="Scheduled"></div>
-                    <div class="mod-stacked-seg" style="width:${exact(r.delayed)}%; background:#be123c;" title="Delayed"></div>
-                </div>
-                <div class="mod-legend-grid">
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Completed: <strong>${Number(r.completed || 0)}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>Ongoing: <strong>${Number(r.ongoing || 0)}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#f59e0b;"></span>Scheduled: <strong>${Number(r.scheduled || 0)}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#be123c;"></span>Delayed: <strong>${Number(r.delayed || 0)}</strong></span>
-                </div>
-
-                <div class="mod-sub-heading">Stop Execution &amp; Upcoming Windows</div>
-                <div class="mod-stacked-bar">
-                    <div class="mod-stacked-seg" style="width:${stopsDonePct}%; background:#15803d;" title="Cleared Stops"></div>
-                    <div class="mod-stacked-seg" style="width:${stopsRemPct}%; background:#0284c7;" title="Pending Stops"></div>
-                </div>
-                <div class="mod-legend-grid" style="margin-bottom:0;">
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#15803d;"></span>Cleared: <strong>${completedStops}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>Pending: <strong>${remainingStops}</strong></span>
-                    <span class="mod-legend-item">Upcoming Schedules: <strong>${Number(r.upcoming_schedules_count || 0)}</strong></span>
-                </div>
-            `;
-        }
-
-        function renderVendorInspectionAnalyticsCard(vi) {
-            const el = document.getElementById('mod-vendors-analytics-body');
-            if (!el) return;
-            const v = vi || fallbackAnalytics.vendor_inspection_analytics;
-            const grades = v.grade_distribution || { A: 0, B: 0, C: 0 };
-            const countC = Number(grades.C || 0) + Number(grades.D || 0) + Number(grades.F || 0);
-            const normalizedGrades = { A: Number(grades.A || 0), B: Number(grades.B || 0), C: countC };
-            const gradeColors = { A: '#15803d', B: '#0284c7', C: '#be123c' };
-
-            const gradeHtml = ['A', 'B', 'C'].map(g => `
-                <div class="grade-pill-box">
-                    <span class="grade-pill-letter" style="color:${gradeColors[g]};">Grade ${g}</span>
-                    <span class="grade-pill-count">${normalizedGrades[g]}</span>
-                </div>
-            `).join('');
-
-            const totalInsp = Math.max(1, Number(v.total_inspections || 0));
-            const passPct = Math.round((Number(v.passed_inspections || 0) / totalInsp) * 100);
-
-            el.innerHTML = `
-                <div class="mod-mini-kpis">
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Registered Vendors</span>
-                        <span class="mod-mini-kpi-val">${Number(v.total_vendors || 0)}</span>
-                        <span class="mod-mini-kpi-sub">${Number(v.approved_vendors || 0)} approved</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Avg Sanitation</span>
-                        <span class="mod-mini-kpi-val" style="color:#7c3aed;">${Number(v.avg_compliance_score || 0).toFixed(1)}</span>
-                        <span class="mod-mini-kpi-sub">${Number(v.total_inspections || 0)} inspections</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Open Violations</span>
-                        <span class="mod-mini-kpi-val" style="color:${Number(v.open_violations || 0) > 0 ? '#be123c' : '#15803d'};">${Number(v.open_violations || 0)}</span>
-                        <span class="mod-mini-kpi-sub">${Number(v.resolved_violations || 0)} resolved</span>
-                    </div>
-                </div>
-
-                <div class="mod-sub-heading">Inspection Pass vs Flagged (&le; ${Number(v.threshold || 69)} Score)</div>
-                <div class="mod-stacked-bar">
-                    <div class="mod-stacked-seg" style="width:${passPct}%; background:#16a34a;"></div>
-                    <div class="mod-stacked-seg" style="width:${Math.max(0, 100 - passPct)}%; background:#be123c;"></div>
-                </div>
-                <div class="mod-legend-grid">
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Passed: <strong>${Number(v.passed_inspections || 0)}</strong> (${Number(v.pass_rate_pct || 0)}%)</span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#be123c;"></span>Flagged: <strong>${Number(v.flagged_inspections || 0)}</strong></span>
-                    <span class="mod-legend-item">Penalties: <strong>&#8369;${Number(v.total_penalties_php || 0).toLocaleString()}</strong></span>
-                </div>
-
-                <div class="mod-sub-heading">Vendor Compliance Grade Distribution</div>
-                <div class="grade-pills-row">${gradeHtml}</div>
-            `;
-        }
-
-        function renderReportsAnalyticsCard(rep) {
-            const el = document.getElementById('mod-reports-analytics-body');
-            if (!el) return;
-            const r = rep || fallbackAnalytics.reports_analytics;
-            const total = Number(r.total_reports || 0);
-            const exact = (n) => total > 0 && Number(n || 0) > 0 ? ((Number(n) / total) * 100).toFixed(2) : '0';
-
-            const topBrgys = Array.isArray(r.top_barangays) ? r.top_barangays : [];
-            const maxCnt = Math.max(1, ...topBrgys.map(b => Number(b.count || 0)));
-            const rankHtml = topBrgys.length > 0
-                ? topBrgys.slice(0, 4).map(b => `
-                    <div class="mod-rank-row">
-                        <div class="mod-rank-head">
-                            <span class="mod-rank-name">${escapeHtml(b.name)}</span>
-                            <span class="mod-rank-val">${Number(b.count || 0)} report${Number(b.count) === 1 ? '' : 's'}</span>
-                        </div>
-                        <div class="mod-rank-track">
-                            <div class="mod-rank-fill" style="width:${Math.round((Number(b.count || 0) / maxCnt) * 100)}%; background:#be123c;"></div>
-                        </div>
-                    </div>
-                `).join('')
-                : '<div class="chart-empty-state" style="padding:10px;">No incident reports logged yet.</div>';
-
-            el.innerHTML = `
-                <div class="mod-mini-kpis">
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Total Reports</span>
-                        <span class="mod-mini-kpi-val">${total}</span>
-                        <span class="mod-mini-kpi-sub">${Number(r.pending || 0)} pending</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Resolution Rate</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(r.resolution_rate_pct || 0).toFixed(1)}%</span>
-                        <span class="mod-mini-kpi-sub">${Number(r.resolved || 0)} resolved</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Driver Issues</span>
-                        <span class="mod-mini-kpi-val" style="color:#9f1239;">${Number(r.driver_field_issues || 0)}</span>
-                        <span class="mod-mini-kpi-sub">Route alerts</span>
-                    </div>
-                </div>
-
-                <div class="mod-sub-heading">Incident Resolution Pipeline</div>
-                <div class="mod-stacked-bar">
-                    <div class="mod-stacked-seg" style="width:${exact(r.resolved)}%; background:#16a34a;"></div>
-                    <div class="mod-stacked-seg" style="width:${exact(r.in_progress)}%; background:#0284c7;"></div>
-                    <div class="mod-stacked-seg" style="width:${exact(r.pending)}%; background:#f59e0b;"></div>
-                    <div class="mod-stacked-seg" style="width:${exact(r.rejected)}%; background:#94a3b8;"></div>
-                </div>
-                <div class="mod-legend-grid">
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#16a34a;"></span>Resolved: <strong>${Number(r.resolved || 0)}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#0284c7;"></span>In Progress: <strong>${Number(r.in_progress || 0)}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#f59e0b;"></span>Pending: <strong>${Number(r.pending || 0)}</strong></span>
-                </div>
-
-                <div class="mod-sub-heading">Top Reporting Locations</div>
-                <div class="mod-rank-list">${rankHtml}</div>
-            `;
-        }
-
-        function renderAttendanceAnalyticsCard(att) {
-            const el = document.getElementById('mod-attendance-analytics-body');
-            if (!el) return;
-            const a = att || fallbackAnalytics.attendance_analytics;
-            const roster = Array.isArray(a.roster) ? a.roster : [];
-
-            const rosterHtml = roster.length > 0
-                ? roster.slice(0, 5).map(d => {
-                    const tot = Math.max(1, Number(d.total_days || (Number(d.present || 0) + Number(d.late || 0) + Number(d.absent || 0))));
-                    const pPct = Math.round((Number(d.present || 0) / tot) * 100);
-                    const lPct = Math.round((Number(d.late || 0) / tot) * 100);
-                    const aPct = Math.max(0, 100 - pPct - lPct);
-                    const initials = String(d.name || 'DR').split(' ').map(s => s[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
-                    return `
-                        <div class="driver-roster-row ${Number(d.present || 0) > 0 ? 'is-active' : ''}">
-                            <div class="driver-avatar-circle ${Number(d.present || 0) > 0 ? 'avatar-active' : ''}">${escapeHtml(initials)}</div>
-                            <div class="driver-info-main">
-                                <div class="driver-info-header">
-                                    <span class="driver-name">${escapeHtml(d.name || 'Driver')}</span>
-                                    <div class="driver-counts-pills">
-                                        <span class="driver-chip chip-p"><strong>${Number(d.present || 0)}</strong>P</span>
-                                        <span class="driver-chip chip-l"><strong>${Number(d.late || 0)}</strong>L</span>
-                                        <span class="driver-chip chip-a"><strong>${Number(d.absent || 0)}</strong>A</span>
-                                    </div>
-                                </div>
-                                <div class="driver-mini-bar-track">
-                                    <div class="driver-mini-seg" style="width:${pPct}%; background:#10b981;"></div>
-                                    <div class="driver-mini-seg" style="width:${lPct}%; background:#f59e0b;"></div>
-                                    <div class="driver-mini-seg" style="width:${aPct}%; background:#ef4444;"></div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }).join('')
-                : '<div class="chart-empty-state" style="padding:10px;">No driver attendance records yet.</div>';
-
-            el.innerHTML = `
-                <div class="mod-mini-kpis">
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Attendance Rate</span>
-                        <span class="mod-mini-kpi-val" style="color:#0f766e;">${Number(a.attendance_rate_pct || 0).toFixed(1)}%</span>
-                        <span class="mod-mini-kpi-sub">${Number(a.total_records || 0)} logs</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Present / Late</span>
-                        <span class="mod-mini-kpi-val">${Number(a.present || 0)} / ${Number(a.late || 0)}</span>
-                        <span class="mod-mini-kpi-sub">Today: ${Number(a.today_present || 0)}P &bull; ${Number(a.today_late || 0)}L</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Crew Roster</span>
-                        <span class="mod-mini-kpi-val">${Number(a.total_personnel || roster.length)}</span>
-                        <span class="mod-mini-kpi-sub">${Number(a.absent || 0)} absent total</span>
-                    </div>
-                </div>
-                <div class="mod-sub-heading">Driver Attendance Performance</div>
-                <div class="driver-roster-container">${rosterHtml}</div>
-            `;
-        }
-
-        function renderContractorAnalyticsCard(con, waste) {
-            const el = document.getElementById('mod-contractors-analytics-body');
-            if (!el) return;
-            const c = con || fallbackAnalytics.contractor_analytics;
-            const conTrucks = Number(c.contractor_trucks || 0);
-            const inHouseTrucks = Number(c.in_house_trucks || 0);
-            const totalFleet = conTrucks + inHouseTrucks;
-            const conFleetPct = totalFleet > 0 && conTrucks > 0 ? ((conTrucks / totalFleet) * 100).toFixed(2) : '0';
-            const inHousePct = totalFleet > 0 && inHouseTrucks > 0 ? ((inHouseTrucks / totalFleet) * 100).toFixed(2) : '0';
-
-            const topLocs = Array.isArray(waste?.top_locations) ? waste.top_locations : (fallbackAnalytics.waste_analytics.top_locations || []);
-            const maxLocTons = Math.max(1, ...topLocs.map(l => Number(l.tons || 0)));
-
-            const locsHtml = topLocs.length > 0
-                ? topLocs.slice(0, 4).map(l => {
-                    const logCnt = Number(l.logs_count || 0);
-                    return `
-                    <div class="mod-rank-row">
-                        <div class="mod-rank-head">
-                            <span class="mod-rank-name">${escapeHtml(l.location)}</span>
-                            <span class="mod-rank-val">${Number(l.tons || 0).toFixed(2)} t (${logCnt} log${logCnt === 1 ? '' : 's'})</span>
-                        </div>
-                        <div class="mod-rank-track">
-                            <div class="mod-rank-fill" style="width:${Math.round((Number(l.tons || 0) / maxLocTons) * 100)}%; background:#d97706;"></div>
-                        </div>
-                    </div>
-                `;
-                }).join('')
-                : '<div class="chart-empty-state" style="padding:10px;">No location tonnage records yet.</div>';
-
-            const contractValueFormatted = Number(c.total_contract_value || 0) >= 1000000
-                ? `₱${(Number(c.total_contract_value) / 1000000).toFixed(2)}M`
-                : `₱${Number(c.total_contract_value || 0).toLocaleString()}`;
-
-            el.innerHTML = `
-                <div class="mod-mini-kpis">
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Active Partners</span>
-                        <span class="mod-mini-kpi-val">${Number(c.active_contractors || 0)} / ${Number(c.total_contractors || 0)}</span>
-                        <span class="mod-mini-kpi-sub">${Number(c.active_contracts || 0)} active</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Contract Value</span>
-                        <span class="mod-mini-kpi-val" style="color:#b45309;">${contractValueFormatted}</span>
-                        <span class="mod-mini-kpi-sub">${Number(c.total_contracts || 0)} contracts</span>
-                    </div>
-                    <div class="mod-mini-kpi">
-                        <span class="mod-mini-kpi-label">Avg SLA</span>
-                        <span class="mod-mini-kpi-val" style="color:#15803d;">${Number(c.avg_performance_score || 0).toFixed(1)}%</span>
-                        <span class="mod-mini-kpi-sub">Partner rating</span>
-                    </div>
-                </div>
-
-                <div class="mod-sub-heading">Fleet Allocation (Contractors vs In-House)</div>
-                <div class="mod-stacked-bar">
-                    <div class="mod-stacked-seg" style="width:${conFleetPct}%; background:#d97706;"></div>
-                    <div class="mod-stacked-seg" style="width:${inHousePct}%; background:#15803d;"></div>
-                </div>
-                <div class="mod-legend-grid">
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#d97706;"></span>Contractors: <strong>${conTrucks}</strong></span>
-                    <span class="mod-legend-item"><span class="mod-legend-dot" style="background:#15803d;"></span>In-House: <strong>${inHouseTrucks}</strong></span>
-                </div>
-
-                <div class="mod-sub-heading">Top Waste Locations</div>
-                <div class="mod-rank-list">${locsHtml}</div>
-            `;
-        }
-
         function syncExecutiveKpis(data) {
             const totals = data.totals || fallbackAnalytics.totals;
             const rt = data.route_schedule_analytics || fallbackAnalytics.route_schedule_analytics;
@@ -3461,60 +3039,90 @@
                 rateStatusEl.textContent = rateVal >= 95 ? 'Exceeding SLA' : 'Below Target';
             }
 
-            const penCountEl = document.getElementById('metric-penalties-count');
-            const penTagEl = document.getElementById('metric-penalties-tag');
-            const penAmtEl = document.getElementById('metric-penalties-amount');
-            const flaggedTotal = Number(vi.flagged_inspections || 0) + Number(vi.open_violations || 0);
-            const penPhp = Number(vi.total_penalties_php || 0);
-            if (penCountEl) {
-                penCountEl.className = `exec-kpi-val ${flaggedTotal > 0 ? 'danger' : ''}`;
-                penCountEl.textContent = flaggedTotal.toLocaleString('en-US');
-            }
-            if (penTagEl) {
-                penTagEl.className = `exec-tag ${flaggedTotal > 0 ? 'red' : 'green'}`;
-                penTagEl.textContent = flaggedTotal > 0 ? 'Flagged' : 'All Clear';
-            }
-            if (penAmtEl) {
-                penAmtEl.className = penPhp > 0 ? 'bold-red' : 'bold-green';
-                penAmtEl.textContent = `₱${penPhp.toLocaleString()} Total`;
-            }
+            renderBarangayOvercapacityKpi(data.barangay_overcapacity || computeOvercapacityFromTrackedUnits());
 
             const rosterEl = document.getElementById('metric-roster-crew');
+            const activeCrew = Number(totals.active_crew_headcount ?? att?.total_personnel ?? 0);
+            const totalCrew = Number(totals.total_crew_headcount ?? activeCrew);
+            const inactiveCount = Number(totals.inactive_trucks ?? (data.trucks_by_status?.inactive ?? 0));
+            const maintCount = Number(totals.maintenance_trucks ?? (data.trucks_by_status?.maintenance ?? 0));
+            const opCapPct = Number(totals.operational_capacity_pct ?? 100);
             if (rosterEl && att) {
-                rosterEl.textContent = `${Number(att.total_personnel || 0)} Crew • ${Number(att.attendance_rate_pct || 0).toFixed(0)}% Att.`;
+                const downParts = [];
+                if (inactiveCount > 0) downParts.push(`${inactiveCount} Inactive`);
+                if (maintCount > 0) downParts.push(`${maintCount} Maint`);
+                rosterEl.textContent = downParts.length
+                    ? `${activeCrew}/${totalCrew} Crew • ${downParts.join(', ')}`
+                    : `${Number(att.total_personnel || activeCrew)} Crew • ${opCapPct.toFixed(0)}% Cap`;
             }
 
             const totalTrucks = Number(totals.trucks ?? 0);
+            const operationalTrucks = Number(totals.operational_trucks ?? Math.max(0, totalTrucks - inactiveCount - maintCount));
             const activeCount = Number(
-                (data.trucks_by_status && data.trucks_by_status.on_route != null)
-                    ? data.trucks_by_status.on_route
-                    : (totals.active_trucks ?? 0)
+                totals.active_trucks ?? ((data.trucks_by_status?.on_route || 0) + (data.trucks_by_status?.delayed || 0))
             );
-            const deployedPct = totalTrucks > 0 ? Math.round((activeCount / totalTrucks) * 100) : 0;
+            const toDispatchCount = Number(totals.to_dispatch_trucks ?? (data.trucks_by_status?.to_dispatch ?? 0));
+            const deployedPct = totalTrucks > 0 ? Math.round(((activeCount + toDispatchCount) / totalTrucks) * 100) : 0;
+            const conflicts = Array.isArray(rt?.route_truck_conflicts) ? rt.route_truck_conflicts : [];
             const kpiFleet = document.getElementById('metric-fleet-active');
             const kpiFleetTag = document.getElementById('metric-fleet-tag');
             const kpiFleetStatus = document.getElementById('metric-fleet-status');
-            if (kpiFleet) kpiFleet.textContent = `${activeCount} / ${totalTrucks}`;
-            if (kpiFleetTag) kpiFleetTag.textContent = `${deployedPct}% Deployed`;
+            if (kpiFleet) kpiFleet.textContent = `${activeCount + toDispatchCount} / ${operationalTrucks}`;
+            if (kpiFleetTag) {
+                kpiFleetTag.className = `exec-tag ${conflicts.length > 0 || inactiveCount > 0 || maintCount > 0 ? 'amber' : (activeCount > 0 ? 'blue' : 'subtle')}`;
+                kpiFleetTag.textContent = conflicts.length > 0
+                    ? `${conflicts.length} Route Mismatch`
+                    : `${opCapPct.toFixed(0)}% Fleet Cap (${deployedPct}% Alloc.)`;
+            }
             if (kpiFleetStatus) {
-                kpiFleetStatus.textContent = totalTrucks > 0 && activeCount === totalTrucks
-                    ? 'All En Route'
-                    : (activeCount > 0 ? `${activeCount} En Route` : 'Standby');
+                if (conflicts.length > 0) {
+                    const firstC = conflicts[0];
+                    kpiFleetStatus.className = 'bold-amber';
+                    kpiFleetStatus.textContent = `${Number(rt?.ongoing || conflicts.length)} Ongoing Route`;
+                    kpiFleetStatus.title = `Route #${firstC.route_id} (${firstC.truck_number || firstC.plate_number || 'Truck'}) is in progress while truck status is ${firstC.truck_status}`;
+                } else if (activeCount > 0) {
+                    kpiFleetStatus.className = 'bold-green';
+                    kpiFleetStatus.removeAttribute('title');
+                    kpiFleetStatus.textContent = toDispatchCount > 0 ? `${activeCount} En Route • ${toDispatchCount} Queued` : `${activeCount} En Route`;
+                } else if (toDispatchCount > 0) {
+                    kpiFleetStatus.className = 'bold-amber';
+                    kpiFleetStatus.removeAttribute('title');
+                    kpiFleetStatus.textContent = `${toDispatchCount} To Dispatch`;
+                } else {
+                    kpiFleetStatus.className = 'bold-dark';
+                    kpiFleetStatus.removeAttribute('title');
+                    kpiFleetStatus.textContent = 'Standby';
+                }
             }
 
             const turnaroundValEl = document.getElementById('metric-turnaround-val');
+            const turnaroundTagEl = document.getElementById('metric-turnaround-tag');
             if (turnaroundValEl && rep) {
                 if (typeof rep.avg_turnaround_hours === 'number' && rep.avg_turnaround_hours > 0) {
                     turnaroundValEl.textContent = `${Number(rep.avg_turnaround_hours).toFixed(1)} hrs`;
-                } else if (Number(rep.total_reports || 0) === 0) {
+                    if (turnaroundTagEl) {
+                        const overSla = rep.avg_turnaround_hours > 24;
+                        turnaroundTagEl.className = `exec-tag ${overSla ? 'amber' : 'green'}`;
+                        turnaroundTagEl.textContent = overSla ? 'Over 24h SLA' : 'Within 24h SLA';
+                    }
+                } else {
                     turnaroundValEl.textContent = '—';
+                    if (turnaroundTagEl) {
+                        turnaroundTagEl.className = 'exec-tag subtle';
+                        turnaroundTagEl.textContent = '24h SLA';
+                    }
                 }
             }
 
             const turnaroundSubEl = document.getElementById('metric-turnaround-sub');
             if (turnaroundSubEl && rep) {
-                const resPct = Number(rep.total_reports || 0) > 0 ? Number(rep.resolution_rate_pct || 0) : 0;
-                turnaroundSubEl.textContent = `${resPct.toFixed(1)}% Resolved`;
+                if (Number(rep.total_reports || 0) > 0 && typeof rep.resolution_rate_pct === 'number') {
+                    turnaroundSubEl.className = rep.resolution_rate_pct >= 80 ? 'bold-green' : 'bold-amber';
+                    turnaroundSubEl.textContent = `${rep.resolution_rate_pct.toFixed(1)}% Resolved`;
+                } else {
+                    turnaroundSubEl.className = 'bold-dark';
+                    turnaroundSubEl.textContent = 'No reports yet';
+                }
             }
 
             // Sync any expanded barangays outside 1-40 from live backend barangay_stats into allSectors
@@ -3614,25 +3222,1345 @@
                 if (el) el.textContent = totals[key] ?? 0;
             });
 
-            // Cross-Module Operational Analytics Suite
-            renderWasteAnalyticsCard(data.waste_analytics);
-            renderRouteScheduleAnalyticsCard(data.route_schedule_analytics);
-            renderVendorInspectionAnalyticsCard(data.vendor_inspection_analytics);
-            renderReportsAnalyticsCard(data.reports_analytics);
-            renderAttendanceAnalyticsCard(data.attendance_analytics);
-            renderContractorAnalyticsCard(data.contractor_analytics, data.waste_analytics);
             syncExecutiveKpis(data);
+        }
+
+        let latestOvercapacitySummary = { count: 0, total_overflow_tons: 0, barangays: [] };
+
+        function computeOvercapacityFromTrackedUnits() {
+            const byName = new Map();
+            let totalOverflow = 0;
+
+            (trackedFleetUnits || []).forEach(u => {
+                const r = u.route;
+                if (!r) return;
+                const st = String(u.displayStatus || r.status || '').toLowerCase();
+                if (st === 'completed' || st === 'cancelled') return;
+
+                const capTons = Math.max(0.5, Number(u.capacityTons || 6.5));
+                const expTons = Number(r.expected_tonnage || 0);
+                const overloaded = Boolean(r.capacity_overloaded) || (expTons > capTons) || Number(u.capacityPct || 0) > 100;
+                if (!overloaded) return;
+
+                const overflow = Math.max(0, Number((expTons - capTons).toFixed(2)));
+                totalOverflow += overflow;
+                const utilPct = Math.max(100, expTons > 0 ? Math.round((expTons / capTons) * 100) : Number(u.capacityPct || 100));
+                const stops = Array.isArray(r.collection_stops) ? r.collection_stops : [];
+                stops.forEach(s => {
+                    const bName = String((typeof s === 'string' ? s : (s.name || s.location_name || '')) || '').trim();
+                    if (!bName) return;
+                    const key = bName.toLowerCase();
+                    if (!byName.has(key) || utilPct > byName.get(key).utilization_pct) {
+                        byName.set(key, {
+                            barangay_name: bName,
+                            route_id: r.id,
+                            trip_code: u.tripCode,
+                            truck_key: u.key,
+                            overflow_tons: overflow,
+                            utilization_pct: utilPct
+                        });
+                    }
+                });
+            });
+
+            const items = Array.from(byName.values()).sort((a, b) => b.utilization_pct - a.utilization_pct);
+            return {
+                count: items.length,
+                total_overflow_tons: Number(totalOverflow.toFixed(2)),
+                primary_barangay: items[0]?.barangay_name || null,
+                summary_names: items.length
+                    ? items.slice(0, 3).map(i => i.barangay_name).join(', ') + (items.length > 3 ? ` +${items.length - 3} more` : '')
+                    : 'All barangays normal',
+                barangays: items
+            };
+        }
+
+        function renderBarangayOvercapacityKpi(serverOc) {
+            const liveOc = computeOvercapacityFromTrackedUnits();
+            const oc = (serverOc && Number(serverOc.count || 0) > 0) ? serverOc : liveOc;
+            latestOvercapacitySummary = oc || { count: 0, total_overflow_tons: 0, barangays: [] };
+
+            const count = Number(oc.count || 0);
+            const overflow = Number(oc.total_overflow_tons || 0);
+            const items = Array.isArray(oc.barangays) ? oc.barangays : [];
+            const namesText = count > 0
+                ? (oc.summary_names || items.slice(0, 3).map(i => i.barangay_name).join(', ') || 'Overload Active')
+                : 'All barangays normal';
+            const fullTitle = items.length
+                ? items.map(i => `${i.barangay_name} (${i.utilization_pct}% • +${Number(i.overflow_tons || 0).toFixed(1)}t)`).join(' | ')
+                : 'All barangays are within truck capacity';
+
+            const countEl = document.getElementById('metric-overcapacity-count');
+            const tagEl = document.getElementById('metric-overcapacity-tag');
+            const namesEl = document.getElementById('metric-overcapacity-names');
+            const overEl = document.getElementById('metric-overcapacity-overflow');
+            const cardEl = document.getElementById('kpi-card-overcapacity');
+
+            if (countEl) {
+                countEl.className = `exec-kpi-val ${count > 0 ? 'danger' : ''}`;
+                countEl.textContent = count.toLocaleString('en-US');
+            }
+            if (tagEl) {
+                tagEl.className = `exec-tag ${count > 0 ? 'red' : 'green'}`;
+                tagEl.textContent = count > 0 ? 'Overcapacity' : 'Within Cap';
+            }
+            if (namesEl) {
+                namesEl.textContent = namesText;
+                namesEl.style.color = count > 0 ? '#b91c1c' : '';
+                namesEl.style.fontWeight = count > 0 ? '700' : '500';
+            }
+            if (overEl) {
+                overEl.className = count > 0 ? 'bold-red' : 'bold-green';
+                overEl.textContent = count > 0
+                    ? (overflow > 0 ? `+${overflow.toFixed(1)} t Excess` : `${Number(oc.max_utilization_pct || 100)}% Load`)
+                    : '0.0 t Excess';
+            }
+            if (cardEl) {
+                cardEl.title = fullTitle;
+            }
+        }
+
+        function focusOvercapacityBarangays() {
+            const first = latestOvercapacitySummary?.barangays?.[0];
+            if (!first) return;
+            const searchEl = document.getElementById('sector-search');
+            if (searchEl) {
+                searchEl.value = first.barangay_name;
+                onSearchSector(first.barangay_name);
+            }
+            const unit = trackedFleetUnits.find(u =>
+                (first.route_id && u.route && String(u.route.id) === String(first.route_id)) ||
+                (first.truck_key && u.key === first.truck_key)
+            );
+            if (unit) {
+                selectTrackedUnit(unit.key);
+                focusMapOnSelectedTruck();
+            }
+        }
+
+        /* =====================================================================
+           OFFLINE APPROXIMATE CDO ROUTE MAP + LBC-STYLE TRUCK STATUS TRACKER
+           ===================================================================== */
+        let trackedFleetUnits = [];
+        let selectedTrackedKey = null;
+        let mapStatusFilter = 'all';
+        let trackingVehicleTypeFilter = 'all';
+        let trackingSearchQuery = '';
+        let trackingSearchTimer = null;
+        let isLoadingLiveTracking = false;
+
+        const CDO_STATIC_HUBS = [
+            { id: 'depot', label: 'CLENRO Depot', sub: 'Central Dispatch', x: 546, y: 276, color: '#15803d', kind: 'depot' },
+            { id: 'motorpool', label: 'Motorpool', sub: 'Maintenance Bay', x: 632, y: 306, color: '#d97706', kind: 'motorpool' },
+            { id: 'mrf', label: 'Dagong Zayas MRF', sub: 'Materials Recovery', x: 168, y: 298, color: '#7c3aed', kind: 'facility' },
+            { id: 'landfill', label: 'Pagalungan Landfill', sub: 'Sanitary Disposal', x: 96, y: 374, color: '#7c3aed', kind: 'facility' },
+            { id: 'carmen_mkt', label: 'Carmen Market', sub: 'West Hub', x: 222, y: 192, color: '#0f766e', kind: 'market' },
+            { id: 'cogon_mkt', label: 'Cogon Market', sub: 'East Hub', x: 526, y: 192, color: '#0f766e', kind: 'market' }
+        ];
+
+        const CDO_APPROX_DIRECTORY = {
+            'clenro central depot': { x: 546, y: 276 },
+            'depot': { x: 546, y: 276 },
+            'dispatch point': { x: 546, y: 276 },
+            'clenro motorpool': { x: 632, y: 306 },
+            'centralized mrf': { x: 168, y: 298 },
+            'dagong zayas': { x: 168, y: 298 },
+            'mrf': { x: 168, y: 298 },
+            'pagalungan': { x: 96, y: 374 },
+            'sanitary landfill': { x: 96, y: 374 },
+            'landfill': { x: 96, y: 374 },
+            'carmen public market': { x: 222, y: 192 },
+            'carmen market': { x: 222, y: 192 },
+            'barangay carmen': { x: 210, y: 214 },
+            'carmen': { x: 210, y: 214 },
+            'cogon public market': { x: 526, y: 192 },
+            'cogon market': { x: 526, y: 192 },
+            'cogon': { x: 526, y: 192 },
+            'divisoria': { x: 432, y: 186 },
+            'lapasan': { x: 618, y: 158 },
+            'agora': { x: 598, y: 146 },
+            'gusa': { x: 682, y: 152 },
+            'cugman': { x: 716, y: 170 },
+            'bugo': { x: 730, y: 136 },
+            'puerto': { x: 724, y: 192 },
+            'kauswagan': { x: 248, y: 120 },
+            'bonbon': { x: 286, y: 98 },
+            'bayabas': { x: 240, y: 102 },
+            'bulua': { x: 150, y: 122 },
+            'iponan': { x: 92, y: 136 },
+            'patag': { x: 172, y: 168 },
+            'canitoan': { x: 120, y: 228 },
+            'balulang': { x: 242, y: 268 },
+            'macasandig': { x: 356, y: 294 },
+            'nazareth': { x: 422, y: 256 },
+            'camaman-an': { x: 492, y: 274 },
+            'macabalan': { x: 432, y: 102 },
+            'puntod': { x: 390, y: 104 },
+            'lumbia': { x: 186, y: 360 }
+        };
+
+        function getApproxCdoCoords(name, offsetIdx = 0) {
+            const raw = String(name || '').trim().toLowerCase();
+            if (!raw) return { x: 546, y: 276 };
+
+            for (const [key, pt] of Object.entries(CDO_APPROX_DIRECTORY)) {
+                if (raw.includes(key)) {
+                    return { x: pt.x, y: pt.y };
+                }
+            }
+
+            // Deterministic grid inside Poblacion Urban Core for Barangay 1–40
+            const brgyMatch = raw.match(/barangay\s*(\d{1,2})\b/);
+            if (brgyMatch) {
+                const num = Math.max(1, Math.min(40, parseInt(brgyMatch[1], 10)));
+                const col = (num - 1) % 8;
+                const row = Math.floor((num - 1) / 8);
+                return {
+                    x: Math.round(368 + col * 24 + (row % 2 === 0 ? 0 : 8)),
+                    y: Math.round(138 + row * 22)
+                };
+            }
+
+            // Deterministic hash fallback onto CDO central corridor for custom barangays
+            let hash = 0;
+            for (let i = 0; i < raw.length; i++) {
+                hash = ((hash << 5) - hash + raw.charCodeAt(i)) | 0;
+            }
+            const h = Math.abs(hash + offsetIdx * 31);
+            return {
+                x: 375 + (h % 175),
+                y: 145 + ((h >> 4) % 98)
+            };
+        }
+
+        function formatTrackingTimestamp(isoOrDate, fallbackTime = null) {
+            if (isoOrDate) {
+                const d = new Date(isoOrDate);
+                if (!Number.isNaN(d.getTime())) {
+                    return d.toLocaleString('en-US', {
+                        month: 'short', day: '2-digit', year: 'numeric',
+                        hour: '2-digit', minute: '2-digit', hour12: true
+                    });
+                }
+            }
+            if (fallbackTime) return String(fallbackTime);
+            return new Date().toLocaleString('en-US', {
+                month: 'short', day: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', hour12: true
+            });
+        }
+
+        function formatTrackStatusMeta(status, isAlert = false) {
+            const st = String(status || 'available').toLowerCase();
+            if (isAlert || st === 'delayed') {
+                return { label: 'Alert / Delayed', color: '#dc2626', tagClass: 'red', group: 'on_route' };
+            }
+            if (st === 'on_route' || st === 'ongoing' || st === 'in_progress') {
+                return { label: 'Out for Collection', color: '#0284c7', tagClass: 'blue', group: 'on_route' };
+            }
+            if (st === 'scheduled' || st === 'pending') {
+                return { label: 'To Dispatch', color: '#0369a1', tagClass: 'blue', group: 'on_route' };
+            }
+            if (st === 'completed') {
+                return { label: 'Trip Completed', color: '#15803d', tagClass: 'green', group: 'available' };
+            }
+            if (st === 'maintenance') {
+                return { label: 'Maintenance', color: '#d97706', tagClass: 'amber', group: 'maintenance' };
+            }
+            if (st === 'inactive') {
+                return { label: 'Uncommissioned', color: '#64748b', tagClass: 'subtle', group: 'maintenance' };
+            }
+            return { label: 'Available / Standby', color: '#16a34a', tagClass: 'green', group: 'available' };
+        }
+
+        function getUnitShortType(typeStr) {
+            if (!typeStr) return 'Compactor';
+            const lower = String(typeStr).toLowerCase();
+            if (lower.includes('e-trike') || lower.includes('electric waste tricycle')) return 'E-Trike';
+            if (lower.includes('tricycle') || lower.includes('trike') || lower.includes('pedicab')) return 'Tricycle';
+            if (typeStr.includes('10–12') || typeStr.includes('10-12')) return 'Compactor (16T)';
+            if (typeStr.includes('6–8') || typeStr.includes('6-8')) return 'Compactor (8T)';
+            if (typeStr.includes('Mini Dump')) return 'Mini Dump';
+            if (typeStr.includes('Open Dump')) return '10-W Open Dump';
+            if (typeStr.includes('Arm-Roll')) return 'Arm-Roll';
+            if (typeStr.includes('Sweeper')) return 'Street Sweeper';
+            if (typeStr.includes('Segregated')) return 'Bio Organic';
+            if (typeStr.includes('Hazardous')) return 'Hazardous Unit';
+            return String(typeStr).split(' (')[0];
+        }
+
+        function buildLbcCheckpointsForItem(unit) {
+            const events = [];
+            const route = unit.route;
+            const statusNorm = String(unit.displayStatus || 'available').toLowerCase();
+
+            if (route) {
+                const stops = Array.isArray(route.collection_stops) ? route.collection_stops : [];
+                const destName = route.end_location || (route.destination_type === 'mrf'
+                    ? 'Centralized MRF (Dagong Zayas)'
+                    : 'Pagalungan Sanitary Landfill');
+                const startLoc = route.start_location || 'CLENRO Central Depot';
+                const schedStamp = route.collection_date
+                    ? `${String(route.collection_date).substring(0, 10)}${route.start_time ? ' • ' + String(route.start_time).substring(0, 5) : ''}`
+                    : 'Scheduled Today';
+
+                // Chronological build (oldest -> newest), reversed at end so newest is on top like LBC
+                events.push({
+                    time: route.created_at ? formatTrackingTimestamp(route.created_at) : schedStamp,
+                    badge: 'DISPATCHED',
+                    icon: 'done',
+                    title: `Dispatched to ${route.route_name || 'Collection Route'} (${stops.length} stop${stops.length === 1 ? '' : 's'})`,
+                    meta: `Driver: ${unit.driverName || 'Assigned Driver'} • Truck: ${unit.truckNumber} (${unit.plateNumber}) • Dest: ${destName}`
+                });
+
+                if (route.depot_qr_verified_at || route.actual_start_time || statusNorm === 'ongoing' || statusNorm === 'in_progress' || statusNorm === 'completed') {
+                    events.push({
+                        time: formatTrackingTimestamp(route.depot_qr_verified_at || route.actual_start_time, schedStamp),
+                        badge: 'QR VERIFIED',
+                        icon: 'done',
+                        title: `Departed ${startLoc.toUpperCase()} — Truck QR departure scan verified.`,
+                        meta: `En route to first collection point${stops[0] ? ': ' + (stops[0].name || stops[0].location_name || '') : ''}`
+                    });
+                } else {
+                    events.push({
+                        time: `Scheduled • ${schedStamp}`,
+                        badge: 'STAGED',
+                        icon: 'amber',
+                        title: `Staged at ${startLoc.toUpperCase()} — Awaiting depot QR departure scan.`,
+                        meta: `Queued for ${stops.map(s => s.name || s.location_name || 'Stop').join(' → ')}`
+                    });
+                }
+
+                let firstPendingStop = null;
+                stops.forEach((st, idx) => {
+                    const stName = typeof st === 'string' ? st : (st.name || st.location_name || `Stop ${idx + 1}`);
+                    const stStatus = String(st.status || 'pending').toLowerCase();
+                    const subMeta = [
+                        st.zone_name ? `Zone: ${st.zone_name}` : '',
+                        st.purok ? `Purok: ${st.purok}` : '',
+                        st.waste_tonnage ? `${Number(st.waste_tonnage).toFixed(2)} t recorded` : '',
+                        st.waste_category ? st.waste_category : ''
+                    ].filter(Boolean).join(' • ');
+
+                    if (stStatus === 'completed' || statusNorm === 'completed') {
+                        events.push({
+                            time: formatTrackingTimestamp(st.completed_at, st.arrival_time || `Stop #${idx + 1} Cleared`),
+                            badge: `STOP ${idx + 1} CLEARED`,
+                            icon: 'done',
+                            title: `Collected & QR Verified at ${stName.toUpperCase()}.`,
+                            meta: subMeta || `Barangay collection point #${idx + 1} cleared`
+                        });
+                    } else if (!firstPendingStop && (statusNorm === 'ongoing' || statusNorm === 'in_progress' || statusNorm === 'delayed')) {
+                        firstPendingStop = stName;
+                        events.push({
+                            time: 'LIVE CURRENT LEG',
+                            badge: 'IN TRANSIT',
+                            icon: 'active',
+                            title: `Forwarded to ${stName.toUpperCase()} — Currently collecting / en route.`,
+                            meta: subMeta || `Stop #${idx + 1} of ${stops.length} • Est. arrival ${st.arrival_time || 'In progress'}`
+                        });
+                    }
+                });
+
+                if (unit.currentLocation && (statusNorm === 'ongoing' || statusNorm === 'in_progress')) {
+                    events.push({
+                        time: formatTrackingTimestamp(unit.locationUpdatedAt, 'Live Location Update'),
+                        badge: 'LOCATION PING',
+                        icon: 'active',
+                        title: `Last reported position: ${unit.currentLocation.toUpperCase()}.`,
+                        meta: `Capacity fill: ${unit.capacityPct}% • Remaining stops: ${unit.remainingStops}`
+                    });
+                }
+
+                if (unit.isAlert) {
+                    events.push({
+                        time: 'ACTIVE ALERT',
+                        badge: route.capacity_overloaded ? 'OVERLOAD 100%' : 'EMERGENCY',
+                        icon: 'alert',
+                        title: route.capacity_overloaded
+                            ? `Truck capacity reached 100% — Cycle ${(Number(route.cycle_number || 1) + 1)} relief dispatch recommended.`
+                            : `Route Alert: ${route.emergency_notes || 'Breakdown / delay reported in transit.'}`,
+                        meta: `Status flagged for CLENRO dispatch evaluation`
+                    });
+                }
+
+                if (statusNorm === 'completed' || route.disposal_qr_verified_at) {
+                    const netTons = Number(route.disposal_net_tonnage || route.actual_tonnage || route.expected_tonnage || 0);
+                    events.push({
+                        time: formatTrackingTimestamp(route.disposal_qr_verified_at || route.actual_end_time),
+                        badge: 'COMPLETED',
+                        icon: 'done',
+                        title: `Arrived & Net Weight Verified at ${destName.toUpperCase()}${netTons > 0 ? ` (${netTons.toFixed(2)} t net)` : ''}.`,
+                        meta: `Trip closed & saved to CLENRO historical records`
+                    });
+                } else if (!firstPendingStop && (statusNorm === 'ongoing' || statusNorm === 'in_progress')) {
+                    events.push({
+                        time: 'FINAL LEG',
+                        badge: 'EN ROUTE TO DISPOSAL',
+                        icon: 'active',
+                        title: `All stops cleared — Forwarded to ${destName.toUpperCase()} for net weight verification.`,
+                        meta: `Load: ${unit.capacityPct}% capacity`
+                    });
+                }
+            } else if (statusNorm === 'maintenance' || statusNorm === 'inactive') {
+                events.push({
+                    time: formatTrackingTimestamp(unit.locationUpdatedAt, 'Current Fleet Status'),
+                    badge: statusNorm === 'maintenance' ? 'MAINTENANCE' : 'UNCOMMISSIONED',
+                    icon: 'amber',
+                    title: statusNorm === 'maintenance'
+                        ? `Held at CLENRO MOTORPOOL — Unit under mechanical maintenance.`
+                        : `Unit marked UNCOMMISSIONED — Excluded from active dispatch.`,
+                    meta: `${unit.truckNumber} (${unit.plateNumber}) • ${getUnitShortType(unit.truckType)} (${unit.capacityTons.toFixed(1)}t)`
+                });
+            } else {
+                // Available / Standby unit: show latest disposal logs + current standby status
+                const logs = Array.isArray(unit.recentLogs) ? unit.recentLogs.slice(0, 3) : [];
+                logs.reverse().forEach(lg => {
+                    const loc = lg.location_zone || lg.location || 'Collection Zone';
+                    const wt = Number(lg.amount_collected || lg.weight_tons || 0);
+                    events.push({
+                        time: formatTrackingTimestamp(lg.collected_at || lg.created_at),
+                        badge: 'PREVIOUS HAUL',
+                        icon: 'done',
+                        title: `Completed disposal haul from ${String(loc).toUpperCase()}${wt > 0 ? ` (${wt.toFixed(2)} t)` : ''}.`,
+                        meta: `${lg.waste_type || 'Municipal Solid Waste'} • Logged to CLENRO history`
+                    });
+                });
+                events.push({
+                    time: formatTrackingTimestamp(unit.locationUpdatedAt, 'Live Status'),
+                    badge: 'READY',
+                    icon: 'done',
+                    title: `Standby at CLENRO CENTRAL DEPOT`,
+                    meta: `${unit.truckNumber} (${unit.plateNumber}) • ${getUnitShortType(unit.truckType)} (${unit.capacityTons.toFixed(1)}t)`
+                });
+            }
+
+            return events.reverse(); // Newest checkpoint on top (LBC tracking convention)
+        }
+
+        function computeUnitMapPosition(unit, idx) {
+            const st = String(unit.displayStatus || 'available').toLowerCase();
+            if (st === 'maintenance' || st === 'inactive') {
+                return { x: 632 + ((idx % 3) - 1) * 20, y: 306 + (Math.floor(idx / 3) * 18) };
+            }
+            if (unit.route) {
+                const stops = Array.isArray(unit.route.collection_stops) ? unit.route.collection_stops : [];
+                const destCoord = getApproxCdoCoords(
+                    unit.route.end_location || (unit.route.destination_type === 'mrf' ? 'Centralized MRF' : 'Pagalungan Sanitary Landfill')
+                );
+                const depotCoord = getApproxCdoCoords(unit.route.start_location || 'CLENRO Central Depot');
+
+                if (st === 'completed') return destCoord;
+                if (st === 'scheduled' || st === 'pending') {
+                    return { x: depotCoord.x - 16 + ((idx % 3) * 16), y: depotCoord.y - 12 };
+                }
+
+                // Ongoing / Delayed: position along current stop or reported location
+                if (unit.currentLocation) {
+                    return getApproxCdoCoords(unit.currentLocation, idx);
+                }
+                const nextPending = stops.find(s => String(s.status || 'pending').toLowerCase() !== 'completed');
+                if (nextPending) {
+                    const lastDone = [...stops].reverse().find(s => String(s.status || '').toLowerCase() === 'completed');
+                    const fromPt = lastDone ? getApproxCdoCoords(lastDone.name || lastDone.location_name, idx) : depotCoord;
+                    const toPt = getApproxCdoCoords(nextPending.name || nextPending.location_name, idx);
+                    return {
+                        x: Math.round((fromPt.x * 0.35) + (toPt.x * 0.65)),
+                        y: Math.round((fromPt.y * 0.35) + (toPt.y * 0.65))
+                    };
+                }
+                if (stops.length > 0) {
+                    const lastPt = getApproxCdoCoords(stops[stops.length - 1].name || stops[stops.length - 1].location_name, idx);
+                    return {
+                        x: Math.round((lastPt.x + destCoord.x) / 2),
+                        y: Math.round((lastPt.y + destCoord.y) / 2)
+                    };
+                }
+                return depotCoord;
+            }
+
+            // Standby trucks neatly arranged at CLENRO Central Depot bay
+            const angle = (idx % 6) * (Math.PI / 3);
+            const radius = 22 + Math.floor(idx / 6) * 16;
+            return {
+                x: Math.round(546 + Math.cos(angle) * radius),
+                y: Math.round(276 + Math.sin(angle) * radius)
+            };
+        }
+
+        async function loadLiveTrackingVisualization(forceFresh = false) {
+            if (isLoadingLiveTracking) return;
+            isLoadingLiveTracking = true;
+            const reqOpts = forceFresh ? { fresh: true } : undefined;
+            try {
+                const todayYmd = (() => {
+                    try {
+                        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+                    } catch {
+                        return new Date().toISOString().substring(0, 10);
+                    }
+                })();
+
+                const [trucksRes, routesRes, dssRes] = await Promise.allSettled([
+                    apiRequest('/trucks', 'GET', null, reqOpts),
+                    apiRequest('/collection-routes', 'GET', null, reqOpts),
+                    apiRequest(`/dispatch/recommendations?date=${encodeURIComponent(todayYmd)}`, 'GET', null, reqOpts)
+                ]);
+
+                let trucks = (trucksRes.status === 'fulfilled' && Array.isArray(trucksRes.value?.trucks))
+                    ? trucksRes.value.trucks
+                    : [];
+                const routes = (routesRes.status === 'fulfilled' && Array.isArray(routesRes.value?.routes || routesRes.value?.data))
+                    ? (routesRes.value.routes || routesRes.value.data)
+                    : [];
+                const liveTrips = (dssRes.status === 'fulfilled' && Array.isArray(dssRes.value?.live_monitoring))
+                    ? dssRes.value.live_monitoring
+                    : [];
+
+                // Offline cache fallback if backend unreachable
+                if (!trucks.length) {
+                    try {
+                        const cached = JSON.parse(localStorage.getItem('clenro_trucks_roster') || '[]');
+                        if (Array.isArray(cached) && cached.length) trucks = cached;
+                    } catch (e) {}
+                }
+                if (!trucks.length) {
+                    trucks = [
+                        { id: 1, truck_number: 'TRK-01', plate_number: 'KAL-101', truck_type: 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)', capacity_tons: 16, status: 'available' },
+                        { id: 2, truck_number: 'TRK-02', plate_number: 'KAL-102', truck_type: 'Compactor Truck (6–8 cu.m / Medium - 8T)', capacity_tons: 8, status: 'available' }
+                    ];
+                }
+
+                // Index best matching active or today route per truck
+                const routePriority = (r) => {
+                    const s = String(r?.status || '').toLowerCase();
+                    if (s === 'ongoing' || s === 'in_progress' || s === 'delayed') return 4;
+                    if (s === 'scheduled' || s === 'pending') return 3;
+                    if (s === 'completed' && String(r?.collection_date || '').substring(0, 10) === todayYmd) return 2;
+                    return 0;
+                };
+
+                const bestRouteByTruck = new Map();
+                routes.forEach(r => {
+                    const tId = r.truck_id || r.assigned_vehicle?.id;
+                    if (!tId) return;
+                    const prio = routePriority(r);
+                    if (prio <= 0) return;
+                    const prev = bestRouteByTruck.get(String(tId));
+                    if (!prev || prio > routePriority(prev) || (prio === routePriority(prev) && Number(r.id) > Number(prev.id))) {
+                        bestRouteByTruck.set(String(tId), r);
+                    }
+                });
+
+                const liveTripByRoute = new Map();
+                const liveTripByTruck = new Map();
+                liveTrips.forEach(lt => {
+                    if (lt.route_id) liveTripByRoute.set(String(lt.route_id), lt);
+                    if (lt.truck_id) liveTripByTruck.set(String(lt.truck_id), lt);
+                });
+
+                const built = trucks.map((t, idx) => {
+                    const matchedRoute = bestRouteByTruck.get(String(t.id)) || null;
+                    const liveTrip = (matchedRoute && liveTripByRoute.get(String(matchedRoute.id))) || liveTripByTruck.get(String(t.id)) || null;
+                    const truckSt = String(t.status || 'available').toLowerCase();
+                    const routeSt = matchedRoute ? String(matchedRoute.status || '').toLowerCase() : null;
+
+                    let displayStatus = truckSt;
+                    if (truckSt === 'maintenance' || truckSt === 'inactive') {
+                        displayStatus = truckSt;
+                    } else if (routeSt === 'delayed') {
+                        displayStatus = 'delayed';
+                    } else if (routeSt === 'ongoing' || routeSt === 'in_progress' || truckSt === 'on_route') {
+                        displayStatus = 'ongoing';
+                    } else if (routeSt === 'scheduled' || routeSt === 'pending') {
+                        displayStatus = 'scheduled';
+                    } else if (routeSt === 'completed' && truckSt === 'available') {
+                        displayStatus = 'available';
+                    }
+
+                    const capTons = Number(t.capacity_tons || 0) > 0
+                        ? Number(t.capacity_tons)
+                        : (String(t.truck_type || '').includes('16T') ? 16 : (String(t.truck_type || '').includes('8T') ? 8 : 6.5));
+                    const isAlert = Boolean(matchedRoute?.capacity_overloaded) || Boolean(matchedRoute?.emergency_status) || displayStatus === 'delayed';
+                    const stops = Array.isArray(matchedRoute?.collection_stops) && matchedRoute.collection_stops.length
+                        ? matchedRoute.collection_stops
+                        : (Array.isArray(matchedRoute?.stops) ? matchedRoute.stops : []);
+                    if (matchedRoute && (!Array.isArray(matchedRoute.collection_stops) || !matchedRoute.collection_stops.length) && stops.length) {
+                        matchedRoute.collection_stops = stops;
+                    }
+                    const completedStops = stops.filter(s => String(s.status || '').toLowerCase() === 'completed').length;
+                    const remainingStops = liveTrip?.remaining_stops ?? Math.max(0, stops.length - completedStops);
+                    const capacityPct = Number(liveTrip?.capacity_pct ?? matchedRoute?.capacity_pct ?? (displayStatus === 'completed' ? 100 : (stops.length > 0 ? Math.round((completedStops / stops.length) * 85) : 0)));
+
+                    const driverName = liveTrip?.driver_name
+                        || matchedRoute?.assigned_personnel?.name
+                        || (displayStatus === 'ongoing' ? (t.driver?.name || t.driver_name || 'Assigned Driver') : 'Standby Pool');
+
+                    const unit = {
+                        key: `truck-${t.id}`,
+                        truckId: t.id,
+                        truckNumber: t.truck_number || `TRK-${t.id}`,
+                        plateNumber: t.plate_number || 'N/A',
+                        truckType: t.truck_type || 'Compactor Truck',
+                        capacityTons: capTons,
+                        truckStatus: truckSt,
+                        displayStatus,
+                        isAlert,
+                        driverName,
+                        tripCode: liveTrip?.trip_code || (matchedRoute ? `TRIP-${String(matchedRoute.id).padStart(4, '0')}` : `UNIT-${t.truck_number || t.id}`),
+                        route: matchedRoute,
+                        currentLocation: (displayStatus === 'available') ? 'CLENRO Central Depot' : (t.current_location || liveTrip?.last_checkpoint || matchedRoute?.route_name || ''),
+                        locationUpdatedAt: t.location_updated_at || matchedRoute?.updated_at || null,
+                        capacityPct: Math.min(100, Math.max(0, capacityPct)),
+                        remainingStops,
+                        totalStops: stops.length,
+                        completedStops,
+                        recentLogs: Array.isArray(t.recent_logs) ? t.recent_logs : []
+                    };
+                    unit.coords = computeUnitMapPosition(unit, idx);
+                    unit.checkpoints = buildLbcCheckpointsForItem(unit);
+                    return unit;
+                });
+
+                // Also include any active live_monitoring trips whose truck_id was null / unassigned
+                const matchedRouteIds = new Set(built.filter(u => u.route?.id).map(u => String(u.route.id)));
+                liveTrips.forEach((lt, lIdx) => {
+                    const rId = lt.route_id ?? lt.id;
+                    if (!rId || matchedRouteIds.has(String(rId))) return;
+                    const fullRoute = routes.find(r => String(r.id) === String(rId)) || {
+                        id: rId,
+                        route_name: lt.route_name || lt.trip_code || `Route #${rId}`,
+                        status: lt.status || 'scheduled',
+                        destination_type: lt.destination_type || 'sanitary_landfill',
+                        start_location: 'CLENRO Central Depot',
+                        end_location: lt.destination_type === 'mrf' ? 'Centralized MRF (Dagong Zayas)' : 'Pagalungan Sanitary Landfill Facility',
+                        collection_stops: []
+                    };
+                    const stNorm = String(lt.status || fullRoute.status || 'scheduled').toLowerCase();
+                    const u = {
+                        key: `route-${rId}`,
+                        truckId: lt.truck_id || null,
+                        truckNumber: lt.truck_number || 'Unassigned',
+                        plateNumber: lt.plate_number || lt.trip_code || `TRIP-${rId}`,
+                        truckType: 'Dispatch Unit',
+                        capacityTons: Number(lt.capacity_tons || 6.5),
+                        truckStatus: stNorm,
+                        displayStatus: stNorm,
+                        isAlert: Boolean(lt.capacity_overloaded) || stNorm === 'delayed',
+                        driverName: lt.driver_name || 'Assigned Driver',
+                        tripCode: lt.trip_code || `TRIP-${String(rId).padStart(4, '0')}`,
+                        route: fullRoute,
+                        currentLocation: lt.last_checkpoint || 'CLENRO Central Depot',
+                        locationUpdatedAt: fullRoute.updated_at || null,
+                        capacityPct: Math.min(100, Math.max(0, Number(lt.capacity_pct || 0))),
+                        remainingStops: Number(lt.remaining_stops || 0),
+                        totalStops: Array.isArray(fullRoute.collection_stops) ? fullRoute.collection_stops.length : 0,
+                        completedStops: 0,
+                        recentLogs: []
+                    };
+                    u.coords = computeUnitMapPosition(u, built.length + lIdx);
+                    u.checkpoints = buildLbcCheckpointsForItem(u);
+                    built.push(u);
+                });
+
+                // Sort: Alert/Ongoing first -> Scheduled -> Available -> Maintenance
+                const sortWeight = (u) => {
+                    if (u.isAlert) return 0;
+                    if (u.displayStatus === 'ongoing' || u.displayStatus === 'on_route') return 1;
+                    if (u.displayStatus === 'scheduled') return 2;
+                    if (u.displayStatus === 'available') return 3;
+                    return 4;
+                };
+                trackedFleetUnits = built.sort((a, b) => sortWeight(a) - sortWeight(b) || Number(b.truckId) - Number(a.truckId));
+                trackedFleetUnits.forEach(u => {
+                    u._shortType = getUnitShortType(u.truckType);
+                    u._statusMeta = formatTrackStatusMeta(u.displayStatus, u.isAlert);
+                    u._searchIndex = [
+                        u.tripCode,
+                        u.truckNumber,
+                        u.plateNumber,
+                        u.driverName,
+                        u.truckType,
+                        u._shortType,
+                        u.currentLocation,
+                        u.operatingZone,
+                        u._statusMeta.label,
+                        u.displayStatus,
+                        u.route?.route_name,
+                        u.route?.start_location,
+                        u.route?.end_location,
+                        ...(Array.isArray(u.route?.collection_stops) ? u.route.collection_stops.map(s => s.name || s.location_name || '') : [])
+                    ].filter(Boolean).join(' ').toLowerCase();
+                });
+
+                populateTrackerTypeFilterOptions();
+
+                const visible = getFilteredTrackedUnits();
+                if (!selectedTrackedKey || !visible.some(u => u.key === selectedTrackedKey)) {
+                    selectedTrackedKey = visible[0]?.key || trackedFleetUnits[0]?.key || null;
+                }
+
+                renderOfflineCdoMap();
+                renderLbcTrackerPanel();
+                renderBarangayOvercapacityKpi(latestOverviewCache?.barangay_overcapacity);
+
+                const stampEl = document.getElementById('lbc-sync-stamp');
+                if (stampEl) {
+                    stampEl.textContent = `Synced ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+                }
+            } catch (err) {
+                console.warn('Live tracking sync deferred:', err);
+            } finally {
+                isLoadingLiveTracking = false;
+            }
+        }
+
+        function populateTrackerTypeFilterOptions() {
+            const sel = document.getElementById('lbc-type-filter');
+            if (!sel) return;
+            const prev = trackingVehicleTypeFilter || 'all';
+            const types = [...new Set(trackedFleetUnits.map(u => u._shortType || getUnitShortType(u.truckType)).filter(Boolean))].sort();
+            sel.innerHTML = '<option value="all">All Types</option>' + types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+            sel.value = types.includes(prev) ? prev : 'all';
+            trackingVehicleTypeFilter = sel.value;
+        }
+
+        function matchesStatusFilter(u, filterVal) {
+            if (!filterVal || filterVal === 'all') return true;
+            if (filterVal === 'alert') return Boolean(u.isAlert || String(u.displayStatus || '').toLowerCase() === 'delayed');
+            const meta = u._statusMeta || formatTrackStatusMeta(u.displayStatus, u.isAlert);
+            return meta.group === filterVal;
+        }
+
+        function getFilteredTrackedUnits() {
+            const tokens = trackingSearchQuery ? trackingSearchQuery.split(/\s+/).filter(Boolean) : [];
+            return trackedFleetUnits.filter(u => {
+                if (!matchesStatusFilter(u, mapStatusFilter)) return false;
+                if (trackingVehicleTypeFilter !== 'all') {
+                    const st = u._shortType || getUnitShortType(u.truckType);
+                    if (st !== trackingVehicleTypeFilter) return false;
+                }
+                if (tokens.length > 0) {
+                    const idx = u._searchIndex || '';
+                    if (!tokens.every(tok => idx.includes(tok))) return false;
+                }
+                return true;
+            });
+        }
+
+        function getFilteredTrackedUnitsForSearch() {
+            return getFilteredTrackedUnits();
+        }
+
+        function syncTrackingSelectionAndRender() {
+            const matches = getFilteredTrackedUnits();
+            if (matches.length > 0 && !matches.some(u => u.key === selectedTrackedKey)) {
+                selectedTrackedKey = matches[0].key;
+            } else if (matches.length === 0) {
+                selectedTrackedKey = null;
+            }
+            renderOfflineCdoMap();
+            renderLbcTrackerPanel();
+        }
+
+        function setMapStatusFilter(filterVal) {
+            mapStatusFilter = filterVal || 'all';
+            ['all', 'on_route', 'available', 'maintenance'].forEach(k => {
+                document.getElementById(`map-filter-${k}`)?.classList.toggle('active', mapStatusFilter === k);
+            });
+            ['all', 'on_route', 'available', 'maintenance', 'alert'].forEach(k => {
+                document.getElementById(`tracker-filter-${k}`)?.classList.toggle('active', mapStatusFilter === k);
+            });
+            syncTrackingSelectionAndRender();
+        }
+
+        function setTrackerTypeFilter(typeVal) {
+            trackingVehicleTypeFilter = typeVal || 'all';
+            syncTrackingSelectionAndRender();
+        }
+
+        function onTrackingSearchInput(val) {
+            const raw = String(val || '');
+            document.getElementById('lbc-search-clear-btn')?.classList.toggle('visible', raw.trim().length > 0);
+            trackingSearchQuery = raw.trim().toLowerCase();
+            clearTimeout(trackingSearchTimer);
+            trackingSearchTimer = setTimeout(() => {
+                syncTrackingSelectionAndRender();
+            }, 100);
+        }
+
+        function clearTrackingSearch() {
+            const input = document.getElementById('lbc-tracking-search');
+            if (input) input.value = '';
+            document.getElementById('lbc-search-clear-btn')?.classList.remove('visible');
+            trackingSearchQuery = '';
+            clearTimeout(trackingSearchTimer);
+            syncTrackingSelectionAndRender();
+        }
+
+        function resetAllTrackerFilters() {
+            const input = document.getElementById('lbc-tracking-search');
+            if (input) input.value = '';
+            document.getElementById('lbc-search-clear-btn')?.classList.remove('visible');
+            trackingSearchQuery = '';
+            trackingVehicleTypeFilter = 'all';
+            const sel = document.getElementById('lbc-type-filter');
+            if (sel) sel.value = 'all';
+            clearTimeout(trackingSearchTimer);
+            setMapStatusFilter('all');
+        }
+
+        function selectTrackedUnit(key) {
+            selectedTrackedKey = key;
+            renderOfflineCdoMap();
+            renderLbcTrackerPanel();
+        }
+
+        const MRF_PINPOINT = { id: 'mrf', label: 'MRF Drop-Off Pin', sub: 'Dagong Zayas MRF', x: 168, y: 298 };
+        const KM_PER_SVG_PX = 0.018;
+
+        const mapViewState = {
+            scale: 1,
+            tx: 0,
+            ty: 0,
+            minScale: 0.85,
+            maxScale: 3.2,
+            isDragging: false,
+            didDrag: false,
+            startX: 0,
+            startY: 0,
+            startTx: 0,
+            startTy: 0
+        };
+
+        function getMrfPinpointMetrics(pt) {
+            if (!pt) return { km: 0, etaMins: 0, dir: 'At MRF', label: 'At MRF Drop-Off' };
+            const dx = pt.x - MRF_PINPOINT.x;
+            const dy = pt.y - MRF_PINPOINT.y;
+            const distPx = Math.hypot(dx, dy);
+            const km = Number((distPx * KM_PER_SVG_PX).toFixed(1));
+            const etaMins = km <= 0.2 ? 0 : Math.max(2, Math.round((km / 24) * 60));
+            if (km <= 0.2) {
+                return { km: 0, etaMins: 0, dir: 'At MRF', label: 'At MRF Drop-Off (0.0 km)' };
+            }
+            const angle = (Math.atan2(-dy, dx) * 180) / Math.PI; // standard compass math (y inverted in SVG)
+            const norm = (angle + 360) % 360;
+            const dirs = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
+            const dir = dirs[Math.round(norm / 45) % 8];
+            return {
+                km,
+                etaMins,
+                dir,
+                label: `~${km.toFixed(1)} km ${dir} of MRF Drop-Off (~${etaMins} min)`
+            };
+        }
+
+        function clampMapPan(tx, ty, scale) {
+            const minX = 760 - 940 * scale;
+            const maxX = 200 * scale;
+            const minY = 440 - 560 * scale;
+            const maxY = 130 * scale;
+            return {
+                tx: Math.max(minX, Math.min(maxX, tx)),
+                ty: Math.max(minY, Math.min(maxY, ty))
+            };
+        }
+
+        function applyOfflineMapTransform() {
+            const vp = document.getElementById('map-viewport-group');
+            if (vp) {
+                vp.setAttribute('transform', `translate(${mapViewState.tx.toFixed(1)}, ${mapViewState.ty.toFixed(1)}) scale(${mapViewState.scale.toFixed(3)})`);
+            }
+            const zoomEl = document.getElementById('map-zoom-label');
+            if (zoomEl) {
+                zoomEl.textContent = `${Math.round(mapViewState.scale * 100)}%`;
+            }
+        }
+
+        function zoomOfflineMap(factor, anchorSvgX = 380, anchorSvgY = 220) {
+            const nextScale = Math.max(mapViewState.minScale, Math.min(mapViewState.maxScale, mapViewState.scale * factor));
+            const ratio = nextScale / mapViewState.scale;
+            const rawTx = anchorSvgX - (anchorSvgX - mapViewState.tx) * ratio;
+            const rawTy = anchorSvgY - (anchorSvgY - mapViewState.ty) * ratio;
+            const clamped = clampMapPan(rawTx, rawTy, nextScale);
+            mapViewState.scale = nextScale;
+            mapViewState.tx = clamped.tx;
+            mapViewState.ty = clamped.ty;
+            applyOfflineMapTransform();
+        }
+
+        function focusMapOnCoords(svgX, svgY, targetScale = 1.65) {
+            const scale = Math.max(mapViewState.minScale, Math.min(mapViewState.maxScale, targetScale));
+            const rawTx = 380 - svgX * scale;
+            const rawTy = 220 - svgY * scale;
+            const clamped = clampMapPan(rawTx, rawTy, scale);
+            mapViewState.scale = scale;
+            mapViewState.tx = clamped.tx;
+            mapViewState.ty = clamped.ty;
+            applyOfflineMapTransform();
+        }
+
+        function focusMapOnMrfPinpoint() {
+            focusMapOnCoords(MRF_PINPOINT.x, MRF_PINPOINT.y, 1.55);
+        }
+
+        function focusMapOnSelectedTruck() {
+            const u = trackedFleetUnits.find(x => x.key === selectedTrackedKey) || trackedFleetUnits[0];
+            if (u && u.coords) {
+                focusMapOnCoords(u.coords.x, u.coords.y, 1.75);
+            } else {
+                resetOfflineMapView();
+            }
+        }
+
+        function resetOfflineMapView() {
+            mapViewState.scale = 1;
+            mapViewState.tx = 0;
+            mapViewState.ty = 0;
+            applyOfflineMapTransform();
+        }
+
+        function showMapHoverTooltip(evt, html) {
+            const tip = document.getElementById('map-hover-tooltip');
+            const stage = document.getElementById('cdo-offline-map-stage');
+            if (!tip || !stage) return;
+            tip.innerHTML = html;
+            tip.style.display = 'block';
+            const rect = stage.getBoundingClientRect();
+            const relX = (evt.clientX || 0) - rect.left;
+            const relY = (evt.clientY || 0) - rect.top;
+            const tipW = tip.offsetWidth || 200;
+            const tipH = tip.offsetHeight || 60;
+            const left = Math.max(8, Math.min(rect.width - tipW - 8, relX + 12));
+            const top = Math.max(8, (relY - tipH - 12 < 8 ? relY + 14 : relY - tipH - 12));
+            tip.style.left = `${left}px`;
+            tip.style.top = `${top}px`;
+        }
+
+        function hideMapHoverTooltip() {
+            const tip = document.getElementById('map-hover-tooltip');
+            if (tip) tip.style.display = 'none';
+        }
+
+        function initOfflineMapInteractions() {
+            const stage = document.getElementById('cdo-offline-map-stage');
+            const svg = document.getElementById('cdo-offline-map-svg');
+            if (!stage || !svg || stage.dataset.interactiveBound === '1') return;
+            stage.dataset.interactiveBound = '1';
+
+            const clientToSvg = (clientX, clientY) => {
+                const rect = svg.getBoundingClientRect();
+                return {
+                    x: ((clientX - rect.left) / Math.max(1, rect.width)) * 760,
+                    y: ((clientY - rect.top) / Math.max(1, rect.height)) * 440
+                };
+            };
+
+            stage.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const pt = clientToSvg(e.clientX, e.clientY);
+                const factor = e.deltaY < 0 ? 1.16 : 0.86;
+                zoomOfflineMap(factor, pt.x, pt.y);
+            }, { passive: false });
+
+            const onStart = (clientX, clientY) => {
+                mapViewState.isDragging = true;
+                mapViewState.didDrag = false;
+                mapViewState.startX = clientX;
+                mapViewState.startY = clientY;
+                mapViewState.startTx = mapViewState.tx;
+                mapViewState.startTy = mapViewState.ty;
+                stage.classList.add('is-panning');
+                hideMapHoverTooltip();
+            };
+
+            const onMove = (clientX, clientY) => {
+                if (!mapViewState.isDragging) return;
+                const dxPx = clientX - mapViewState.startX;
+                const dyPx = clientY - mapViewState.startY;
+                if (Math.hypot(dxPx, dyPx) > 4) mapViewState.didDrag = true;
+                const rect = svg.getBoundingClientRect();
+                const dxSvg = (dxPx / Math.max(1, rect.width)) * 760;
+                const dySvg = (dyPx / Math.max(1, rect.height)) * 440;
+                const clamped = clampMapPan(mapViewState.startTx + dxSvg, mapViewState.startTy + dySvg, mapViewState.scale);
+                mapViewState.tx = clamped.tx;
+                mapViewState.ty = clamped.ty;
+                applyOfflineMapTransform();
+            };
+
+            const onEnd = () => {
+                if (!mapViewState.isDragging) return;
+                mapViewState.isDragging = false;
+                stage.classList.remove('is-panning');
+                if (mapViewState.didDrag) {
+                    setTimeout(() => { mapViewState.didDrag = false; }, 60);
+                }
+            };
+
+            stage.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                onStart(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onEnd);
+
+            stage.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    onStart(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            stage.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && mapViewState.isDragging) {
+                    e.preventDefault();
+                    onMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: false });
+            stage.addEventListener('touchend', onEnd);
+            stage.addEventListener('mouseleave', hideMapHoverTooltip);
+        }
+
+        function onMapTruckClick(key) {
+            if (mapViewState.didDrag) return;
+            selectTrackedUnit(key);
+        }
+
+        function onMapTruckHover(evt, key) {
+            if (mapViewState.isDragging) return;
+            const u = trackedFleetUnits.find(x => x.key === key);
+            if (!u) return;
+            const meta = formatTrackStatusMeta(u.displayStatus, u.isAlert);
+            const mrf = getMrfPinpointMetrics(u.coords);
+            showMapHoverTooltip(evt, `
+                <div style="font-weight:800; color:#ffffff;">${escapeHtml(u.truckNumber)} (${escapeHtml(u.plateNumber)})</div>
+                <div style="color:#cbd5e1; margin-top:2px;">Status: <strong style="color:${meta.color};">${escapeHtml(meta.label)}</strong> &bull; Driver: ${escapeHtml(u.driverName)}</div>
+                <div style="color:#e9d5ff; margin-top:3px; font-weight:700;">MRF Pin: ${escapeHtml(mrf.label)}</div>
+            `);
+        }
+
+        function onMapHubHover(evt, hubId) {
+            if (mapViewState.isDragging) return;
+            const h = CDO_STATIC_HUBS.find(x => x.id === hubId);
+            if (!h) return;
+            const mrf = getMrfPinpointMetrics(h);
+            const isMrf = h.id === 'mrf';
+            const inboundMrf = trackedFleetUnits.filter(u => u.route && u.route.destination_type === 'mrf').length;
+            showMapHoverTooltip(evt, `
+                <div style="font-weight:800; color:#ffffff;">${escapeHtml(h.label)}</div>
+                <div style="color:#cbd5e1; margin-top:2px;">${escapeHtml(h.sub)}</div>
+                ${isMrf
+                    ? `<div style="color:#c4b5fd; margin-top:3px; font-weight:700;">Primary Pinpoint Anchor &bull; ${inboundMrf} MRF route(s)</div>`
+                    : `<div style="color:#e9d5ff; margin-top:3px;">${escapeHtml(mrf.label)}</div>`}
+            `);
+        }
+
+        function renderOfflineCdoMap() {
+            const routesLayer = document.getElementById('map-routes-layer');
+            const mrfVectorLayer = document.getElementById('map-mrf-vector-layer');
+            const landmarksLayer = document.getElementById('map-landmarks-layer');
+            const stopsLayer = document.getElementById('map-stops-layer');
+            const trucksLayer = document.getElementById('map-trucks-layer');
+            if (!routesLayer || !landmarksLayer || !stopsLayer || !trucksLayer) return;
+
+            // Update filter pill counts on both Map and Tracker
+            const countAll = trackedFleetUnits.length;
+            const countOnRoute = trackedFleetUnits.filter(u => matchesStatusFilter(u, 'on_route')).length;
+            const countAvail = trackedFleetUnits.filter(u => matchesStatusFilter(u, 'available')).length;
+            const countMaint = trackedFleetUnits.filter(u => matchesStatusFilter(u, 'maintenance')).length;
+            const countAlert = trackedFleetUnits.filter(u => matchesStatusFilter(u, 'alert')).length;
+            const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+            setTxt('map-filter-all', `All (${countAll})`);
+            setTxt('map-filter-on_route', `On Route (${countOnRoute})`);
+            setTxt('map-filter-available', `Standby (${countAvail})`);
+            setTxt('map-filter-maintenance', `Maint (${countMaint})`);
+            setTxt('tracker-filter-all', `All (${countAll})`);
+            setTxt('tracker-filter-on_route', `On Route (${countOnRoute})`);
+            setTxt('tracker-filter-available', `Standby (${countAvail})`);
+            setTxt('tracker-filter-maintenance', `Maint (${countMaint})`);
+            setTxt('tracker-filter-alert', `Alert (${countAlert})`);
+
+            // 1. Static Landmarks Layer (with prominent MRF Drop-Off Pinpoint Beacon)
+            landmarksLayer.innerHTML = CDO_STATIC_HUBS.map(h => {
+                if (h.id === 'mrf') {
+                    return `
+                        <g class="map-hub-pin" transform="translate(${h.x}, ${h.y})" onclick="if(!mapViewState.didDrag) focusMapOnMrfPinpoint()" onmousemove="onMapHubHover(event, 'mrf')" onmouseleave="hideMapHoverTooltip()">
+                            <circle class="mrf-beacon-ring" cx="0" cy="0" r="14" fill="none" stroke="#7c3aed" stroke-width="2.5"/>
+                            <circle cx="0" cy="0" r="11" fill="#7c3aed" fill-opacity="0.16" stroke="#7c3aed" stroke-width="1.5"/>
+                            <path class="hub-core" d="M 0,-18 C -7,-18 -11,-13 -11,-7 C -11,1 0,11 0,11 C 0,11 11,1 11,-7 C 11,-13 7,-18 0,-18 Z" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+                            <circle cx="0" cy="-7" r="3.6" fill="#ffffff"/>
+                            <rect x="-56" y="13" width="112" height="17" rx="5" fill="#4c1d95" stroke="#c4b5fd" stroke-width="1"/>
+                            <text x="0" y="24.5" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="800">MRF DROP-OFF PIN</text>
+                        </g>
+                    `;
+                }
+                return `
+                    <g class="map-hub-pin" transform="translate(${h.x}, ${h.y})" onclick="if(!mapViewState.didDrag) focusMapOnCoords(${h.x}, ${h.y}, 1.55)" onmousemove="onMapHubHover(event, '${escapeHtml(h.id)}')" onmouseleave="hideMapHoverTooltip()">
+                        <circle class="hub-core" cx="0" cy="0" r="6" fill="${h.color}" stroke="#ffffff" stroke-width="2"/>
+                        <rect x="-44" y="9" width="88" height="15" rx="4" fill="rgba(255,255,255,0.92)" stroke="#cbd5e1" stroke-width="0.8"/>
+                        <text x="0" y="19.5" text-anchor="middle" fill="#0f172a" font-size="8.5" font-weight="800">${escapeHtml(h.label)}</text>
+                    </g>
+                `;
+            }).join('');
+
+            const visibleUnits = getFilteredTrackedUnits();
+
+            const focusedUnit = visibleUnits.find(u => u.key === selectedTrackedKey) || visibleUnits[0] || null;
+
+            // 2. Route Polylines & Numbered Stops Layer
+            let routesSvg = '';
+            let stopsSvg = '';
+
+            // Faint lines for non-focused active routes
+            visibleUnits.forEach(u => {
+                if (!u.route || (focusedUnit && u.key === focusedUnit.key)) return;
+                const pts = [
+                    getApproxCdoCoords(u.route.start_location || 'CLENRO Central Depot'),
+                    ...(Array.isArray(u.route.collection_stops) ? u.route.collection_stops.map((s, i) => getApproxCdoCoords(s.name || s.location_name, i)) : []),
+                    getApproxCdoCoords(u.route.end_location || (u.route.destination_type === 'mrf' ? 'Centralized MRF' : 'Pagalungan Sanitary Landfill'))
+                ];
+                if (pts.length >= 2) {
+                    routesSvg += `<polyline points="${pts.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4" opacity="0.45"/>`;
+                }
+            });
+
+            // Highlighted route path for the focused truck
+            if (focusedUnit && focusedUnit.route) {
+                const r = focusedUnit.route;
+                const stops = Array.isArray(r.collection_stops) ? r.collection_stops : [];
+                const depotPt = getApproxCdoCoords(r.start_location || 'CLENRO Central Depot');
+                const destPt = getApproxCdoCoords(r.end_location || (r.destination_type === 'mrf' ? 'Centralized MRF' : 'Pagalungan Sanitary Landfill'));
+                const stopPts = stops.map((s, i) => ({
+                    ...getApproxCdoCoords(s.name || s.location_name, i),
+                    name: s.name || s.location_name || `Stop ${i + 1}`,
+                    done: String(s.status || '').toLowerCase() === 'completed' || focusedUnit.displayStatus === 'completed',
+                    idx: i + 1
+                }));
+
+                const chain = [
+                    { ...depotPt, done: focusedUnit.displayStatus !== 'scheduled' },
+                    ...stopPts,
+                    { ...destPt, done: focusedUnit.displayStatus === 'completed' }
+                ];
+
+                let foundActiveLeg = false;
+                for (let i = 0; i < chain.length - 1; i++) {
+                    const a = chain[i];
+                    const b = chain[i + 1];
+                    let stroke = '#94a3b8';
+                    let dash = '5 4';
+                    let cls = '';
+                    let width = 3;
+                    if (a.done && b.done) {
+                        stroke = '#16a34a';
+                        dash = '';
+                        width = 3.5;
+                    } else if (!foundActiveLeg && (focusedUnit.displayStatus === 'ongoing' || focusedUnit.displayStatus === 'delayed')) {
+                        foundActiveLeg = true;
+                        stroke = focusedUnit.isAlert ? '#dc2626' : '#0284c7';
+                        dash = '7 5';
+                        cls = 'route-active-leg';
+                        width = 4;
+                    }
+                    routesSvg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="${width}" ${dash ? `stroke-dasharray="${dash}"` : ''} class="${cls}" stroke-linecap="round"/>`;
+                }
+
+                // Draw numbered stop nodes
+                stopsSvg = stopPts.map(sp => {
+                    const spMrf = getMrfPinpointMetrics(sp);
+                    return `
+                        <g class="map-stop-pin" transform="translate(${sp.x}, ${sp.y})" onmousemove="showMapHoverTooltip(event, '<strong>Stop #${sp.idx}: ${escapeHtml(sp.name)}</strong><div style=&quot;color:#cbd5e1;margin-top:2px;&quot;>${sp.done ? 'Cleared' : 'Pending'}</div><div style=&quot;color:#e9d5ff;margin-top:2px;&quot;>${escapeHtml(spMrf.label)}</div>')" onmouseleave="hideMapHoverTooltip()">
+                            <circle cx="0" cy="0" r="9.5" fill="${sp.done ? '#16a34a' : '#ffffff'}" stroke="${sp.done ? '#ffffff' : '#0284c7'}" stroke-width="2.2"/>
+                            <text x="0" y="3.2" text-anchor="middle" fill="${sp.done ? '#ffffff' : '#0369a1'}" font-size="9" font-weight="800">${sp.done ? '✓' : sp.idx}</text>
+                            <rect x="-34" y="-24" width="68" height="13" rx="3.5" fill="rgba(15,23,42,0.82)"/>
+                            <text x="0" y="-14.5" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="700">${escapeHtml(sp.name.length > 13 ? sp.name.slice(0, 12) + '…' : sp.name)}</text>
+                        </g>
+                    `;
+                }).join('');
+            }
+
+            routesLayer.innerHTML = routesSvg;
+            stopsLayer.innerHTML = stopsSvg;
+
+            // 2b. MRF Drop-Off Pinpoint Approximate Tracking Vector for Focused Truck
+            if (mrfVectorLayer) {
+                if (focusedUnit && focusedUnit.coords) {
+                    const mrf = getMrfPinpointMetrics(focusedUnit.coords);
+                    const midX = Math.round((focusedUnit.coords.x + MRF_PINPOINT.x) / 2);
+                    const midY = Math.round((focusedUnit.coords.y + MRF_PINPOINT.y) / 2);
+                    const pillText = mrf.km <= 0.2 ? 'At MRF Drop-Off' : `~${mrf.km.toFixed(1)} km to MRF (~${mrf.etaMins}m)`;
+                    mrfVectorLayer.innerHTML = mrf.km > 0.2 ? `
+                        <line x1="${MRF_PINPOINT.x}" y1="${MRF_PINPOINT.y}" x2="${focusedUnit.coords.x}" y2="${focusedUnit.coords.y}" stroke="#7c3aed" stroke-width="2" stroke-dasharray="4 4" opacity="0.72"/>
+                        <g transform="translate(${midX}, ${midY})">
+                            <rect x="-56" y="-10" width="112" height="17" rx="8.5" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+                            <text x="0" y="1.5" text-anchor="middle" fill="#5b21b6" font-size="8.2" font-weight="800">${escapeHtml(pillText)}</text>
+                        </g>
+                    ` : '';
+                } else {
+                    mrfVectorLayer.innerHTML = '';
+                }
+            }
+
+            // 3. Live Truck Markers Layer
+            trucksLayer.innerHTML = visibleUnits.map(u => {
+                const meta = formatTrackStatusMeta(u.displayStatus, u.isAlert);
+                const isSelected = focusedUnit && u.key === focusedUnit.key;
+                const shouldPulse = u.displayStatus === 'ongoing' || u.isAlert;
+                const safeKey = escapeHtml(u.key);
+                return `
+                    <g class="map-truck-pin" transform="translate(${u.coords.x}, ${u.coords.y})" onclick="onMapTruckClick('${safeKey}')" onmousemove="onMapTruckHover(event, '${safeKey}')" onmouseleave="hideMapHoverTooltip()">
+                        ${shouldPulse ? `<circle class="pin-pulse-ring" cx="0" cy="0" r="14" fill="none" stroke="${meta.color}" stroke-width="2.5"/>` : ''}
+                        ${isSelected ? `<circle cx="0" cy="0" r="17" fill="${meta.color}" fill-opacity="0.18" stroke="${meta.color}" stroke-width="1.8" stroke-dasharray="3 2"/>` : ''}
+                        <circle class="pin-core" cx="0" cy="0" r="${isSelected ? 12.5 : 10.5}" fill="${meta.color}" stroke="#ffffff" stroke-width="2.4"/>
+                        <text x="0" y="3.5" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="800">${escapeHtml(String(u.truckNumber).replace(/^TRK-?/i, 'T').slice(0, 4))}</text>
+                        <rect x="-30" y="13" width="60" height="14" rx="4" fill="${isSelected ? '#0f172a' : 'rgba(255,255,255,0.95)'}" stroke="${meta.color}" stroke-width="1"/>
+                        <text x="0" y="22.5" text-anchor="middle" fill="${isSelected ? '#ffffff' : '#0f172a'}" font-size="8" font-weight="800">${escapeHtml(u.plateNumber)}</text>
+                    </g>
+                `;
+            }).join('');
+
+            // 4. Update Map Focus Strip (with MRF Drop-Off Pinpoint Distance)
+            const hudTitle = document.getElementById('map-hud-title');
+            const hudSub = document.getElementById('map-hud-sub');
+            const hudBadge = document.getElementById('map-hud-badge');
+            if (focusedUnit) {
+                const meta = formatTrackStatusMeta(focusedUnit.displayStatus, focusedUnit.isAlert);
+                const mrf = getMrfPinpointMetrics(focusedUnit.coords);
+                if (hudTitle) hudTitle.textContent = `${focusedUnit.truckNumber} (${focusedUnit.plateNumber}) • ${focusedUnit.tripCode}`;
+                if (hudSub) {
+                    hudSub.textContent = focusedUnit.route
+                        ? `${focusedUnit.route.route_name} • ${focusedUnit.driverName} • ${mrf.label}`
+                        : `${focusedUnit.currentLocation || 'CLENRO Central Depot'} • ${mrf.label}`;
+                }
+                if (hudBadge) {
+                    hudBadge.className = `exec-tag ${meta.tagClass}`;
+                    hudBadge.textContent = meta.label;
+                }
+            } else {
+                if (hudTitle) hudTitle.textContent = 'No trucks matching filter';
+                if (hudSub) hudSub.textContent = 'Switch filter pill to view all units.';
+                if (hudBadge) {
+                    hudBadge.className = 'exec-tag subtle';
+                    hudBadge.textContent = 'Empty';
+                }
+            }
+        }
+
+        function renderLbcTrackerPanel() {
+            const chipsEl = document.getElementById('lbc-unit-chips');
+            const summaryEl = document.getElementById('lbc-summary-banner');
+            const feedEl = document.getElementById('lbc-timeline-feed');
+            if (!chipsEl || !summaryEl || !feedEl) return;
+
+            const filtered = getFilteredTrackedUnits();
+            const totalCount = trackedFleetUnits.length;
+            const hasActiveFilter = mapStatusFilter !== 'all' || trackingVehicleTypeFilter !== 'all' || Boolean(trackingSearchQuery);
+            const countEl = document.getElementById('lbc-filter-count');
+            const resetBtn = document.getElementById('lbc-reset-filters-btn');
+            if (countEl) {
+                countEl.textContent = hasActiveFilter ? `${filtered.length} of ${totalCount}` : `${totalCount} unit${totalCount === 1 ? '' : 's'}`;
+            }
+            if (resetBtn) {
+                resetBtn.style.display = hasActiveFilter ? 'inline-flex' : 'none';
+            }
+
+            if (!filtered.length) {
+                chipsEl.innerHTML = '<span style="font-size:11.5px; color:var(--text-muted);">No matching vehicle or trip found.</span>';
+                summaryEl.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span style="font-size:12px; color:var(--text-muted);">No units match the active search or status/type filters.</span>
+                        <button type="button" class="map-pill-btn" onclick="resetAllTrackerFilters()">Reset Filters</button>
+                    </div>
+                `;
+                feedEl.innerHTML = '<div style="padding:22px; text-align:center; font-size:12px; color:var(--text-muted);">Adjust your search or status filter to view checkpoints.</div>';
+                return;
+            }
+
+            const focused = filtered.find(u => u.key === selectedTrackedKey) || filtered[0];
+            selectedTrackedKey = focused.key;
+
+            // Quick selector chips
+            chipsEl.innerHTML = filtered.map(u => {
+                const meta = formatTrackStatusMeta(u.displayStatus, u.isAlert);
+                const active = u.key === focused.key;
+                return `
+                    <button type="button" class="lbc-unit-chip ${active ? 'active' : ''}" onclick="selectTrackedUnit('${escapeHtml(u.key)}')">
+                        <span style="width:7px; height:7px; border-radius:50%; background:${meta.color};"></span>
+                        <span>${escapeHtml(u.plateNumber)}</span>
+                        <span style="font-size:10px; font-weight:600; opacity:0.75;">${escapeHtml(u.route ? u.tripCode : u.truckNumber)}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // Summary header + 4-stage LBC progress bar
+            const meta = formatTrackStatusMeta(focused.displayStatus, focused.isAlert);
+            const st = String(focused.displayStatus || 'available').toLowerCase();
+            const stage1 = focused.route ? 'done' : (st === 'available' ? 'done' : 'alert');
+            const stage2 = (st === 'ongoing' || st === 'delayed' || st === 'completed') ? 'done' : (st === 'scheduled' ? 'current' : '');
+            const stage3 = st === 'completed' ? 'done' : (focused.isAlert ? 'alert' : (st === 'ongoing' ? 'current' : ''));
+            const stage4 = st === 'completed' ? 'done' : '';
+
+            const mrfMetrics = getMrfPinpointMetrics(focused.coords);
+            summaryEl.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+                    <div>
+                        <div style="font-size:10.5px; font-weight:800; color:var(--green-800); letter-spacing:0.4px;">TRACKING # ${escapeHtml(focused.tripCode)}</div>
+                        <div style="font-size:14px; font-weight:800; color:var(--text);">${escapeHtml(focused.truckNumber)} (${escapeHtml(focused.plateNumber)}) <span style="font-size:11.5px; font-weight:600; color:var(--text-muted);">&bull; ${escapeHtml(getUnitShortType(focused.truckType))} · ${focused.capacityTons.toFixed(1)}t</span></div>
+                        <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
+                            Driver: <strong style="color:var(--text);">${escapeHtml(focused.driverName)}</strong>
+                            ${focused.route ? ` &bull; Route: <strong style="color:var(--text);">${escapeHtml(focused.route.route_name || 'Active Run')}</strong>` : ' &bull; Standby'}
+                        </div>
+                        <div style="font-size:11px; color:#6d28d9; font-weight:700; margin-top:2px;">
+                            MRF Drop-Off Pinpoint: ${escapeHtml(mrfMetrics.label)}
+                        </div>
+                    </div>
+                    <span class="exec-tag ${meta.tagClass}">${escapeHtml(meta.label)}</span>
+                </div>
+                <div class="lbc-stage-bar">
+                    <div class="lbc-stage-seg ${stage1}"><div class="lbc-stage-line"></div><span>${focused.route ? 'Dispatched' : 'Depot Ready'}</span></div>
+                    <div class="lbc-stage-seg ${stage2}"><div class="lbc-stage-line"></div><span>Depot QR</span></div>
+                    <div class="lbc-stage-seg ${stage3}"><div class="lbc-stage-line"></div><span>Collecting</span></div>
+                    <div class="lbc-stage-seg ${stage4}"><div class="lbc-stage-line"></div><span>MRF / Landfill</span></div>
+                </div>
+            `;
+
+            // LBC-Style Chronological Movement Feed
+            const iconSvg = (kind) => {
+                if (kind === 'done') return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+                if (kind === 'active') return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>';
+                if (kind === 'alert') return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+                return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+            };
+
+            feedEl.innerHTML = (focused.checkpoints || []).map(cp => `
+                <div class="lbc-cp-item">
+                    <div class="lbc-cp-timestamp">
+                        <span>${escapeHtml(cp.time)}</span>
+                        <span style="font-size:10px; letter-spacing:0.4px; color:${cp.icon === 'alert' ? '#dc2626' : (cp.icon === 'active' ? '#0284c7' : '#15803d')};">${escapeHtml(cp.badge || '')}</span>
+                    </div>
+                    <div class="lbc-cp-body">
+                        <div class="lbc-cp-icon ${escapeHtml(cp.icon || 'done')}">${iconSvg(cp.icon)}</div>
+                        <div>
+                            <div class="lbc-cp-title">${escapeHtml(cp.title)}</div>
+                            ${cp.meta ? `<div class="lbc-cp-meta">${escapeHtml(cp.meta)}</div>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('') || '<div style="padding:18px; text-align:center; font-size:12px; color:var(--text-muted);">No checkpoints recorded yet.</div>';
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             renderSectorCards();
+            initOfflineMapInteractions();
             // Instant 0ms paint from warm snapshot if available, then progressively fetch fresh live telemetry
             hydrateFromSnapshot();
             loadAnalytics(false);
+            loadLiveTrackingVisualization(false);
 
             // Non-overlapping visibility-aware live refresh every 30 seconds
             if (!telemetryRefreshTimer && typeof createSmartPoller === 'function') {
-                telemetryRefreshTimer = createSmartPoller(() => loadAnalytics(true), 30000);
+                telemetryRefreshTimer = createSmartPoller(() => {
+                    loadAnalytics(true);
+                    loadLiveTrackingVisualization(true);
+                }, 30000);
             }
         });
     </script>
