@@ -108,4 +108,49 @@ class BarangayManagementTest extends TestCase
         $reportRes->assertStatus(201);
         $this->assertDatabaseHas('barangays', ['name' => 'Gusa', 'is_active' => true]);
     }
+
+    public function test_creating_barangay_generates_admin_account_and_allows_password_change(): void
+    {
+        $super = $this->createUserWithRole('super_admin');
+        Sanctum::actingAs($super);
+
+        $createRes = $this->postJson('/api/barangays', [
+            'name' => 'Macasandig',
+            'city' => 'Cagayan de Oro City',
+        ]);
+
+        $createRes->assertStatus(201)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('generated_account.role', 'barangay_admin')
+            ->assertJsonPath('generated_account.email', 'brgy.macasandig@katokkalinis.com');
+
+        $email = $createRes->json('generated_account.email');
+        $defaultPassword = $createRes->json('generated_account.default_password');
+        $this->assertNotEmpty($defaultPassword);
+
+        // Log in with generated credentials
+        $loginRes = $this->postJson('/api/login', [
+            'email' => $email,
+            'password' => $defaultPassword,
+        ]);
+        $loginRes->assertOk()->assertJsonPath('success', true);
+        $token = $loginRes->json('token');
+
+        // Barangay Admin changes their password (clear Sanctum::actingAs guard so Bearer token is used)
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->putJson('/api/change-password', [
+                'current_password' => $defaultPassword,
+                'new_password' => 'NewSecurePass#2026',
+                'new_password_confirmation' => 'NewSecurePass#2026',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        // Log in with the updated password
+        $this->postJson('/api/login', [
+            'email' => $email,
+            'password' => 'NewSecurePass#2026',
+        ])->assertOk()->assertJsonPath('success', true);
+    }
 }

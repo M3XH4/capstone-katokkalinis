@@ -540,13 +540,7 @@ export async function getDriverAssignedRoutes(params?: {
   try {
     const res = await apiRequest(`/collection-routes${qs}`);
     if (res?.routes && Array.isArray(res.routes)) {
-      if (res.routes.length > 0 || !qs) return res.routes;
-    }
-    if (qs) {
-      const allRes = await apiRequest("/collection-routes");
-      if (allRes?.routes && Array.isArray(allRes.routes)) {
-        return allRes.routes;
-      }
+      return res.routes;
     }
   } catch (e) {
     console.warn("Could not fetch collection routes:", e);
@@ -572,6 +566,22 @@ export async function updateDriverRouteProgress(
   } catch (err: any) {
     return { success: false, message: err?.message || "Failed to update route progress." };
   }
+}
+
+export async function getDriverAttendance(): Promise<{ success: boolean; today?: any; data?: any[] }> {
+  try {
+    return await apiRequest("/driver/attendance", { method: "GET" });
+  } catch {
+    return { success: false, data: [] };
+  }
+}
+
+export async function checkInDriverAttendance(): Promise<any> {
+  return apiRequest("/attendance/check-in", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function checkOutDriverAttendance(): Promise<any> {
+  return apiRequest("/attendance/check-out", { method: "POST", body: JSON.stringify({}) });
 }
 
 

@@ -126,6 +126,23 @@ class CollectionRouteController extends Controller
             'stops',
         ]);
 
+        $caller = $request->user();
+        if ($caller && $caller->barangay_id) {
+            $caller->loadMissing('roles:id,name');
+            $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
+            $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
+            if ($isBarangayAdmin && !$isSuperAdmin) {
+                $brgyId = (int) $caller->barangay_id;
+                $brgyName = Barangay::where('id', $brgyId)->value('name');
+                $query->where(function ($q) use ($brgyId, $brgyName) {
+                    $q->where('barangay_id', $brgyId);
+                    if ($brgyName) {
+                        $q->orWhereHas('stops', fn ($sq) => $sq->where('location_name', 'like', "%{$brgyName}%"));
+                    }
+                });
+            }
+        }
+
         if ($request->filled('status') && strtolower($request->status) !== 'all') {
             $statusParam = strtolower(trim($request->status));
             if ($statusParam === 'scheduled' || $statusParam === 'pending') {
@@ -1016,6 +1033,32 @@ class CollectionRouteController extends Controller
 
         self::syncSchedulesAndNotifications($route, $eventLabel);
 
+        // Automated Approaching-Vehicle Sector Alert (non-GPS stop-progression trigger)
+        if (in_array($action, ['start_route', 'complete_stop'], true) && $newStatus !== 'completed') {
+            $nextPendingStop = collect($stops)->first(fn ($s) => strtolower((string) ($s['status'] ?? 'pending')) !== 'completed');
+            if ($nextPendingStop && !empty($nextPendingStop['name'])) {
+                $nextStopName = (string) $nextPendingStop['name'];
+                $nextBrgy = self::resolveBarangayFromStopName($nextStopName);
+                if ($nextBrgy) {
+                    $truckLabel = $route->truck?->plate_number
+                        ? "Truck {$route->truck->plate_number}"
+                        : 'The assigned collection truck';
+                    $approachTitle = "Collection Truck Approaching {$nextBrgy->name}";
+                    $approachMsg = "{$truckLabel} is now en route to {$nextStopName} ({$route->route_name}). Please prepare your waste for collection.";
+                    try {
+                        PushNotificationService::broadcast(
+                            'truck',
+                            $approachTitle,
+                            $approachMsg,
+                            ['barangay_id' => $nextBrgy->id, 'role' => 'resident'],
+                            ['route_id' => $route->id, 'next_stop' => $nextStopName, 'event' => 'approaching_sector']
+                        );
+                    } catch (\Throwable) {
+                    }
+                }
+            }
+        }
+
         $route->refresh()->load([
             'truck:id,truck_number,plate_number,truck_type,status,driver_id',
             'truck.driver:id,name',
@@ -1367,6 +1410,7 @@ class CollectionRouteController extends Controller
             'ongoing', 'in_progress' => 'Ongoing',
             'completed' => 'Completed',
             'delayed' => 'Delayed',
+            'rescheduled' => 'Rescheduled',
             'cancelled' => 'Cancelled',
             default => 'Scheduled',
         };

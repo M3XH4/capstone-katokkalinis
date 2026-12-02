@@ -335,10 +335,14 @@ export default function Dashboard() {
   ).toLowerCase();
 
   const scheduleStatusLabel =
-    scheduleStatusRaw === "in_progress"
-      ? "IN PROGRESS"
+    scheduleStatusRaw === "in_progress" || scheduleStatusRaw === "ongoing"
+      ? "ONGOING"
       : scheduleStatusRaw === "completed"
       ? "COMPLETED"
+      : scheduleStatusRaw === "delayed"
+      ? "DELAYED"
+      : scheduleStatusRaw === "rescheduled"
+      ? "RESCHEDULED"
       : "SCHEDULED";
 
   useEffect(() => {

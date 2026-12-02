@@ -89,6 +89,17 @@ function escapeHtml(str) {
 }
 window.escapeHtml = escapeHtml;
 
+function escapeJsAttr(str) {
+    if (str === null || str === undefined) return '';
+    const jsEscaped = String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n');
+    return escapeHtml(jsEscaped);
+}
+window.escapeJsAttr = escapeJsAttr;
+
 /*
 |--------------------------------------------------------------------------
 | ROLE & ACCOUNT SCOPED STORAGE ENGINE (SUPER ADMIN vs BARANGAY ADMIN)
@@ -462,7 +473,8 @@ const SUPER_ADMIN_ONLY_PAGES = new Set([
     'contractors',
     'vendors',
     'activity-logs',
-    'inspections'
+    'inspections',
+    'clenro-reports'
 ]);
 
 function requireRole(allowedRoles) {
@@ -1030,7 +1042,6 @@ function loadSidebar() {
         links += navGroup('Community &amp; Reports', `
             <a href="residents.html" class="nav-link" id="nav-residents">${icon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>')}Resident Accounts</a>
             <a href="reports.html" class="nav-link" id="nav-reports">${icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>')}Reports &amp; Issues</a>
-            <a href="clenro-reports.html" class="nav-link" id="nav-clenro">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>')}CLENRO Historical Data</a>
         `);
 
         links += navGroup('Workforce &amp; Records', `
@@ -1144,8 +1155,8 @@ function loadSidebar() {
             .join('') || 'CL';
         const effectiveAvatar = getEffectiveUserAvatar(user);
         const avatarImg = effectiveAvatar
-            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="" onerror="this.onerror=null; this.parentElement.textContent='${initials}';">`
-            : initials;
+            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="" data-fallback="${escapeHtml(initials)}" onerror="this.onerror=null; var fb=this.getAttribute('data-fallback')||'CL'; this.parentElement.textContent=fb;">`
+            : escapeHtml(initials);
         const isDark = getStoredThemeMode() === 'dark';
 
         userNameEl.innerHTML = `
@@ -1876,6 +1887,24 @@ function initRealtimeClock(elementId) {
     setInterval(tick, 1000);
 }
 window.initRealtimeClock = initRealtimeClock;
+
+// Global capture-phase double-submit guard across all web forms
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || form.tagName !== 'FORM') return;
+    if (form.dataset.submitting === 'true') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+    }
+    form.dataset.submitting = 'true';
+    const submitBtns = Array.from(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
+    submitBtns.forEach((btn) => { btn.disabled = true; });
+    setTimeout(() => {
+        delete form.dataset.submitting;
+        submitBtns.forEach((btn) => { btn.disabled = false; });
+    }, 2000);
+}, true);
 
 // ==============================================================================
 // GLOBAL TOAST NOTIFICATION COMPONENT & WINDOW.ALERT DEPRECATION

@@ -981,16 +981,6 @@
 
     <script src="js/app.js"></script>
     <script>
-        function escapeHtml(str) {
-            if (str === null || str === undefined) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
         const endpoint = '/contractors';
 
         // Authentic Cagayan de Oro Accredited Hauler Registry (CLENRO Monitored)

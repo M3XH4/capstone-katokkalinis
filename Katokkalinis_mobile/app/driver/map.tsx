@@ -271,6 +271,10 @@ export default function DriverMap() {
         assignedTruck?.truck_id,
         assignedTruck?.plate_number
       );
+      if (!res?.success) {
+        Alert.alert("Update Error", res?.message || "Could not save current location.");
+        return;
+      }
       setCurrentLocationText(res?.current_location || trimmed);
       setManualLocationInput("");
 
@@ -322,6 +326,8 @@ export default function DriverMap() {
           message: `${res.route.route_name || "Route"} is now Ongoing. Progress synced with Admin & Residents.`,
           type: "success",
         });
+      } else {
+        Alert.alert("Action Blocked", res?.message || "Could not start this collection route.");
       }
     } finally {
       setActionLoading(false);
@@ -346,6 +352,8 @@ export default function DriverMap() {
           message: `${res.route.route_name || "Route"} completed and logged waste totaled to Monitor Truck.`,
           type: "success",
         });
+      } else {
+        Alert.alert("Action Blocked", res?.message || "Could not complete this collection route.");
       }
     } finally {
       setActionLoading(false);
