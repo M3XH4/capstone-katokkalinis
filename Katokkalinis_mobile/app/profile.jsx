@@ -28,7 +28,6 @@ import {
   uploadScopedAvatar,
 } from "../services/profileStorage";
 import { fetchMyReportsCount } from "../services/resident";
-import { fetchVendorEvaluation } from "../services/vendor";
 import { sanitizePhoneNumber, validatePhilippinePhone } from "../utils/phoneValidation";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -38,17 +37,16 @@ export default function Profile() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
-  // User & role info
+  // User & role info (populated strictly from authenticated /me API)
   const initialRole = params?.role ? String(params.role) : "resident";
   const [role, setRole] = useState(initialRole); // "resident" | "vendor"
-  const [name, setName] = useState("Katok Resident");
-  const [email, setEmail] = useState("resident@katokkalinis.com");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [contactNumber, setContactNumber] = useState("");
-  const [address, setAddress] = useState("Cagayan de Oro City");
+  const [address, setAddress] = useState("");
   const [avatarUri, setAvatarUri] = useState(null);
 
-  // Role-aware account/vendor badge ID & vendor details
-  const [vendorId, setVendorId] = useState("RES-0001");
+  const [vendorId, setVendorId] = useState("");
   const [stallNumber, setStallNumber] = useState("Pending Stall Assignment");
   const [marketLocation, setMarketLocation] = useState("Cogon Public Market");
   const [businessType, setBusinessType] = useState("Fresh Produce & Food Stall");
@@ -166,7 +164,9 @@ export default function Profile() {
               : (res.user.roles?.[0]?.name || moduleRole);
           const finalRole = detectedRole === "vendor" ? "vendor" : "resident";
           setRole(finalRole);
-          await AsyncStorage.setItem("userRole", finalRole);
+          if (detectedRole === "vendor" || detectedRole === "resident") {
+            await AsyncStorage.setItem("userRole", finalRole);
+          }
 
           if (res.user.name) {
             setName(res.user.name);
@@ -215,22 +215,6 @@ export default function Profile() {
             setComplianceGrade(cGrade);
             setViolationsCount(vCount);
             setViolations(`${vCount} Recorded Violation${vCount === 1 ? "" : "s"}`);
-
-            try {
-              const evalRes = await fetchVendorEvaluation(v.id);
-              if (evalRes && evalRes.success && evalRes.evaluation) {
-                const ev = evalRes.evaluation;
-                if (ev.total_score !== undefined && ev.total_score !== null) {
-                  setComplianceScore(`${ev.total_score}%`);
-                  setSanitationScore((ev.total_score / 10).toFixed(1));
-                  setComplianceGrade(`Grade ${ev.grade}`);
-                }
-                setComplianceHistory(`Status: ${ev.status ? ev.status.toUpperCase() : 'COMPLETED'} (${ev.valid_through || 'Current Quarter'})`);
-                setRecentInspection(ev);
-              }
-            } catch (err) {
-              console.warn("Could not load vendor evaluation details:", err);
-            }
           }
         }
       } catch {

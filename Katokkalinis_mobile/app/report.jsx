@@ -19,40 +19,6 @@ import ResidentHotbar from "../components/ResidentHotbar";
 import { resolveMediaUrl } from "../services/api";
 import { fetchReports } from "../services/resident";
 
-const fallbackReports = [
-  {
-    id: "1",
-    name: "Jane Doe",
-    location: "Barangay 4, Cagayan de Oro",
-    time: "1 hour ago",
-    status: "In Progress",
-    text: "Uncollected waste bags accumulating along the designated barangay roadside pickup point. Needs compactor clearing.",
-    imageUrl: "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80",
-    avatar: null,
-    category: "Uncollected Waste",
-  },
-  {
-    id: "2",
-    name: "John Doe",
-    location: "Barangay 12, Cagayan de Oro",
-    time: "2 days ago",
-    status: "Resolved",
-    text: "Missed scheduled garbage collection on Wednesday morning. Assigned compactor unit returned and completed clearing.",
-    avatar: null,
-    category: "Missed Schedules",
-  },
-  {
-    id: "3",
-    name: "Maria Santos",
-    location: "Barangay 1, Cagayan de Oro",
-    time: "4 days ago",
-    status: "Resolved",
-    text: "Damaged roadside waste receptacle replaced with a new color-coded segregated container.",
-    avatar: null,
-    category: "Other Sanitation Concerns",
-  },
-];
-
 export default function Report() {
   const router = useRouter();
   const [filter, setFilter] = useState("all");
@@ -69,26 +35,27 @@ export default function Report() {
         const formatted = res.reports.map((r) => ({
           id: String(r.id),
           name: r.user?.name || "Resident",
-          location: r.barangay?.name || r.location || "Cagayan de Oro",
-          time: r.created_at ? new Date(r.created_at).toLocaleDateString() : "Recent",
+          location: r.barangay?.name || r.location || "Unspecified Barangay",
+          time: r.created_at ? new Date(r.created_at).toLocaleDateString() : "",
           status:
             r.status === "completed" || r.status === "resolved"
               ? "Resolved"
               : r.status === "rejected"
               ? "Rejected"
               : "In Progress",
-          text: r.description || r.title || "Waste issue reported",
+          text: r.description || r.title || "",
+          admin_notes: r.admin_notes || null,
           imageUrl: resolveMediaUrl(r.image_url || r.image),
           avatar: resolveMediaUrl(r.user?.avatar_url || r.user?.avatar || null),
           category: r.category || "Waste Report",
         }));
         setReports(formatted);
       } else {
-        setReports(fallbackReports);
+        setReports([]);
       }
     } catch (e) {
-      console.warn("Could not load backend reports, showing fallbacks:", e);
-      setReports(fallbackReports);
+      console.warn("Could not load backend reports:", e);
+      setReports([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -369,6 +336,16 @@ export default function Report() {
               <View style={styles.modalTextBox}>
                 <Text style={styles.modalDescriptionText}>{selectedReport?.text}</Text>
               </View>
+
+              {/* CLENRO Resolution / Admin Notes */}
+              {selectedReport?.admin_notes ? (
+                <View style={{ marginTop: 12 }}>
+                  <Text style={styles.modalSectionLabel}>CLENRO Official Response</Text>
+                  <View style={[styles.modalTextBox, { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0", borderWidth: 1 }]}>
+                    <Text style={[styles.modalDescriptionText, { color: "#166534" }]}>{selectedReport.admin_notes}</Text>
+                  </View>
+                </View>
+              ) : null}
 
               {/* Photo Evidence */}
               {selectedReport?.imageUrl ? (

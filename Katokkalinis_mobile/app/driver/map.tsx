@@ -20,6 +20,7 @@ import LocationDropdownPicker, {
   LocationOption,
 } from "../../components/LocationDropdownPicker";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
+import { getStoredAuthToken } from "../../services/api";
 import {
   AssignedTruckInfo,
   BarangayItem,
@@ -176,9 +177,16 @@ export default function DriverMap() {
   });
 
   useEffect(() => {
-    initDriverRoutes();
-    loadBarangays();
-    loadClearedStops();
+    (async () => {
+      const token = await getStoredAuthToken();
+      if (!token) {
+        router.replace("/driver/login" as any);
+        return;
+      }
+      initDriverRoutes();
+      loadBarangays();
+      loadClearedStops();
+    })();
   }, []);
 
   const initDriverRoutes = async () => {
@@ -282,6 +290,10 @@ export default function DriverMap() {
         assignedTruck?.truck_id,
         assignedTruck?.plate_number
       );
+      if (!res?.success) {
+        Alert.alert("Update Error", res?.message || "Could not save current location.");
+        return;
+      }
       setCurrentLocationText(res?.current_location || trimmed);
       setManualLocationInput("");
 
@@ -341,6 +353,8 @@ export default function DriverMap() {
           message: `${res.route.route_name || "Route"} departed depot (${qrToken}). Progress synced with CLENRO.`,
           type: "success",
         });
+      } else {
+        Alert.alert("Action Blocked", res?.message || "Could not start this collection route.");
       }
     } finally {
       setActionLoading(false);
@@ -431,6 +445,8 @@ export default function DriverMap() {
           message: `${res.route.route_name || "Route"} completed and saved to historical records.`,
           type: "success",
         });
+      } else {
+        Alert.alert("Action Blocked", res?.message || "Could not complete this collection route.");
       }
     } finally {
       setActionLoading(false);

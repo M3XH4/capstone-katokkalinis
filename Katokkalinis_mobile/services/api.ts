@@ -5,6 +5,22 @@ import { Platform } from "react-native";
 
 const TOKEN_KEYS = ["katokkalinis_token", "authToken"];
 
+export const SESSION_STORAGE_KEYS = [
+  "katokkalinis_token",
+  "authToken",
+  "katokkalinis_user",
+  "userId",
+  "userName",
+  "userEmail",
+  "userRole",
+  "userContact",
+  "userAddress",
+  "userBarangay",
+  "userBarangayId",
+  "userAvatar",
+  "userReportsCount",
+  "driver_is_collecting",
+];
 export async function getStoredAuthToken(): Promise<string | null> {
   try {
     if (Platform.OS !== "web" && typeof SecureStore.getItemAsync === "function") {
@@ -265,7 +281,7 @@ const __mobileGetCache = new Map<string, { ts: number; data: any }>();
 function getMobileCacheTtlMs(endpoint: string): number {
   const path = endpoint.split("?")[0].toLowerCase();
   // Static location & barangay catalogs — 5 minutes
-  if (path === "/barangays" || path === "/public/barangays/1-to-40") {
+  if (path === "/barangays" || path === "/barangays/1-to-40" || path === "/public/barangays/1-to-40") {
     return 300000;
   }
   // Semi-static route options — 60 seconds
@@ -360,21 +376,7 @@ export async function apiRequest(
         if (response.status === 401) {
           __mobileGetCache.clear();
           await removeStoredAuthToken();
-          await AsyncStorage.multiRemove([
-            ...TOKEN_KEYS,
-            "katokkalinis_user",
-            "userId",
-            "userName",
-            "userEmail",
-            "userRole",
-            "userContact",
-            "userAddress",
-            "userBarangay",
-            "userBarangayId",
-            "userAvatar",
-            "userReportsCount",
-            "driver_is_collecting",
-          ]).catch(() => { });
+          await AsyncStorage.multiRemove(SESSION_STORAGE_KEYS).catch(() => { });
         }
         if (data && data.success === undefined) {
           data.success = false;

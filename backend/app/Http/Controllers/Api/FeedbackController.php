@@ -54,6 +54,19 @@ class FeedbackController extends Controller
             ], 422);
         }
 
+        $recentDup = Feedback::where('resident_id', $request->user()->id)
+            ->where('content', $request->content)
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->first();
+
+        if ($recentDup) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Duplicate feedback submission detected.',
+                'feedback' => $recentDup,
+            ], 409);
+        }
+
         $feedback = Feedback::create([
             'resident_id' => $request->user()->id,
             'content' => $request->content,

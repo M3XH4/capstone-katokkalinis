@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -45,15 +45,17 @@ export default function Notifications() {
     }
   };
 
-  useEffect(() => {
-    loadNotifications();
-    const interval = setInterval(() => {
-      if (AppState.currentState === "active") {
-        loadNotifications();
-      }
-    }, 20000);
-    return () => clearInterval(interval);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadNotifications();
+      const interval = setInterval(() => {
+        if (AppState.currentState === "active") {
+          loadNotifications();
+        }
+      }, 30000);
+      return () => clearInterval(interval);
+    }, [])
+  );
 
   const handleRead = async (id, isRead) => {
     if (!isRead) {
@@ -68,7 +70,11 @@ export default function Notifications() {
     }
   };
 
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+
   const handleMarkAllAsRead = async () => {
+    if (markingAllRead) return;
+    setMarkingAllRead(true);
     try {
       await markAllNotificationsAsRead();
       setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
@@ -85,6 +91,8 @@ export default function Notifications() {
         message: err?.message || "Could not mark all notifications as read.",
         type: "error",
       });
+    } finally {
+      setMarkingAllRead(false);
     }
   };
 
@@ -123,9 +131,10 @@ export default function Notifications() {
           <TouchableOpacity
             style={styles.markReadBtn}
             onPress={handleMarkAllAsRead}
+            disabled={markingAllRead}
             activeOpacity={0.8}
           >
-            <Text style={styles.markReadText}>Mark all read</Text>
+            <Text style={styles.markReadText}>{markingAllRead ? "Marking..." : "Mark all read"}</Text>
           </TouchableOpacity>
         )}
       </View>

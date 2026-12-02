@@ -28,6 +28,15 @@ class ScheduleController extends Controller
     {
         $query = CollectionSchedule::with('barangay');
 
+        $caller = $request->user();
+        if ($caller && $caller->barangay_id) {
+            $caller->loadMissing('roles:id,name');
+            $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
+            $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
+            if ($isBarangayAdmin && !$isSuperAdmin) {
+                $query->where('barangay_id', (int) $caller->barangay_id);
+            }
+        }
         $matchingIds = self::resolveBarangayFilterIds($request);
         if (!empty($matchingIds)) {
             $query->whereIn('barangay_id', $matchingIds);
@@ -196,6 +205,18 @@ class ScheduleController extends Controller
             if ($first) {
                 $canonicalBarangayId = $first->id;
             }
+        }
+
+        $exists = CollectionSchedule::where('barangay_id', $canonicalBarangayId)
+            ->whereDate('date', $request->date)
+            ->where('pickup_time', $request->pickup_time)
+            ->exists();
+
+        if ($exists) {
+            return response()->json([
+                'success' => false,
+                'message' => 'A collection schedule for this barangay, date, and pickup time already exists.',
+            ], 409);
         }
 
         $schedule = CollectionSchedule::create([
@@ -657,6 +678,9 @@ class ScheduleController extends Controller
         $data['collection_status'] = $effectiveStatus;
         $data['status'] = $effectiveStatus;
         $data['status_label'] = $statusLabel;
+        $data['reschedule_reason'] = $dbRoute?->reschedule_reason;
+        $data['rescheduled_from_date'] = $dbRoute?->rescheduled_from_date;
+        $data['rescheduled_from_time'] = $dbRoute?->rescheduled_from_time;
         $data['assigned_personnel'] = [
             'id' => $personnel?->id,
             'name' => $personnel?->name ?? ($truck?->driver?->name ?? 'Assigned Driver'),

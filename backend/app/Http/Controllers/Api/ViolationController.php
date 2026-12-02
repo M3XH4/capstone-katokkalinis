@@ -89,23 +89,41 @@ class ViolationController extends Controller
             ], 422);
         }
 
-        $violation = Violation::create([
-            'vendor_id' => $request->vendor_id,
-            'inspection_id' => $request->inspection_id,
-            'violation_type' => $request->violation_type,
-            'description' => $request->description,
-            'penalty' => $request->penalty ?? 'Official Warning',
-            'corrective_action' => $request->corrective_action,
-            'status' => $request->status ?? 'pending',
-        ]);
+        $recentDuplicate = Violation::where('vendor_id', $request->vendor_id)
+            ->where('violation_type', $request->violation_type)
+            ->where('description', $request->description)
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->first();
+
+        if ($recentDuplicate) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Duplicate violation submission detected. Please wait before submitting again.',
+                'violation' => $recentDuplicate,
+            ], 409);
+        }
+
+        $violation = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $user) {
+            $v = Violation::create([
+                'vendor_id' => $request->vendor_id,
+                'inspection_id' => $request->inspection_id,
+                'violation_type' => $request->violation_type,
+                'description' => $request->description,
+                'penalty' => $request->penalty ?? 'Official Warning',
+                'corrective_action' => $request->corrective_action,
+                'status' => $request->status ?? 'pending',
+            ]);
+
+            \App\Services\VendorComplianceService::recalculateForVendor(
+                $request->vendor_id,
+                $user->id,
+                "Sanitation violation recorded: {$v->violation_type}"
+            );
+
+            return $v;
+        });
 
         $violation->load(['vendor', 'inspection']);
-
-        \App\Services\VendorComplianceService::recalculateForVendor(
-            $request->vendor_id,
-            $user->id,
-            "Sanitation violation recorded: {$violation->violation_type}"
-        );
 
         \App\Models\ActivityLog::record(
             'violation.recorded',

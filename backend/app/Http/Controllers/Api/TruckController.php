@@ -766,12 +766,25 @@ class TruckController extends Controller
                 $effectiveLocation = (string) $latestLog->barangay_name;
             }
 
+            $maxCapTons = ($truck->capacity_tons !== null && (float) $truck->capacity_tons > 0)
+                ? round((float) $truck->capacity_tons, 2)
+                : null;
+            $curLoadTons = $truck->current_load_tons !== null ? round((float) $truck->current_load_tons, 2) : 0.0;
+            $fillPct = ($maxCapTons !== null && $maxCapTons > 0)
+                ? (int) min(100, max(0, round(($curLoadTons / $maxCapTons) * 100)))
+                : null;
+
             return [
                 'truck_id' => $truck->id,
                 'truck_number' => $truck->truck_number,
                 'plate_number' => $truck->plate_number,
                 'truck_type' => $truck->truck_type,
                 'capacity' => $truck->capacity,
+                'capacity_tons' => $maxCapTons,
+                'max_capacity_tons' => $maxCapTons,
+                'current_load_tons' => $curLoadTons,
+                'fill_percentage' => $fillPct,
+                'capacity_missing' => ($maxCapTons === null && empty(trim((string) ($truck->capacity ?? '')))),
                 'operating_zone' => $truck->operating_zone ?: $truck->driver?->assigned_zone,
                 'current_location' => $effectiveLocation !== '' ? $effectiveLocation : null,
                 'current_location_source' => $truck->current_location_source ?: ($effectiveLocation !== '' ? 'driver_input' : null),
@@ -805,6 +818,245 @@ class TruckController extends Controller
             'my_truck' => $myTruck,
             'drivers' => $trucks->values(),
             'timestamp' => now()->toIso8601String(),
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | GET AVAILABLE / ASSIGNABLE VEHICLES FOR AUTHENTICATED DRIVER (Batch 4)
+    |--------------------------------------------------------------------------
+    */
+    public function availableVehiclesForDriver(Request $request)
+    {
+        $authUser = $request->user();
+        if (!$authUser) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $vehicles = Truck::where(function ($q) use ($authUser) {
+                $q->where('driver_id', $authUser->id)
+                  ->orWhere(function ($sub) {
+                      $sub->whereNull('driver_id')
+                          ->where('status', 'available');
+                  });
+            })
+            ->orderByRaw('CASE WHEN driver_id = ? THEN 0 ELSE 1 END', [$authUser->id])
+            ->orderBy('truck_number')
+            ->get()
+            ->map(function (Truck $t) use ($authUser) {
+                $maxCapTons = ($t->capacity_tons !== null && (float) $t->capacity_tons > 0)
+                    ? round((float) $t->capacity_tons, 2)
+                    : null;
+                $curLoad = $t->current_load_tons !== null ? round((float) $t->current_load_tons, 2) : 0.0;
+                $fillPct = ($maxCapTons !== null && $maxCapTons > 0)
+                    ? (int) min(100, max(0, round(($curLoad / $maxCapTons) * 100)))
+                    : null;
+
+                return [
+                    'id' => $t->id,
+                    'truck_id' => $t->id,
+                    'truck_number' => $t->truck_number,
+                    'plate_number' => $t->plate_number,
+                    'truck_type' => $t->truck_type,
+                    'capacity' => $t->capacity,
+                    'capacity_tons' => $maxCapTons,
+                    'max_capacity_tons' => $maxCapTons,
+                    'current_load_tons' => $curLoad,
+                    'fill_percentage' => $fillPct,
+                    'capacity_missing' => ($maxCapTons === null && empty(trim((string) ($t->capacity ?? '')))),
+                    'status' => $t->status,
+                    'operating_zone' => $t->operating_zone,
+                    'is_assigned_to_me' => (int) ($t->driver_id ?? 0) === (int) $authUser->id,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'vehicles' => $vehicles,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SELECT VEHICLE FOR AUTHENTICATED DRIVER (Batch 4)
+    |--------------------------------------------------------------------------
+    */
+    public function selectDriverVehicle(Request $request)
+    {
+        $authUser = $request->user();
+        if (!$authUser) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'truck_id' => 'required|integer|exists:trucks,id',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $targetTruck = Truck::find($request->input('truck_id'));
+        if (!$targetTruck) {
+            return response()->json(['success' => false, 'message' => 'Vehicle not found.'], 404);
+        }
+
+        // Prevent unauthorized reassignment of another driver's vehicle
+        if ($targetTruck->driver_id !== null && (int) $targetTruck->driver_id !== (int) $authUser->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This vehicle is already assigned to another driver.',
+            ], 403);
+        }
+
+        if (in_array(strtolower((string) $targetTruck->status), ['maintenance', 'inactive'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This vehicle is not available for operation.',
+            ], 422);
+        }
+
+        // Prevent switching vehicles while currently on an active route
+        $currentTruck = Truck::where('driver_id', $authUser->id)->first();
+        if ($currentTruck && (int) $currentTruck->id !== (int) $targetTruck->id && strtolower((string) $currentTruck->status) === 'on_route') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Complete your active collection run before switching vehicles.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($authUser, $currentTruck, $targetTruck) {
+            if ($currentTruck && (int) $currentTruck->id !== (int) $targetTruck->id) {
+                $currentTruck->driver_id = null;
+                $currentTruck->save();
+            }
+            $targetTruck->driver_id = $authUser->id;
+            $targetTruck->save();
+        });
+
+        ActivityLog::record(
+            'driver.vehicle_selected',
+            "{$authUser->name} selected vehicle {$targetTruck->truck_number} ({$targetTruck->plate_number}).",
+            $targetTruck
+        );
+
+        $targetTruck->refresh();
+        $maxCapTons = ($targetTruck->capacity_tons !== null && (float) $targetTruck->capacity_tons > 0)
+            ? round((float) $targetTruck->capacity_tons, 2)
+            : null;
+        $curLoad = $targetTruck->current_load_tons !== null ? round((float) $targetTruck->current_load_tons, 2) : 0.0;
+        $fillPct = ($maxCapTons !== null && $maxCapTons > 0)
+            ? (int) min(100, max(0, round(($curLoad / $maxCapTons) * 100)))
+            : null;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Vehicle selected successfully.',
+            'truck' => [
+                'truck_id' => $targetTruck->id,
+                'truck_number' => $targetTruck->truck_number,
+                'plate_number' => $targetTruck->plate_number,
+                'truck_type' => $targetTruck->truck_type,
+                'capacity' => $targetTruck->capacity,
+                'capacity_tons' => $maxCapTons,
+                'max_capacity_tons' => $maxCapTons,
+                'current_load_tons' => $curLoad,
+                'fill_percentage' => $fillPct,
+                'operating_status' => $targetTruck->status,
+                'driver_id' => $targetTruck->driver_id,
+            ],
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | UPDATE DRIVER GARBAGE CAPACITY / FILL LEVEL (Batch 4)
+    |--------------------------------------------------------------------------
+    | Strictly updates current_load_tons based on the vehicle's database
+    | capacity_tons. Drivers can NEVER modify maximum capacity_tons.
+    |--------------------------------------------------------------------------
+    */
+    public function updateDriverGarbageCapacity(Request $request)
+    {
+        $authUser = $request->user();
+        if (!$authUser) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'fill_percentage' => 'required|numeric|min:0|max:100',
+            'truck_id' => 'nullable|integer|exists:trucks,id',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $truck = $request->filled('truck_id')
+            ? Truck::find($request->input('truck_id'))
+            : Truck::where('driver_id', $authUser->id)->first();
+
+        if (!$truck) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No vehicle is currently assigned to your account.',
+            ], 404);
+        }
+
+        // Strict ownership check: drivers can only update their own assigned vehicle
+        $userRoles = $authUser->roles()->pluck('name')->map(fn ($r) => strtolower((string) $r))->all();
+        $isAdmin = count(array_intersect($userRoles, ['super_admin', 'admin', 'barangay_admin'])) > 0;
+        if (!$isAdmin && (int) ($truck->driver_id ?? 0) !== (int) $authUser->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to update another driver\'s vehicle capacity.',
+            ], 403);
+        }
+
+        $maxCapTons = ($truck->capacity_tons !== null && (float) $truck->capacity_tons > 0)
+            ? round((float) $truck->capacity_tons, 2)
+            : null;
+
+        if ($maxCapTons === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Vehicle maximum capacity is not configured in the database. Please contact Super Admin.',
+            ], 422);
+        }
+
+        $fillPct = round((float) $request->input('fill_percentage'), 1);
+        $newLoadTons = round($maxCapTons * ($fillPct / 100), 2);
+
+        $truck->current_load_tons = $newLoadTons;
+        $truck->save();
+
+        // Sync capacity_overloaded flag on active ongoing route if present
+        CollectionRoute::where('truck_id', $truck->id)
+            ->whereIn('status', ['ongoing', 'in_progress'])
+            ->update(['capacity_overloaded' => $fillPct >= 95]);
+
+        ActivityLog::record(
+            'driver.garbage_capacity_updated',
+            "{$authUser->name} updated {$truck->truck_number} garbage fill level to {$fillPct}% ({$newLoadTons} / {$maxCapTons} tons).",
+            $truck
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Garbage capacity updated successfully.',
+            'truck_id' => $truck->id,
+            'truck_number' => $truck->truck_number,
+            'max_capacity_tons' => $maxCapTons,
+            'current_load_tons' => $newLoadTons,
+            'fill_percentage' => (int) round($fillPct),
+            'updated_at' => now()->toIso8601String(),
         ]);
     }
 

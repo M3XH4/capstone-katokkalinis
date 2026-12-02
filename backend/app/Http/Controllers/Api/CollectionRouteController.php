@@ -40,8 +40,12 @@ class CollectionRouteController extends Controller
             ->all();
 
         $activeRoutes = CollectionRoute::with('truck:id,driver_id,status')
-            ->whereIn('status', ['scheduled', 'pending', 'ongoing', 'in_progress'])
-            ->whereDate('collection_date', '>=', $todayStr)
+            ->where(function ($q) use ($todayStr) {
+                $q->where(function ($sub) use ($todayStr) {
+                    $sub->whereIn('status', ['scheduled', 'pending', 'ongoing', 'in_progress', 'delayed'])
+                        ->whereDate('collection_date', '>=', $todayStr);
+                })->orWhereIn('status', ['ongoing', 'in_progress', 'delayed']);
+            })
             ->orderByDesc('id')
             ->get(['id', 'route_name', 'truck_id', 'assigned_personnel_id', 'status']);
 
@@ -67,9 +71,22 @@ class CollectionRouteController extends Controller
                     && !$drvAbsent;
                 $truckStatus = strtolower((string) ($t->status ?? 'available'));
                 $truckAvail = !in_array($truckStatus, ['maintenance', 'inactive'], true);
-                $capTons = $t->capacity_tons !== null && (float) $t->capacity_tons > 0
-                    ? (float) $t->capacity_tons
-                    : Truck::parseCapacityTons($t->capacity, $t->truck_type);
+                // Preserve existing database capacity records; flag missing data instead of fabricating a uniform default.
+                $rawDbCapTons = ($t->capacity_tons !== null && (float) $t->capacity_tons > 0)
+                    ? round((float) $t->capacity_tons, 2)
+                    : null;
+                $rawDbCapText = trim((string) ($t->capacity ?? ''));
+                $parsedTextTons = null;
+                if ($rawDbCapTons === null && $rawDbCapText !== '') {
+                    if (preg_match('/(\d+(?:\.\d+)?)\s*(?:mt|tons?|t\b)/i', $rawDbCapText, $m)) {
+                        $parsedTextTons = round((float) $m[1], 2);
+                    } elseif (preg_match('/(\d+(?:\.\d+)?)\s*(?:m3|m³|cu\.?m)/i', $rawDbCapText, $m)) {
+                        $parsedTextTons = round(((float) $m[1]) * 0.5, 2);
+                    }
+                }
+                $maxCapacityTons = $rawDbCapTons ?? $parsedTextTons;
+                $capacityMissing = ($maxCapacityTons === null && $rawDbCapText === '');
+                $capTons = $maxCapacityTons ?? Truck::parseCapacityTons($t->capacity, $t->truck_type);
 
                 $activeRoute = $truckAvail ? $activeRouteByTruck->get($t->id) : null;
                 $routeSt = $activeRoute ? strtolower((string) $activeRoute->status) : null;
@@ -91,9 +108,11 @@ class CollectionRouteController extends Controller
                     'id' => $t->id,
                     'truck_number' => $t->truck_number,
                     'plate_number' => $t->plate_number,
-                    'truck_type' => $t->truck_type ?? 'Compactor Truck',
-                    'capacity' => $t->capacity ?: "12 m³ (Approx. {$capTons} MT)",
-                    'capacity_tons' => round($capTons, 2),
+                    'truck_type' => $t->truck_type,
+                    'capacity' => $rawDbCapText !== '' ? $rawDbCapText : null,
+                    'capacity_tons' => $maxCapacityTons,
+                    'max_capacity_tons' => $maxCapacityTons,
+                    'capacity_missing' => $capacityMissing,
                     'crew_size' => (int) ($t->crew_size ?: 3),
                     'operating_zone' => $hasActiveRoute ? ($t->operating_zone ?: $activeRoute?->route_name) : null,
                     'status' => $truckStatus,
@@ -112,13 +131,15 @@ class CollectionRouteController extends Controller
                 ];
             });
 
+        $truckByDriver = Truck::whereNotNull('driver_id')->pluck('id', 'driver_id');
+
         $personnel = User::where('is_archived', false)
             ->whereHas('roles', function ($q) {
                 $q->whereIn('name', ['driver']);
             })
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'employee_code', 'personnel_status', 'assigned_zone'])
-            ->map(function (User $u) use ($absentIds, $activeRouteByDriver) {
+            ->map(function (User $u) use ($absentIds, $activeRouteByDriver, $truckByDriver) {
                 $st = strtolower((string) ($u->personnel_status ?: 'active'));
                 $isAbsent = in_array((int) $u->id, $absentIds, true);
                 $isAvail = !in_array($st, ['on_leave', 'inactive', 'maintenance'], true) && !$isAbsent;
@@ -131,7 +152,7 @@ class CollectionRouteController extends Controller
                     'email' => $u->email,
                     'employee_code' => $u->employee_code,
                     'personnel_status' => $isAbsent ? 'absent_today' : $st,
-                    'assigned_truck_id' => $activeRoute?->truck_id,
+                    'assigned_truck_id' => $activeRoute?->truck_id ?? ($truckByDriver[$u->id] ?? null),
                     'is_available' => $isAvail,
                     'has_active_route' => $hasActiveRoute,
                     'active_route_id' => $hasActiveRoute ? $activeRoute?->id : null,
@@ -139,15 +160,79 @@ class CollectionRouteController extends Controller
                 ];
             });
 
+        $activeSchedulesByBarangay = CollectionSchedule::where('active', true)
+            ->orderByRaw('CASE WHEN date >= ? THEN 0 ELSE 1 END', [$todayStr])
+            ->orderBy('date')
+            ->orderBy('pickup_time')
+            ->get(['id', 'barangay_id', 'date', 'day', 'pickup_time', 'schedule_type', 'notes'])
+            ->groupBy('barangay_id')
+            ->map(function ($items) {
+                $first = $items->first();
+                return $first ? [
+                    'id' => $first->id,
+                    'date' => $first->date?->toDateString(),
+                    'day' => $first->day,
+                    'pickup_time' => $first->pickup_time ? substr((string) $first->pickup_time, 0, 5) : null,
+                    'schedule_type' => $first->schedule_type,
+                    'notes' => $first->notes,
+                ] : null;
+            });
+
         $barangays = Barangay::where('is_active', true)
             ->orderBy('id')
-            ->get(['id', 'name', 'code', 'description'])
-            ->unique('name')
+            ->get(['id', 'name', 'code', 'city', 'zone_name', 'puroks', 'latitude', 'longitude', 'description'])
+            ->unique(fn (Barangay $b) => mb_strtolower(trim($b->name)))
+            ->sort(function (Barangay $a, Barangay $b) {
+                $aPilot = preg_match('/^Barangay\s+(\d+)$/i', trim($a->name), $am) ? (int) $am[1] : null;
+                $bPilot = preg_match('/^Barangay\s+(\d+)$/i', trim($b->name), $bm) ? (int) $bm[1] : null;
+                if ($aPilot !== null && $bPilot !== null) {
+                    return $aPilot <=> $bPilot;
+                }
+                if ($aPilot !== null) {
+                    return -1;
+                }
+                if ($bPilot !== null) {
+                    return 1;
+                }
+                return strnatcasecmp($a->name, $b->name);
+            })
+            ->map(function (Barangay $b) use ($activeSchedulesByBarangay) {
+                $lat = $b->latitude !== null ? (float) $b->latitude : null;
+                $lng = $b->longitude !== null ? (float) $b->longitude : null;
+                return [
+                    'id' => $b->id,
+                    'name' => $b->name,
+                    'code' => $b->code,
+                    'city' => $b->city,
+                    'zone_name' => $b->zone_name,
+                    'puroks' => is_array($b->puroks) ? $b->puroks : [],
+                    'latitude' => $lat,
+                    'longitude' => $lng,
+                    'has_coordinates' => ($lat !== null && $lng !== null),
+                    'description' => $b->description,
+                    'default_schedule' => $activeSchedulesByBarangay->get($b->id),
+                ];
+            })
+            ->values();
+
+        $vehicleTypes = $trucks
+            ->filter(fn ($v) => !empty($v['truck_type']))
+            ->groupBy('truck_type')
+            ->map(function ($group, $typeName) {
+                $firstWithCap = $group->first(fn ($v) => $v['max_capacity_tons'] !== null);
+                return [
+                    'truck_type' => $typeName,
+                    'max_capacity_tons' => $firstWithCap['max_capacity_tons'] ?? null,
+                    'capacity_text' => $firstWithCap['capacity'] ?? null,
+                    'vehicle_count' => $group->count(),
+                ];
+            })
             ->values();
 
         return response()->json([
             'success' => true,
             'vehicles' => $trucks,
+            'vehicle_types' => $vehicleTypes,
             'personnel' => $personnel,
             'barangays' => $barangays,
         ]);
@@ -161,12 +246,29 @@ class CollectionRouteController extends Controller
     public function index(Request $request)
     {
         $query = CollectionRoute::with([
-            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
             'truck.driver:id,name',
             'assignedPersonnel:id,name,email',
-            'barangay:id,name',
+            'barangay:id,name,latitude,longitude,zone_name',
             'stops',
         ]);
+
+        $caller = $request->user();
+        if ($caller && $caller->barangay_id) {
+            $caller->loadMissing('roles:id,name');
+            $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
+            $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
+            if ($isBarangayAdmin && !$isSuperAdmin) {
+                $brgyId = (int) $caller->barangay_id;
+                $brgyName = Barangay::where('id', $brgyId)->value('name');
+                $query->where(function ($q) use ($brgyId, $brgyName) {
+                    $q->where('barangay_id', $brgyId);
+                    if ($brgyName) {
+                        $q->orWhereHas('stops', fn ($sq) => $sq->where('location_name', 'like', "%{$brgyName}%"));
+                    }
+                });
+            }
+        }
 
         if ($request->filled('status') && strtolower($request->status) !== 'all') {
             $statusParam = strtolower(trim($request->status));
@@ -179,29 +281,48 @@ class CollectionRouteController extends Controller
             }
         }
 
-        // Filter by Assigned Driver / Truck (for Driver Mobile Module)
-        $driverId = $request->input('driver_id') ?? $request->input('assigned_personnel_id');
-        $truckId = $request->input('truck_id');
-        $plateNumber = $request->input('plate_number');
+        // Security: Drivers calling /collection-routes are strictly scoped to their own assignments
+        $authUser = $request->user();
+        $isStrictDriver = false;
+        if ($authUser) {
+            $roles = $authUser->roles()->pluck('name')->map(fn ($r) => strtolower((string) $r))->all();
+            $isAdminRole = count(array_intersect($roles, ['super_admin', 'admin', 'barangay_admin'])) > 0;
+            $isStrictDriver = in_array('driver', $roles, true) && !$isAdminRole;
+        }
 
-        if ($driverId || $truckId || $plateNumber) {
-            $query->where(function ($q) use ($driverId, $truckId, $plateNumber) {
-                if ($driverId) {
-                    $q->orWhere('assigned_personnel_id', (int) $driverId)
-                      ->orWhereHas('truck', function ($tq) use ($driverId) {
-                          $tq->where('driver_id', (int) $driverId);
-                      });
-                }
-                if ($truckId) {
-                    $q->orWhere('truck_id', (int) $truckId);
-                }
-                if ($plateNumber) {
-                    $q->orWhereHas('truck', function ($tq) use ($plateNumber) {
-                        $tq->where('plate_number', $plateNumber)
-                           ->orWhere('truck_number', $plateNumber);
-                    });
-                }
+        if ($isStrictDriver && $authUser) {
+            $authDriverId = (int) $authUser->id;
+            $query->where(function ($q) use ($authDriverId) {
+                $q->where('assigned_personnel_id', $authDriverId)
+                  ->orWhereHas('truck', function ($tq) use ($authDriverId) {
+                      $tq->where('driver_id', $authDriverId);
+                  });
             });
+        } else {
+            // Filter by Assigned Driver / Truck (Admin / Resident queries)
+            $driverId = $request->input('driver_id') ?? $request->input('assigned_personnel_id');
+            $truckId = $request->input('truck_id');
+            $plateNumber = $request->input('plate_number');
+
+            if ($driverId || $truckId || $plateNumber) {
+                $query->where(function ($q) use ($driverId, $truckId, $plateNumber) {
+                    if ($driverId) {
+                        $q->orWhere('assigned_personnel_id', (int) $driverId)
+                          ->orWhereHas('truck', function ($tq) use ($driverId) {
+                              $tq->where('driver_id', (int) $driverId);
+                          });
+                    }
+                    if ($truckId) {
+                        $q->orWhere('truck_id', (int) $truckId);
+                    }
+                    if ($plateNumber) {
+                        $q->orWhereHas('truck', function ($tq) use ($plateNumber) {
+                            $tq->where('plate_number', $plateNumber)
+                               ->orWhere('truck_number', $plateNumber);
+                        });
+                    }
+                });
+            }
         }
 
         // Filter by Barangay (matches primary barangay_id OR any stop in collection_route_stops)
@@ -249,6 +370,76 @@ class CollectionRouteController extends Controller
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | GET ASSIGNED SCHEDULES FOR AUTHENTICATED DRIVER
+    |--------------------------------------------------------------------------
+    */
+    public function driverAssignedSchedules(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        $userRoles = $user->roles()->pluck('name')->map(fn ($r) => strtolower((string) $r))->all();
+        $isAdmin = count(array_intersect($userRoles, ['super_admin', 'admin', 'barangay_admin'])) > 0;
+
+        // Drivers are strictly scoped to their own user ID; admins may optionally inspect a specific driver_id.
+        $targetDriverId = ($isAdmin && $request->filled('driver_id'))
+            ? (int) $request->input('driver_id')
+            : (int) $user->id;
+
+        $assignedTruckIds = Truck::where('driver_id', $targetDriverId)->pluck('id')->all();
+
+        $query = CollectionRoute::with([
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
+            'truck.driver:id,name',
+            'assignedPersonnel:id,name,email',
+            'barangay:id,name,latitude,longitude,zone_name',
+            'stops',
+        ])->where(function ($q) use ($targetDriverId, $assignedTruckIds) {
+            $q->where('assigned_personnel_id', $targetDriverId);
+            if (!empty($assignedTruckIds)) {
+                $q->orWhereIn('truck_id', $assignedTruckIds);
+            }
+        });
+
+        if ($request->filled('status') && strtolower((string) $request->status) !== 'all') {
+            $statusParam = strtolower(trim((string) $request->status));
+            if (in_array($statusParam, ['scheduled', 'pending'], true)) {
+                $query->whereIn('status', ['scheduled', 'pending']);
+            } elseif (in_array($statusParam, ['ongoing', 'in_progress'], true)) {
+                $query->whereIn('status', ['ongoing', 'in_progress']);
+            } else {
+                $query->where('status', $statusParam);
+            }
+        }
+
+        if ($request->filled('date')) {
+            $query->whereDate('collection_date', $request->input('date'));
+        }
+
+        $schedules = $query
+            ->orderByDesc('collection_date')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (CollectionRoute $route) => self::enrichRouteItem($route))
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Assigned driver schedules retrieved successfully.',
+            'timezone' => 'Asia/Manila',
+            'driver_id' => $targetDriverId,
+            'count' => $schedules->count(),
+            'schedules' => $schedules,
+            'routes' => $schedules,
+        ]);
+    }
     /*
     |--------------------------------------------------------------------------
     | CREATE COLLECTION ROUTE (Website Admin / CLENRO Dashboard)
@@ -309,6 +500,21 @@ class CollectionRouteController extends Controller
             }
         }
 
+        // If the redesigned scheduling form submits a selected barangay_id without explicit stops,
+        // automatically build the primary stop from the database barangay record.
+        if (empty($parsedStops) && !empty($payload['barangay_id'])) {
+            $selectedBrgy = Barangay::find($payload['barangay_id']);
+            if ($selectedBrgy) {
+                $parsedStops = [[
+                    'name' => $selectedBrgy->name,
+                    'zone_name' => $selectedBrgy->zone_name ?: null,
+                    'purok' => null,
+                    'duration_minutes' => $defaultStopMins,
+                    'status' => 'pending',
+                ]];
+                $payload['collection_stops'] = $parsedStops;
+            }
+        }
         $this->resolveImplicitDispatchDefaults($payload, $request, $parsedStops);
 
         if (empty($payload['truck_id'])) {
@@ -327,11 +533,11 @@ class CollectionRouteController extends Controller
             'end_location' => 'required|string|min:2|max:255',
             'collection_stops' => 'required|array|min:1',
             'collection_stops.*.name' => 'required|string|min:1|max:255',
-            'distance_km' => 'nullable|numeric|min:0.5|max:500',
-            'travel_duration_minutes' => 'nullable|integer|min:5|max:1440',
-            'collection_duration_minutes' => 'nullable|integer|min:5|max:1440',
-            'stop_duration_minutes' => 'nullable|integer|min:5|max:480',
-            'estimated_duration_minutes' => 'nullable|integer|min:10|max:1440',
+            'distance_km' => 'nullable|numeric|min:0.01|max:500',
+            'travel_duration_minutes' => 'nullable|integer|min:1|max:1440',
+            'collection_duration_minutes' => 'nullable|integer|min:0|max:1440',
+            'stop_duration_minutes' => 'nullable|integer|min:0|max:480',
+            'estimated_duration_minutes' => 'nullable|integer|min:1|max:1440',
             'collection_date' => 'required|date',
             'start_time' => ['required', 'regex:/^([01]\d|2[0-3]):([0-5]\d)$/'],
             'status' => 'nullable|in:scheduled,ongoing,completed,delayed,pending,in_progress,cancelled',
@@ -456,7 +662,7 @@ class CollectionRouteController extends Controller
         });
 
         $route->load([
-            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
             'truck.driver:id,name',
             'assignedPersonnel:id,name,email',
             'barangay:id,name',
@@ -744,7 +950,7 @@ class CollectionRouteController extends Controller
                 if ($idx === 0) {
                     $parentId = $route->id;
                 }
-                $route->load(['truck:id,truck_number,plate_number,truck_type,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
+                $route->load(['truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
                 $list[] = $route;
             }
             return $list;
@@ -898,8 +1104,8 @@ class CollectionRouteController extends Controller
                 ]
             );
 
-            $primaryRoute->load(['truck:id,truck_number,plate_number,truck_type,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
-            $reliefRoute->load(['truck:id,truck_number,plate_number,truck_type,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
+            $primaryRoute->load(['truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
+            $reliefRoute->load(['truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
             return [$primaryRoute, $reliefRoute];
         });
 
@@ -932,7 +1138,7 @@ class CollectionRouteController extends Controller
     public function show($id)
     {
         $route = CollectionRoute::with([
-            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
             'truck.driver:id,name',
             'assignedPersonnel:id,name,email',
             'barangay:id,name',
@@ -1011,11 +1217,11 @@ class CollectionRouteController extends Controller
             'end_location' => 'sometimes|required|string|min:2|max:255',
             'collection_stops' => 'sometimes|required|array|min:1',
             'collection_stops.*.name' => 'required_with:collection_stops|string|min:1|max:255',
-            'distance_km' => 'nullable|numeric|min:0.5|max:500',
-            'travel_duration_minutes' => 'nullable|integer|min:5|max:1440',
-            'collection_duration_minutes' => 'nullable|integer|min:5|max:1440',
-            'stop_duration_minutes' => 'nullable|integer|min:5|max:480',
-            'estimated_duration_minutes' => 'nullable|integer|min:10|max:1440',
+            'distance_km' => 'nullable|numeric|min:0.01|max:500',
+            'travel_duration_minutes' => 'nullable|integer|min:1|max:1440',
+            'collection_duration_minutes' => 'nullable|integer|min:0|max:1440',
+            'stop_duration_minutes' => 'nullable|integer|min:0|max:480',
+            'estimated_duration_minutes' => 'nullable|integer|min:1|max:1440',
             'collection_date' => 'sometimes|required|date',
             'start_time' => ['sometimes', 'required', 'regex:/^([01]\d|2[0-3]):([0-5]\d)$/'],
             'status' => 'sometimes|required|in:scheduled,ongoing,completed,delayed,pending,in_progress,cancelled',
@@ -1148,7 +1354,7 @@ class CollectionRouteController extends Controller
         });
 
         $route->refresh()->load([
-            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
             'truck.driver:id,name',
             'assignedPersonnel:id,name,email',
             'barangay:id,name',
@@ -1520,8 +1726,34 @@ class CollectionRouteController extends Controller
 
         self::syncSchedulesAndNotifications($route, $eventLabel);
 
+        // Automated Approaching-Vehicle Sector Alert (non-GPS stop-progression trigger)
+        if (in_array($action, ['start_route', 'complete_stop'], true) && $newStatus !== 'completed') {
+            $nextPendingStop = collect($stops)->first(fn ($s) => strtolower((string) ($s['status'] ?? 'pending')) !== 'completed');
+            if ($nextPendingStop && !empty($nextPendingStop['name'])) {
+                $nextStopName = (string) $nextPendingStop['name'];
+                $nextBrgy = self::resolveBarangayFromStopName($nextStopName);
+                if ($nextBrgy) {
+                    $truckLabel = $route->truck?->plate_number
+                        ? "Truck {$route->truck->plate_number}"
+                        : 'The assigned collection truck';
+                    $approachTitle = "Collection Truck Approaching {$nextBrgy->name}";
+                    $approachMsg = "{$truckLabel} is now en route to {$nextStopName} ({$route->route_name}). Please prepare your waste for collection.";
+                    try {
+                        PushNotificationService::broadcast(
+                            'truck',
+                            $approachTitle,
+                            $approachMsg,
+                            ['barangay_id' => $nextBrgy->id, 'role' => 'resident'],
+                            ['route_id' => $route->id, 'next_stop' => $nextStopName, 'event' => 'approaching_sector']
+                        );
+                    } catch (\Throwable) {
+                    }
+                }
+            }
+        }
+
         $route->refresh()->load([
-            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
             'truck.driver:id,name',
             'assignedPersonnel:id,name,email',
             'barangay:id,name',
@@ -1599,11 +1831,11 @@ class CollectionRouteController extends Controller
             $stopsTotalMins += $dur;
         }
 
-        $totalDurationMinutes = ($explicitTotalMins !== null && $explicitTotalMins > 0)
-            ? $explicitTotalMins
-            : ($travelDriveMins + $stopsTotalMins);
-
-        $totalDurationMinutes = max(15, $totalDurationMinutes);
+        if ($explicitTotalMins !== null && $explicitTotalMins > 0) {
+            $totalDurationMinutes = max(1, $explicitTotalMins);
+        } else {
+            $totalDurationMinutes = max(15, $travelDriveMins + $stopsTotalMins);
+        }
 
         // Compute arrival offsets for each stop in order
         // For N stops across totalDurationMinutes, initial leg and final leg are each 1/(2N) of totalDurationMinutes
@@ -1956,6 +2188,7 @@ class CollectionRouteController extends Controller
             'ongoing', 'in_progress' => 'Ongoing',
             'completed' => 'Completed',
             'delayed' => 'Delayed',
+            'rescheduled' => 'Rescheduled',
             'cancelled' => 'Cancelled',
             default => 'Scheduled',
         };
@@ -2228,11 +2461,17 @@ class CollectionRouteController extends Controller
             'name' => $personnel?->name ?? ($truck?->driver?->name ?? 'John Driver'),
             'email' => $personnel?->email ?? '',
         ];
+        $dbCapTons = ($truck && $truck->capacity_tons !== null && (float) $truck->capacity_tons > 0)
+            ? round((float) $truck->capacity_tons, 2)
+            : null;
         $data['assigned_vehicle'] = [
             'id' => $truck?->id,
             'truck_number' => $truck?->truck_number ?? ($matchedRouteDef['truck_number'] ?? 'TRK-01'),
             'plate_number' => $truck?->plate_number ?? ($matchedRouteDef['plate_number'] ?? 'KAL-101'),
             'truck_type' => $truck?->truck_type ?? 'Compactor Truck',
+            'capacity' => $truck?->capacity,
+            'capacity_tons' => $dbCapTons,
+            'max_capacity_tons' => $dbCapTons,
             'status' => $truck?->status ?? 'available',
             'driver_name' => $personnel?->name ?? ($truck?->driver?->name ?? 'Assigned Driver'),
         ];
@@ -2386,7 +2625,7 @@ class CollectionRouteController extends Controller
         });
 
         $route->refresh()->load([
-            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
             'truck.driver:id,name',
             'assignedPersonnel:id,name,email',
             'barangay:id,name',
@@ -2480,7 +2719,7 @@ class CollectionRouteController extends Controller
         ]);
 
         $route->refresh()->load([
-            'truck:id,truck_number,plate_number,truck_type,status,driver_id',
+            'truck:id,truck_number,plate_number,truck_type,capacity,capacity_tons,status,driver_id',
             'truck.driver:id,name',
             'assignedPersonnel:id,name,email',
             'barangay:id,name',

@@ -170,6 +170,20 @@ class ReportController extends Controller
             ], 422);
         }
 
+        if ($request->user()) {
+            $recentDup = Report::where('user_id', $request->user()->id)
+                ->where('title', $request->title)
+                ->where('description', $request->description)
+                ->where('created_at', '>=', now()->subSeconds(60))
+                ->first();
+            if ($recentDup) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Duplicate report submission detected. Your previous report is already recorded.',
+                    'report' => $recentDup,
+                ], 409);
+            }
+        }
         $resolvedBarangayId = $request->barangay_id;
         if (!$resolvedBarangayId && $request->filled('barangay_name')) {
             $cleanBrgyName = preg_replace('/\s+/', ' ', trim((string) $request->input('barangay_name')));
@@ -237,7 +251,7 @@ class ReportController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
         $report = Report::with([
             'user:id,name,email,avatar',
@@ -249,6 +263,19 @@ class ReportController extends Controller
                 'success' => false,
                 'message' => 'Report not found.',
             ], 404);
+        }
+
+        $caller = $request->user();
+        if ($caller && $caller->barangay_id) {
+            $caller->loadMissing('roles:id,name');
+            $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
+            $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
+            if ($isBarangayAdmin && !$isSuperAdmin && (int) $report->barangay_id !== (int) $caller->barangay_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Access Denied: You can only view reports within your assigned barangay.',
+                ], 403);
+            }
         }
 
         return response()->json([

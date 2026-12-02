@@ -51,15 +51,10 @@ export default function Inspections() {
     }
   };
 
-  const completedCount = inspections.filter((i) => i.status === "completed" || i.status === "reviewed").length;
-  const inProgressCount = inspections.filter((i) => i.status === "in_progress").length;
-  const pendingCount = Math.max(0, vendors.length - completedCount - inProgressCount);
-  const totalCount = Math.max(vendors.length, completedCount + inProgressCount + pendingCount);
-  const percentCompleted = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-
-  const appointments = (apiLoaded || vendors.length > 0) ? vendors.map((v, index) => {
+  const appointments = vendors.map((v, index) => {
     const inspection = inspections.find((i) => i.vendor_id === v.id);
-    const status = inspection?.status || "pending";
+    const rawStatus = inspection?.status || "pending";
+    const status = rawStatus === "reviewed" ? "completed" : rawStatus;
     const timeSlots = ["09:00 AM", "10:30 AM", "11:15 AM", "01:30 PM", "02:45 PM"];
     const time = timeSlots[index % timeSlots.length];
 
@@ -71,44 +66,17 @@ export default function Inspections() {
       time: time,
       status: status,
     };
-  }) : [
-    {
-      id: 1,
-      vendor_code: "VND-COG-001",
-      business_name: "Cogon Fresh Fruit Stall",
-      address: "Cogon Public Market, Section B",
-      time: "09:00 AM",
-      status: "completed",
-    },
-    {
-      id: 2,
-      vendor_code: "VND-CAR-001",
-      business_name: "Maria's Fresh Vegetable Stand",
-      address: "Carmen Public Market, Section B",
-      time: "10:30 AM",
-      status: "in_progress",
-    },
-    {
-      id: 3,
-      vendor_code: "VND-COG-002",
-      business_name: "Juans Poultry & Meat Shop",
-      address: "Cogon Public Market, Wet Section C",
-      time: "11:15 AM",
-      status: "pending",
-    },
-    {
-      id: 4,
-      vendor_code: "VND-CAR-002",
-      business_name: "Oro Dry Goods & Spices",
-      address: "Carmen Public Market, Section A",
-      time: "01:30 PM",
-      status: "pending",
-    },
-  ];
+  });
+
+  const completedCount = appointments.filter((a) => a.status === "completed").length;
+  const inProgressCount = appointments.filter((a) => a.status === "in_progress").length;
+  const pendingCount = Math.max(0, appointments.length - completedCount - inProgressCount);
+  const totalCount = appointments.length;
+  const percentCompleted = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const filteredAppointments = appointments.filter((app) => {
     if (activeFilter === "All") return true;
-    if (activeFilter === "Completed") return app.status === "completed" || app.status === "reviewed";
+    if (activeFilter === "Completed") return app.status === "completed";
     if (activeFilter === "In progress") return app.status === "in_progress";
     if (activeFilter === "Pending") return app.status === "pending";
     return true;

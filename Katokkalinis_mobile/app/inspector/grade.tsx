@@ -25,8 +25,8 @@ export default function Grade() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
-  const vendorId = Number(params.vendor_id) || 1;
-  const vendorName = (params.vendor_name as string) || "Cogon Fresh Fruit Stall";
+  const vendorId = Number(params.vendor_id) || 0;
+  const vendorName = (params.vendor_name as string) || "Market Vendor Stall";
   const vendorCode = (params.vendor_code as string) || "VND-COG-001";
   const initialStatus = (params.status as string) || "pending";
 

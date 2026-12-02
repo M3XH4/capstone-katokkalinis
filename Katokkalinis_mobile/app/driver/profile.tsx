@@ -45,8 +45,8 @@ interface CollectionRecord {
 export default function DriverProfile() {
   const router = useRouter();
 
-  const [name, setName] = useState("John Driver");
-  const [email, setEmail] = useState("driver@katokkalinis.com");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [address, setAddress] = useState("");
   const [assignedZone, setAssignedZone] = useState("");
@@ -73,14 +73,14 @@ export default function DriverProfile() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
 
-  const [driverId, setDriverId] = useState("DRV-2026");
+  const [driverId, setDriverId] = useState("");
   const [truckInfo, setTruckInfo] = useState<AssignedTruckInfo | null>(null);
-  const truckPlate = truckInfo?.plate_number || "KAL-101";
+  const truckPlate = truckInfo?.plate_number || "";
   const assignedTruck = truckInfo
-    ? `${truckInfo.truck_number || "Truck Unit"} (${truckPlate})`
-    : "Assigned Truck";
-  const truckTypeLabel = truckInfo?.truck_type || "Municipal Solid Waste Compactor";
-  const sectorLabel = truckInfo?.operating_zone || address || "Cagayan de Oro Urban Corridor";
+    ? `${truckInfo.truck_number || "Vehicle"}${truckPlate ? ` (${truckPlate})` : ""}`
+    : "No Vehicle Assigned";
+  const truckTypeLabel = truckInfo?.truck_type || "No Vehicle Assigned";
+  const sectorLabel = truckInfo?.operating_zone || address || "Unassigned";
   const [completedStops, setCompletedStops] = useState("0");
   const [totalWeightCollected, setTotalWeightCollected] = useState("0.0 tons");
 
@@ -178,7 +178,13 @@ export default function DriverProfile() {
       const logs = await getDriverCollectionLogs({ myLogsOnly: true });
       if (Array.isArray(logs) && logs.length > 0) {
         setCompletedStops(logs.length.toString());
-        const totalTons = logs.reduce((sum, item) => sum + (Number(item.amount_collected) || 0), 0);
+        const totalTons = logs.reduce((sum, item) => {
+          const amt = Number(item.amount_collected) || 0;
+          const u = String(item.unit || "tons").toLowerCase();
+          if (u === "kg" || u === "kgs") return sum + amt / 1000;
+          if (u === "volume_cu_m" || u === "m3") return sum + amt * 0.45;
+          return sum + amt;
+        }, 0);
         setTotalWeightCollected(`${totalTons.toFixed(1)} tons`);
 
         const formatted: CollectionRecord[] = logs.map((log) => {

@@ -1,6 +1,6 @@
 import { apiRequest, setStoredAuthToken } from "./api";
 
-export type UserRole = "resident" | "vendor" | "driver" | "inspector";
+export type UserRole = "resident" | "driver";
 
 export interface User {
   id: number;
@@ -273,24 +273,8 @@ export async function forgotPassword(
 | LOGOUT & SESSION INVALIDATION
 |--------------------------------------------------------------------------
 */
-export const AUTH_KEYS = [
-  "katokkalinis_token",
-  "katokkalinis_user",
-  "authToken",
-  "userRole",
-  "userId",
-  "userName",
-  "userEmail",
-  "userBarangay",
-  "userBarangayId",
-  "userAddress",
-  "userContact",
-  "userReportsCount",
-  "selectedRole",
-  "rememberMe",
-  "userAvatar",
-  "driver_is_collecting",
-];
+import { SESSION_STORAGE_KEYS } from "./api";
+export const AUTH_KEYS = SESSION_STORAGE_KEYS;
 
 export async function logoutUser(router: any): Promise<void> {
   try {
