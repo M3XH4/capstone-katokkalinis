@@ -61,7 +61,17 @@ export default function DriverLogin() {
         return;
       }
 
-      const effectiveRole = normalizeModuleRole(result.user.role);
+      if (result.user.role !== "driver") {
+        Alert.alert(
+          "Driver Portal Only",
+          result.user.role === "resident"
+            ? "This account is a Resident account. Please sign in through the Resident login screen."
+            : "This mobile portal is for authorized Driver accounts only."
+        );
+        return;
+      }
+
+      const effectiveRole = normalizeModuleRole("driver");
       await persistSessionUser(result.user, result.token || null, effectiveRole);
 
       if (rememberMe) {
@@ -70,18 +80,10 @@ export default function DriverLogin() {
         await AsyncStorage.setItem("rememberMe", "false");
       }
 
-      if (result.user.role === "driver") {
-        router.replace("/driver/dashboard");
-      } else if (result.user.role === "inspector") {
-        Alert.alert("Account Notice", "You logged in with an Inspector account. Redirecting...");
-        router.replace("/inspector/dashboard" as any);
-      } else if (result.user.role === "vendor") {
-        Alert.alert("Account Notice", "You logged in with a Vendor account. Redirecting...");
-        router.replace("/vendor" as any);
-      } else {
-        Alert.alert("Account Notice", `Logged in with role: ${result.user.role}. Redirecting...`);
-        router.replace("/dashboard" as any);
-      }
+      // Register device push token for driver
+      registerDevicePushToken(effectiveRole, result.user.barangay_id || null).catch(() => {});
+
+      router.replace("/driver/dashboard");
     } catch (error: any) {
       console.error("DRIVER LOGIN ERROR:", error);
       const targetUrl = getBaseApiUrl();

@@ -20,6 +20,7 @@ import LocationDropdownPicker, {
   LocationOption,
 } from "../../components/LocationDropdownPicker";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
+import { getStoredAuthToken } from "../../services/api";
 import {
   AssignedTruckInfo,
   BarangayItem,
@@ -176,9 +177,16 @@ export default function DriverMap() {
   });
 
   useEffect(() => {
-    initDriverRoutes();
-    loadBarangays();
-    loadClearedStops();
+    (async () => {
+      const token = await getStoredAuthToken();
+      if (!token) {
+        router.replace("/driver/login" as any);
+        return;
+      }
+      initDriverRoutes();
+      loadBarangays();
+      loadClearedStops();
+    })();
   }, []);
 
   const initDriverRoutes = async () => {

@@ -21,7 +21,7 @@ const isSmall = SCREEN_WIDTH < 360;
 export default function RoleScreen() {
   const router = useRouter();
 
-  const handleRoleSelect = async (role: "vendor" | "driver" | "inspector") => {
+  const handleRoleSelect = async (role: "resident" | "driver") => {
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
@@ -29,14 +29,11 @@ export default function RoleScreen() {
     await AsyncStorage.setItem("selectedRole", role);
 
     switch (role) {
-      case "vendor":
+      case "resident":
         router.push("/login" as any);
         break;
       case "driver":
         router.push("/driver/login" as any);
-        break;
-      case "inspector":
-        router.push("/inspector/login" as any);
         break;
     }
   };
@@ -88,37 +85,37 @@ export default function RoleScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.cardsContainer}>
-          {/* 1. VENDOR */}
+          {/* 1. RESIDENT */}
           <TouchableOpacity
             style={styles.roleCard}
             activeOpacity={0.88}
-            onPress={() => handleRoleSelect("vendor")}
+            onPress={() => handleRoleSelect("resident")}
           >
             <LinearGradient
               colors={["#FFFFFF", "#FBFDFB"]}
               style={styles.cardGradient}
             >
-              <View style={[styles.iconCircle, { backgroundColor: "#FFF7ED", borderColor: "#FED7AA" }]}>
+              <View style={[styles.iconCircle, { backgroundColor: "#E8F8EE", borderColor: "#C2E8CC" }]}>
                 <MaterialCommunityIcons
-                  name="storefront-outline"
+                  name="home-account"
                   size={26}
-                  color="#D97706"
+                  color="#2E7D32"
                 />
               </View>
 
               <View style={styles.cardContent}>
                 <View style={styles.tagRow}>
-                  <View style={[styles.rolePill, { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" }]}>
-                    <Text style={[styles.rolePillText, { color: "#B45309" }]}>MARKET STALL</Text>
+                  <View style={[styles.rolePill, { backgroundColor: "#EAF7ED", borderColor: "#C6EBD0" }]}>
+                    <Text style={[styles.rolePillText, { color: "#2E7D32" }]}>COMMUNITY</Text>
                   </View>
                 </View>
-                <Text style={styles.cardTitle}>Market Vendor</Text>
+                <Text style={styles.cardTitle}>Resident</Text>
                 <Text style={styles.cardDescription}>
-                  Access your digital stall QR code, track hygiene ratings, and monitor compliance.
+                  View waste collection schedules, track garbage trucks, and report community issues.
                 </Text>
               </View>
 
-              <View style={[styles.chevronCircle, { backgroundColor: "#D97706" }]}>
+              <View style={[styles.chevronCircle, { backgroundColor: "#2E7D32" }]}>
                 <MaterialCommunityIcons
                   name="chevron-right"
                   size={20}
@@ -154,51 +151,11 @@ export default function RoleScreen() {
                 </View>
                 <Text style={styles.cardTitle}>Truck Driver</Text>
                 <Text style={styles.cardDescription}>
-                  Update truck status, navigate Barangay stops, and log collection weights.
+                  View assigned schedules, manage collection progress, monitor capacity, and log weights.
                 </Text>
               </View>
 
               <View style={[styles.chevronCircle, { backgroundColor: "#2E7D32" }]}>
-                <MaterialCommunityIcons
-                  name="chevron-right"
-                  size={20}
-                  color="#FFFFFF"
-                />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
-
-          {/* 3. INSPECTOR */}
-          <TouchableOpacity
-            style={styles.roleCard}
-            activeOpacity={0.88}
-            onPress={() => handleRoleSelect("inspector")}
-          >
-            <LinearGradient
-              colors={["#FFFFFF", "#F8FAFD"]}
-              style={styles.cardGradient}
-            >
-              <View style={[styles.iconCircle, { backgroundColor: "#EDF7FE", borderColor: "#C2DEFA" }]}>
-                <MaterialCommunityIcons
-                  name="clipboard-check-outline"
-                  size={26}
-                  color="#1565C0"
-                />
-              </View>
-
-              <View style={styles.cardContent}>
-                <View style={styles.tagRow}>
-                  <View style={[styles.rolePill, { backgroundColor: "#EBF3FB", borderColor: "#CCE1F8" }]}>
-                    <Text style={[styles.rolePillText, { color: "#1565C0" }]}>SANITARY AUDIT</Text>
-                  </View>
-                </View>
-                <Text style={styles.cardTitle}>Market Inspector</Text>
-                <Text style={styles.cardDescription}>
-                  Scan stall QR codes, conduct hygiene evaluations, and certify public market vendors.
-                </Text>
-              </View>
-
-              <View style={[styles.chevronCircle, { backgroundColor: "#1565C0" }]}>
                 <MaterialCommunityIcons
                   name="chevron-right"
                   size={20}

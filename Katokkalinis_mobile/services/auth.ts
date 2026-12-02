@@ -1,6 +1,6 @@
 import { apiRequest, setStoredAuthToken } from "./api";
 
-export type UserRole = "resident" | "vendor" | "driver" | "inspector";
+export type UserRole = "resident" | "driver";
 
 export interface User {
   id: number;

@@ -21,7 +21,6 @@ export const SESSION_STORAGE_KEYS = [
   "userReportsCount",
   "driver_is_collecting",
 ];
-
 export async function getStoredAuthToken(): Promise<string | null> {
   try {
     if (Platform.OS !== "web" && typeof SecureStore.getItemAsync === "function") {
@@ -282,7 +281,7 @@ const __mobileGetCache = new Map<string, { ts: number; data: any }>();
 function getMobileCacheTtlMs(endpoint: string): number {
   const path = endpoint.split("?")[0].toLowerCase();
   // Static location & barangay catalogs — 5 minutes
-  if (path === "/barangays" || path === "/public/barangays/1-to-40") {
+  if (path === "/barangays" || path === "/barangays/1-to-40" || path === "/public/barangays/1-to-40") {
     return 300000;
   }
   // Semi-static route options — 60 seconds

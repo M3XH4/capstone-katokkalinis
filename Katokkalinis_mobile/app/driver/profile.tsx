@@ -45,8 +45,8 @@ interface CollectionRecord {
 export default function DriverProfile() {
   const router = useRouter();
 
-  const [name, setName] = useState("John Driver");
-  const [email, setEmail] = useState("driver@katokkalinis.com");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [address, setAddress] = useState("");
   const [assignedZone, setAssignedZone] = useState("");
@@ -73,14 +73,14 @@ export default function DriverProfile() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
 
-  const [driverId, setDriverId] = useState("DRV-2026");
+  const [driverId, setDriverId] = useState("");
   const [truckInfo, setTruckInfo] = useState<AssignedTruckInfo | null>(null);
-  const truckPlate = truckInfo?.plate_number || "KAL-101";
+  const truckPlate = truckInfo?.plate_number || "";
   const assignedTruck = truckInfo
-    ? `${truckInfo.truck_number || "Truck Unit"} (${truckPlate})`
-    : "Assigned Truck";
-  const truckTypeLabel = truckInfo?.truck_type || "Municipal Solid Waste Compactor";
-  const sectorLabel = truckInfo?.operating_zone || address || "Cagayan de Oro Urban Corridor";
+    ? `${truckInfo.truck_number || "Vehicle"}${truckPlate ? ` (${truckPlate})` : ""}`
+    : "No Vehicle Assigned";
+  const truckTypeLabel = truckInfo?.truck_type || "No Vehicle Assigned";
+  const sectorLabel = truckInfo?.operating_zone || address || "Unassigned";
   const [completedStops, setCompletedStops] = useState("0");
   const [totalWeightCollected, setTotalWeightCollected] = useState("0.0 tons");
 
