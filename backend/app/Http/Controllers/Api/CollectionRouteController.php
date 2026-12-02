@@ -39,10 +39,29 @@ class CollectionRouteController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
+        $activeRoutes = CollectionRoute::with('truck:id,driver_id,status')
+            ->where(function ($q) use ($todayStr) {
+                $q->where(function ($sub) use ($todayStr) {
+                    $sub->whereIn('status', ['scheduled', 'pending', 'ongoing', 'in_progress', 'delayed'])
+                        ->whereDate('collection_date', '>=', $todayStr);
+                })->orWhereIn('status', ['ongoing', 'in_progress', 'delayed']);
+            })
+            ->orderByDesc('id')
+            ->get(['id', 'route_name', 'truck_id', 'assigned_personnel_id', 'status']);
+
+        $activeRouteByTruck = $activeRoutes->groupBy('truck_id')->map->first();
+        $activeRouteByDriver = collect();
+        foreach ($activeRoutes as $ar) {
+            $dId = $ar->assigned_personnel_id;
+            if ($dId && !$activeRouteByDriver->has($dId)) {
+                $activeRouteByDriver->put($dId, $ar);
+            }
+        }
+
         $trucks = Truck::with('driver:id,name,email,personnel_status,is_archived,employee_code')
-            ->orderBy('id')
+            ->orderByDesc('id')
             ->get()
-            ->map(function (Truck $t) use ($absentIds) {
+            ->map(function (Truck $t) use ($absentIds, $activeRouteByTruck) {
                 $drv = $t->driver;
                 $drvStatus = strtolower((string) ($drv?->personnel_status ?? 'active'));
                 $drvAbsent = $drv ? in_array((int) $drv->id, $absentIds, true) : false;
@@ -50,11 +69,27 @@ class CollectionRouteController extends Controller
                     && !$drv->is_archived
                     && !in_array($drvStatus, ['on_leave', 'inactive', 'maintenance'], true)
                     && !$drvAbsent;
-                $truckAvail = !in_array($t->status ?? 'available', ['maintenance', 'inactive'], true);
+                $truckStatus = strtolower((string) ($t->status ?? 'available'));
+                $truckAvail = !in_array($truckStatus, ['maintenance', 'inactive'], true);
                 $capTons = $t->capacity_tons !== null && (float) $t->capacity_tons > 0
                     ? (float) $t->capacity_tons
                     : Truck::parseCapacityTons($t->capacity, $t->truck_type);
 
+                $activeRoute = $truckAvail ? $activeRouteByTruck->get($t->id) : null;
+                $routeSt = $activeRoute ? strtolower((string) $activeRoute->status) : null;
+                if (!$truckAvail) {
+                    $effectiveStatus = $truckStatus;
+                } elseif ($routeSt === 'delayed') {
+                    $effectiveStatus = 'delayed';
+                } elseif ($truckStatus === 'on_route' || in_array($routeSt, ['ongoing', 'in_progress'], true)) {
+                    $effectiveStatus = 'on_route';
+                } elseif (in_array($routeSt, ['scheduled', 'pending'], true)) {
+                    $effectiveStatus = 'to_dispatch';
+                } else {
+                    $effectiveStatus = 'available';
+                }
+
+                $hasActiveRoute = in_array($effectiveStatus, ['to_dispatch', 'on_route', 'delayed'], true);
                 return [
                     'id' => $t->id,
                     'truck_number' => $t->truck_number,
@@ -63,13 +98,19 @@ class CollectionRouteController extends Controller
                     'capacity' => $t->capacity ?: "12 m³ (Approx. {$capTons} MT)",
                     'capacity_tons' => round($capTons, 2),
                     'crew_size' => (int) ($t->crew_size ?: 3),
-                    'operating_zone' => $t->operating_zone,
-                    'status' => $t->status ?? 'available',
+                    'operating_zone' => $hasActiveRoute ? ($t->operating_zone ?: $activeRoute?->route_name) : null,
+                    'status' => $truckStatus,
+                    'effective_status' => $effectiveStatus,
                     'driver_id' => $t->driver_id,
                     'driver_name' => $drv?->name ?? 'Unassigned',
                     'driver_status' => $drvAbsent ? 'absent_today' : ($drv ? $drvStatus : 'unassigned'),
                     'is_driver_available' => $drvAvail,
-                    'is_ready_for_dispatch' => $truckAvail && $drvAvail,
+                    'is_ready_for_dispatch' => $truckAvail && !$hasActiveRoute,
+                    'has_active_route' => $hasActiveRoute,
+                    'active_route_id' => $hasActiveRoute ? $activeRoute?->id : null,
+                    'active_route_status' => $hasActiveRoute ? $routeSt : null,
+                    'active_route_trip_code' => $activeRoute ? ('TRIP-' . str_pad((string) $activeRoute->id, 4, '0', STR_PAD_LEFT)) : null,
+                    'active_route_name' => $hasActiveRoute ? ($activeRoute?->route_name ?: ($truckStatus === 'on_route' ? 'On Route' : null)) : null,
                     'label' => "{$t->truck_number} ({$t->plate_number})",
                 ];
             });
@@ -82,18 +123,23 @@ class CollectionRouteController extends Controller
             })
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'employee_code', 'personnel_status', 'assigned_zone'])
-            ->map(function (User $u) use ($absentIds, $truckByDriver) {
+            ->map(function (User $u) use ($absentIds, $activeRouteByDriver, $truckByDriver) {
                 $st = strtolower((string) ($u->personnel_status ?: 'active'));
                 $isAbsent = in_array((int) $u->id, $absentIds, true);
                 $isAvail = !in_array($st, ['on_leave', 'inactive', 'maintenance'], true) && !$isAbsent;
+                $activeRoute = $activeRouteByDriver->get($u->id);
+                $hasActiveRoute = $activeRoute !== null;
                 return [
                     'id' => $u->id,
                     'name' => $u->name,
                     'email' => $u->email,
                     'employee_code' => $u->employee_code,
                     'personnel_status' => $isAbsent ? 'absent_today' : $st,
-                    'assigned_truck_id' => $truckByDriver[$u->id] ?? null,
+                    'assigned_truck_id' => $activeRoute?->truck_id ?? ($truckByDriver[$u->id] ?? null),
                     'is_available' => $isAvail,
+                    'has_active_route' => $hasActiveRoute,
+                    'active_route_id' => $hasActiveRoute ? $activeRoute?->id : null,
+                    'active_route_name' => $hasActiveRoute ? ($activeRoute?->route_name ?: 'On Route') : null,
                 ];
             });
 
@@ -231,6 +277,15 @@ class CollectionRouteController extends Controller
     */
     public function store(Request $request)
     {
+        // Multi-cycle (cycles[]) or Relief Truck (relief_truck_id + overflow_stops[]) handoff
+        $rawCycles = $request->input('cycles', []);
+        if (is_array($rawCycles) && count($rawCycles) > 1) {
+            return $this->storeMultiCycleDispatch($request, $rawCycles);
+        }
+        if ($request->filled('relief_truck_id')) {
+            return $this->storeReliefTruckDispatch($request);
+        }
+
         $normalizedTime = self::parseTo24HourTime($request->input('start_time'));
         $rawStops = $request->input('collection_stops', $request->input('route_stops', []));
         $stopCount = is_array($rawStops) ? max(1, count($rawStops)) : 1;
@@ -274,6 +329,8 @@ class CollectionRouteController extends Controller
                 }
             }
         }
+
+        $this->resolveImplicitDispatchDefaults($payload, $request, $parsedStops);
 
         if (empty($payload['truck_id'])) {
             $authDriverTruckId = $request->user()
@@ -367,6 +424,19 @@ class CollectionRouteController extends Controller
 
         $targetDateStr = Carbon::parse($payload['collection_date'], 'Asia/Manila')->toDateString();
         $targetShift = trim((string) $request->input('shift', '')) ?: self::deriveShiftFromTime($calc['start_time_24']);
+        $isNextCycle = $request->boolean('is_next_cycle', false) || $request->filled('parent_route_id') || ((int) $request->input('cycle_number', 1) > 1);
+
+        if ($dupErr = $this->validateNoDuplicateSelectionsAndSchedule(
+            $calc['stops'],
+            $targetDateStr,
+            $calc['start_time_24'],
+            $calc['estimated_arrival_24'],
+            null,
+            $isNextCycle,
+            $payload['status'] ?? 'scheduled'
+        )) {
+            return $dupErr;
+        }
 
         if ($constraintErr = $this->validateDispatchConstraints(
             $truck,
@@ -381,36 +451,29 @@ class CollectionRouteController extends Controller
             return $constraintErr;
         }
 
-        $route = DB::transaction(function () use ($payload, $calc, $distanceKm, $stopDurationMins, $assignedPersonnelId, $originalDriverId, $substituteReason, $targetDateStr, $targetShift, $request) {
-            $created = CollectionRoute::create([
-                'route_name' => $payload['route_name'] ?? null,
-                'truck_id' => $payload['truck_id'],
-                'assigned_personnel_id' => $assignedPersonnelId,
-                'original_driver_id' => $originalDriverId,
-                'substitute_reason' => $substituteReason,
-                'barangay_id' => $payload['barangay_id'],
-                'start_location' => trim($payload['start_location']),
-                'end_location' => trim($payload['end_location']),
-                'collection_stops' => $calc['stops'],
-                'distance_km' => $distanceKm,
-                'stop_duration_minutes' => $stopDurationMins,
-                'estimated_duration_minutes' => $calc['estimated_duration_minutes'],
-                'estimated_duration' => $calc['estimated_duration'],
-                'collection_date' => $targetDateStr,
-                'start_time' => $calc['start_time_24'] . ':00',
-                'shift' => $targetShift,
-                'end_time' => $calc['estimated_arrival_24'] . ':00',
-                'estimated_arrival_time' => $calc['estimated_arrival_24'] . ':00',
-                'status' => $payload['status'] ?? 'scheduled',
-                'is_manual_override' => $request->boolean('is_manual_override', false),
-                'override_reason' => trim((string) $request->input('override_reason', '')) ?: null,
-                'notes' => $payload['notes'] ?? null,
-            ]);
-
-            self::syncRelationalStops($created, $calc['stops']);
-            self::syncSchedulesAndNotifications($created, 'created');
-
-            return $created;
+        $route = DB::transaction(function () use ($payload, $calc, $distanceKm, $stopDurationMins, $assignedPersonnelId, $originalDriverId, $substituteReason, $targetDateStr, $targetShift, $request, $truck) {
+            return $this->createRouteRecordWithSync(
+                $payload,
+                $calc,
+                $distanceKm,
+                $stopDurationMins,
+                $assignedPersonnelId,
+                $originalDriverId,
+                $substituteReason,
+                $targetDateStr,
+                $targetShift,
+                $truck,
+                [
+                    'destination_type' => $request->input('destination_type'),
+                    'expected_tonnage' => $request->filled('expected_tonnage') ? round((float) $request->input('expected_tonnage'), 2) : null,
+                    'crew_size' => $request->filled('crew_size') ? max(1, (int) $request->input('crew_size')) : ((int) ($truck?->crew_size ?: 3)),
+                    'cycle_number' => max(1, (int) $request->input('cycle_number', 1)),
+                    'parent_route_id' => $request->filled('parent_route_id') ? (int) $request->input('parent_route_id') : null,
+                    'capacity_overloaded' => $request->boolean('capacity_overloaded', false),
+                    'is_manual_override' => $request->boolean('is_manual_override', false),
+                    'override_reason' => trim((string) $request->input('override_reason', '')) ?: null,
+                ]
+            );
         });
 
         $route->load([
@@ -430,10 +493,455 @@ class CollectionRouteController extends Controller
         } catch (\Throwable) {
         }
 
+        $tripCode = 'TRIP-' . str_pad((string) $route->id, 4, '0', STR_PAD_LEFT);
         return response()->json([
             'success' => true,
             'message' => 'Collection route created and synchronized with Driver and Resident schedules.',
             'route' => self::enrichRouteItem($route),
+            'dispatch_tickets' => [$tripCode],
+        ], 201);
+    }
+
+    private function createRouteRecordWithSync(
+        array $payload,
+        array $calc,
+        float $distanceKm,
+        int $stopDurationMins,
+        ?int $assignedPersonnelId,
+        ?int $originalDriverId,
+        ?string $substituteReason,
+        string $targetDateStr,
+        string $targetShift,
+        ?Truck $truck,
+        array $extras = []
+    ): CollectionRoute {
+        $destType = strtolower(trim((string) ($extras['destination_type'] ?? '')));
+        if (!in_array($destType, ['sanitary_landfill', 'mrf'], true)) {
+            $destType = str_contains(strtolower((string) ($payload['end_location'] ?? '')), 'mrf') ? 'mrf' : 'sanitary_landfill';
+        }
+
+        $created = CollectionRoute::create([
+            'route_name' => $payload['route_name'] ?? null,
+            'truck_id' => $payload['truck_id'],
+            'assigned_personnel_id' => $assignedPersonnelId,
+            'original_driver_id' => $originalDriverId,
+            'substitute_reason' => $substituteReason,
+            'barangay_id' => $payload['barangay_id'],
+            'start_location' => trim((string) $payload['start_location']),
+            'end_location' => trim((string) $payload['end_location']),
+            'destination_type' => $destType,
+            'expected_tonnage' => $extras['expected_tonnage'] ?? null,
+            'crew_size' => $extras['crew_size'] ?? ((int) ($truck?->crew_size ?: 3)),
+            'cycle_number' => max(1, (int) ($extras['cycle_number'] ?? 1)),
+            'parent_route_id' => $extras['parent_route_id'] ?? null,
+            'capacity_overloaded' => (bool) ($extras['capacity_overloaded'] ?? false),
+            'collection_stops' => $calc['stops'],
+            'distance_km' => $distanceKm,
+            'stop_duration_minutes' => $stopDurationMins,
+            'estimated_duration_minutes' => $calc['estimated_duration_minutes'],
+            'estimated_duration' => $calc['estimated_duration'],
+            'collection_date' => $targetDateStr,
+            'start_time' => $calc['start_time_24'] . ':00',
+            'shift' => $targetShift,
+            'end_time' => $calc['estimated_arrival_24'] . ':00',
+            'estimated_arrival_time' => $calc['estimated_arrival_24'] . ':00',
+            'status' => $payload['status'] ?? 'scheduled',
+            'is_manual_override' => (bool) ($extras['is_manual_override'] ?? false),
+            'override_reason' => $extras['override_reason'] ?? null,
+            'notes' => $payload['notes'] ?? null,
+        ]);
+
+        self::syncRelationalStops($created, $calc['stops']);
+        self::syncSchedulesAndNotifications($created, 'created');
+
+        return $created;
+    }
+
+    private function resolveImplicitDispatchDefaults(array &$payload, Request $request, array $parsedStops = []): void
+    {
+        $destType = strtolower(trim((string) ($payload['destination_type'] ?? $request->input('destination_type', 'sanitary_landfill'))));
+        if (!in_array($destType, ['sanitary_landfill', 'mrf'], true)) {
+            $destType = 'sanitary_landfill';
+        }
+        $payload['destination_type'] = $destType;
+
+        if (trim((string) ($payload['start_location'] ?? '')) === '') {
+            $payload['start_location'] = 'CLENRO Central Depot';
+        }
+        if (trim((string) ($payload['end_location'] ?? '')) === '') {
+            $payload['end_location'] = $destType === 'mrf'
+                ? 'Centralized MRF (Dagong Zayas)'
+                : 'Sanitary Landfill (Pagalungan)';
+        }
+
+        if (trim((string) ($payload['route_name'] ?? '')) === '') {
+            $stopNames = array_values(array_filter(array_map(fn ($s) => trim((string) ($s['name'] ?? '')), $parsedStops)));
+            if (!empty($stopNames)) {
+                $preview = array_slice($stopNames, 0, 3);
+                $suffix = count($stopNames) > 3 ? ' +' . (count($stopNames) - 3) . ' more' : '';
+                $payload['route_name'] = implode(', ', $preview) . $suffix;
+            } else {
+                $payload['route_name'] = 'Barangay Collection Route';
+            }
+        }
+
+        $todayStr = Carbon::now('Asia/Manila')->toDateString();
+        $scheduleMode = strtolower(trim((string) $request->input('schedule_mode', '')));
+        $needsDate = trim((string) ($payload['collection_date'] ?? '')) === '';
+        $needsTime = trim((string) ($payload['start_time'] ?? '')) === '';
+
+        if ($needsDate || $needsTime || $scheduleMode === 'default') {
+            $brgyId = !empty($payload['barangay_id']) ? (int) $payload['barangay_id'] : null;
+            if (!$brgyId && !empty($parsedStops[0]['name'])) {
+                $brgyId = self::resolveBarangayFromStopName($parsedStops[0]['name'])?->id;
+            }
+
+            $matchedSchedule = null;
+            if ($brgyId) {
+                $matchedSchedule = CollectionSchedule::where('barangay_id', $brgyId)
+                    ->where('active', true)
+                    ->whereDate('date', '>=', $todayStr)
+                    ->orderBy('date')
+                    ->orderBy('pickup_time')
+                    ->first()
+                    ?? CollectionSchedule::where('barangay_id', $brgyId)
+                        ->where('active', true)
+                        ->orderByDesc('date')
+                        ->orderByDesc('id')
+                        ->first();
+            }
+
+            if ($needsDate) {
+                $schedDate = $matchedSchedule?->date?->toDateString();
+                $payload['collection_date'] = ($schedDate && $schedDate >= $todayStr) ? $schedDate : $todayStr;
+            }
+            if ($needsTime) {
+                $rawTime = $matchedSchedule?->pickup_time ? substr((string) $matchedSchedule->pickup_time, 0, 5) : '06:00';
+                $payload['start_time'] = preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $rawTime) ? $rawTime : '06:00';
+            }
+        }
+    }
+
+    private function storeMultiCycleDispatch(Request $request, array $rawCycles)
+    {
+        $firstCycleStops = self::normalizeStopsInput($rawCycles[0]['collection_stops'] ?? [], 20);
+        $basePayload = $request->all();
+        if (!empty($firstCycleStops[0]['name']) && empty($basePayload['barangay_id'])) {
+            $basePayload['barangay_id'] = self::resolveBarangayFromStopName($firstCycleStops[0]['name'])?->id;
+        }
+        $normalizedBaseTime = self::parseTo24HourTime($request->input('start_time'));
+        if ($normalizedBaseTime !== null) {
+            $basePayload['start_time'] = $normalizedBaseTime;
+        }
+        $this->resolveImplicitDispatchDefaults($basePayload, $request, $firstCycleStops);
+
+        $baseStart24 = $basePayload['start_time'];
+        $baseValidator = Validator::make(array_merge($basePayload, ['resolved_start_time' => $baseStart24]), [
+            'truck_id' => 'required|exists:trucks,id',
+            'assigned_personnel_id' => 'required|exists:users,id',
+            'start_location' => 'required|string|min:2|max:255',
+            'end_location' => 'required|string|min:2|max:255',
+            'collection_date' => 'required|date',
+            'resolved_start_time' => ['required', 'regex:/^([01]\d|2[0-3]):([0-5]\d)$/'],
+        ]);
+        if ($baseValidator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $baseValidator->errors()->first() ?: 'Please verify multi-cycle dispatch fields.',
+                'errors' => $baseValidator->errors(),
+            ], 422);
+        }
+
+        $truck = Truck::with('driver:id,name,personnel_status,is_archived')->find((int) $basePayload['truck_id']);
+        $driverId = (int) $basePayload['assigned_personnel_id'];
+        $targetDateStr = Carbon::parse($basePayload['collection_date'], 'Asia/Manila')->toDateString();
+        $stopDurationMins = max(5, (int) $request->input('stop_duration_minutes', 20));
+        $distanceKm = $request->filled('distance_km') ? (float) $request->input('distance_km') : 30.0;
+        $baseDuration = $request->filled('estimated_duration_minutes') ? max(15, (int) $request->input('estimated_duration_minutes')) : null;
+        $baseStatus = self::normalizeStatusValue($request->input('status', 'scheduled'));
+        $baseRouteName = trim((string) ($basePayload['route_name'] ?? 'Dispatch Route')) ?: 'Dispatch Route';
+
+        $preparedCycles = [];
+        $nextStartMin = self::timeStringToMinutes($baseStart24);
+
+        foreach (array_values($rawCycles) as $idx => $cycleInput) {
+            if (!is_array($cycleInput)) {
+                continue;
+            }
+            $cNum = (int) ($cycleInput['cycle_number'] ?? ($idx + 1));
+            $cStopsRaw = $cycleInput['collection_stops'] ?? [];
+            $cStops = self::normalizeStopsInput($cStopsRaw, $stopDurationMins);
+            if (empty($cStops)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Cycle {$cNum} must contain at least one barangay stop.",
+                ], 422);
+            }
+
+            $explicitCycleTime = isset($cycleInput['start_time']) ? self::parseTo24HourTime($cycleInput['start_time']) : null;
+            $cStart24 = $explicitCycleTime ?: self::formatMinutesTo24Hour(min(1425, $nextStartMin));
+            $cDur = isset($cycleInput['estimated_duration_minutes']) && (int) $cycleInput['estimated_duration_minutes'] > 0
+                ? (int) $cycleInput['estimated_duration_minutes']
+                : ($baseDuration ? max(20, (int) round($baseDuration / max(1, count($rawCycles)))) : null);
+
+            $calc = self::calculateRouteSchedule(
+                $basePayload['start_location'],
+                $basePayload['end_location'],
+                $cStart24,
+                $cStops,
+                $distanceKm,
+                $stopDurationMins,
+                $cDur
+            );
+
+            if ($dupErr = $this->validateNoDuplicateSelectionsAndSchedule(
+                $calc['stops'],
+                $targetDateStr,
+                $calc['start_time_24'],
+                $calc['estimated_arrival_24'],
+                null,
+                $idx > 0,
+                $baseStatus
+            )) {
+                return $dupErr;
+            }
+
+            if ($constraintErr = $this->validateDispatchConstraints(
+                $truck,
+                $driverId,
+                $targetDateStr,
+                $calc['start_time_24'],
+                $calc['estimated_arrival_24'],
+                null,
+                false,
+                $baseStatus
+            )) {
+                return $constraintErr;
+            }
+
+            $firstStopBrgy = !empty($cStops[0]['name']) ? self::resolveBarangayFromStopName($cStops[0]['name']) : null;
+            $preparedCycles[] = [
+                'cycle_number' => $cNum,
+                'calc' => $calc,
+                'barangay_id' => $firstStopBrgy?->id ?? (Barangay::orderBy('id')->value('id') ?? 1),
+                'expected_tonnage' => isset($cycleInput['expected_tonnage']) ? round((float) $cycleInput['expected_tonnage'], 2) : null,
+                'route_name' => $baseRouteName . " (Cycle {$cNum})",
+            ];
+
+            $nextStartMin = self::timeStringToMinutes($calc['estimated_arrival_24']) + 15;
+        }
+
+        $createdRoutes = DB::transaction(function () use ($preparedCycles, $request, $basePayload, $distanceKm, $stopDurationMins, $driverId, $targetDateStr, $truck, $baseStatus) {
+            $list = [];
+            $parentId = null;
+            foreach ($preparedCycles as $idx => $pc) {
+                $route = $this->createRouteRecordWithSync(
+                    [
+                        'route_name' => $pc['route_name'],
+                        'truck_id' => $truck->id,
+                        'barangay_id' => $pc['barangay_id'],
+                        'start_location' => $basePayload['start_location'],
+                        'end_location' => $basePayload['end_location'],
+                        'status' => $baseStatus,
+                        'notes' => trim((string) ($request->input('notes', '') ?: "Auto-Split Multi-Cycle Dispatch (Cycle {$pc['cycle_number']})")),
+                    ],
+                    $pc['calc'],
+                    $distanceKm,
+                    $stopDurationMins,
+                    $driverId,
+                    null,
+                    null,
+                    $targetDateStr,
+                    self::deriveShiftFromTime($pc['calc']['start_time_24']),
+                    $truck,
+                    [
+                        'destination_type' => $basePayload['destination_type'],
+                        'expected_tonnage' => $pc['expected_tonnage'],
+                        'crew_size' => $request->filled('crew_size') ? max(1, (int) $request->input('crew_size')) : ((int) ($truck->crew_size ?: 3)),
+                        'cycle_number' => $pc['cycle_number'],
+                        'parent_route_id' => $parentId,
+                    ]
+                );
+                if ($idx === 0) {
+                    $parentId = $route->id;
+                }
+                $route->load(['truck:id,truck_number,plate_number,truck_type,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
+                $list[] = $route;
+            }
+            return $list;
+        });
+
+        $enriched = array_map(fn ($r) => self::enrichRouteItem($r), $createdRoutes);
+        $tickets = array_map(fn ($r) => 'TRIP-' . str_pad((string) $r->id, 4, '0', STR_PAD_LEFT), $createdRoutes);
+
+        try {
+            ActivityLog::record(
+                'collection_route.multi_cycle_created',
+                "Scheduled {$baseRouteName} split across " . count($createdRoutes) . ' cycles (' . implode(', ', $tickets) . ').',
+                $createdRoutes[0] ?? null
+            );
+        } catch (\Throwable) {
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => count($createdRoutes) . '-cycle dispatch created with QR tickets (' . implode(', ', $tickets) . ').',
+            'route' => $enriched[0] ?? null,
+            'routes' => $enriched,
+            'dispatch_tickets' => $tickets,
+        ], 201);
+    }
+
+    private function storeReliefTruckDispatch(Request $request)
+    {
+        $stopDurationMins = max(5, (int) $request->input('stop_duration_minutes', 20));
+        $primaryStops = self::normalizeStopsInput($request->input('collection_stops', []), $stopDurationMins);
+        $reliefStops = self::normalizeStopsInput($request->input('overflow_stops', []), $stopDurationMins);
+
+        $reliefPayload = $request->all();
+        if (!empty($primaryStops[0]['name']) && empty($reliefPayload['barangay_id'])) {
+            $reliefPayload['barangay_id'] = self::resolveBarangayFromStopName($primaryStops[0]['name'])?->id;
+        }
+        $normalizedStart = self::parseTo24HourTime($request->input('start_time'));
+        if ($normalizedStart !== null) {
+            $reliefPayload['start_time'] = $normalizedStart;
+        }
+        $this->resolveImplicitDispatchDefaults($reliefPayload, $request, $primaryStops);
+
+        $start24 = $reliefPayload['start_time'];
+        $val = Validator::make(array_merge($reliefPayload, ['resolved_start_time' => $start24]), [
+            'truck_id' => 'required|exists:trucks,id',
+            'assigned_personnel_id' => 'required|exists:users,id',
+            'relief_truck_id' => 'required|exists:trucks,id|different:truck_id',
+            'relief_driver_id' => 'required|exists:users,id|different:assigned_personnel_id',
+            'collection_stops' => 'required|array|min:1',
+            'overflow_stops' => 'required|array|min:1',
+            'start_location' => 'required|string|min:2|max:255',
+            'end_location' => 'required|string|min:2|max:255',
+            'collection_date' => 'required|date',
+            'resolved_start_time' => ['required', 'regex:/^([01]\d|2[0-3]):([0-5]\d)$/'],
+        ], [
+            'relief_truck_id.different' => 'Relief truck must be a different vehicle from the primary truck.',
+            'relief_driver_id.different' => 'Relief driver must be a different driver from the primary driver.',
+            'overflow_stops.required' => 'Overflow stops are required for the relief truck.',
+        ]);
+        if ($val->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $val->errors()->first() ?: 'Please verify relief truck dispatch fields.',
+                'errors' => $val->errors(),
+            ], 422);
+        }
+
+        $distanceKm = $request->filled('distance_km') ? (float) $request->input('distance_km') : 30.0;
+        $explicitDur = $request->filled('estimated_duration_minutes') ? (int) $request->input('estimated_duration_minutes') : null;
+        $targetDateStr = Carbon::parse($reliefPayload['collection_date'], 'Asia/Manila')->toDateString();
+        $baseStatus = self::normalizeStatusValue($request->input('status', 'scheduled'));
+        $baseRouteName = trim((string) ($reliefPayload['route_name'] ?? 'Dispatch Route')) ?: 'Dispatch Route';
+
+        $primaryCalc = self::calculateRouteSchedule($reliefPayload['start_location'], $reliefPayload['end_location'], $start24, $primaryStops, $distanceKm, $stopDurationMins, $explicitDur);
+        $reliefCalc = self::calculateRouteSchedule($reliefPayload['start_location'], $reliefPayload['end_location'], $start24, $reliefStops, $distanceKm, $stopDurationMins, $explicitDur);
+
+        $primaryTruck = Truck::with('driver:id,name,personnel_status,is_archived')->find((int) $request->input('truck_id'));
+        $reliefTruck = Truck::with('driver:id,name,personnel_status,is_archived')->find((int) $request->input('relief_truck_id'));
+        $primaryDriverId = (int) $request->input('assigned_personnel_id');
+        $reliefDriverId = (int) $request->input('relief_driver_id');
+
+        foreach ([
+            [$primaryTruck, $primaryDriverId, $primaryCalc],
+            [$reliefTruck, $reliefDriverId, $reliefCalc],
+        ] as [$trk, $drvId, $clc]) {
+            if ($dupErr = $this->validateNoDuplicateSelectionsAndSchedule($clc['stops'], $targetDateStr, $clc['start_time_24'], $clc['estimated_arrival_24'], null, false, $baseStatus)) {
+                return $dupErr;
+            }
+            if ($constraintErr = $this->validateDispatchConstraints($trk, $drvId, $targetDateStr, $clc['start_time_24'], $clc['estimated_arrival_24'], null, false, $baseStatus)) {
+                return $constraintErr;
+            }
+        }
+
+        $createdRoutes = DB::transaction(function () use ($request, $reliefPayload, $primaryStops, $reliefStops, $primaryCalc, $reliefCalc, $primaryTruck, $reliefTruck, $primaryDriverId, $reliefDriverId, $distanceKm, $stopDurationMins, $targetDateStr, $baseStatus, $baseRouteName) {
+            $defaultBrgy = Barangay::orderBy('id')->value('id') ?? 1;
+            $pBrgy = (!empty($primaryStops[0]['name']) ? self::resolveBarangayFromStopName($primaryStops[0]['name'])?->id : null) ?? $defaultBrgy;
+            $rBrgy = (!empty($reliefStops[0]['name']) ? self::resolveBarangayFromStopName($reliefStops[0]['name'])?->id : null) ?? $defaultBrgy;
+
+            $primaryRoute = $this->createRouteRecordWithSync(
+                [
+                    'route_name' => $baseRouteName,
+                    'truck_id' => $primaryTruck->id,
+                    'barangay_id' => $pBrgy,
+                    'start_location' => $reliefPayload['start_location'],
+                    'end_location' => $reliefPayload['end_location'],
+                    'status' => $baseStatus,
+                    'notes' => trim((string) ($request->input('notes', '') ?: 'Primary overflow-protected haul')),
+                ],
+                $primaryCalc,
+                $distanceKm,
+                $stopDurationMins,
+                $primaryDriverId,
+                null,
+                null,
+                $targetDateStr,
+                self::deriveShiftFromTime($primaryCalc['start_time_24']),
+                $primaryTruck,
+                [
+                    'destination_type' => $reliefPayload['destination_type'],
+                    'expected_tonnage' => $request->filled('expected_tonnage') ? round((float) $request->input('expected_tonnage'), 2) : null,
+                    'crew_size' => $request->filled('crew_size') ? max(1, (int) $request->input('crew_size')) : ((int) ($primaryTruck->crew_size ?: 3)),
+                    'cycle_number' => 1,
+                ]
+            );
+
+            $reliefRoute = $this->createRouteRecordWithSync(
+                [
+                    'route_name' => $baseRouteName . ' (Relief Unit)',
+                    'truck_id' => $reliefTruck->id,
+                    'barangay_id' => $rBrgy,
+                    'start_location' => $reliefPayload['start_location'],
+                    'end_location' => $reliefPayload['end_location'],
+                    'status' => $baseStatus,
+                    'notes' => trim((string) ($request->input('notes', '') ?: "Relief dispatch covering overflow stops from {$primaryTruck->plate_number}")),
+                ],
+                $reliefCalc,
+                $distanceKm,
+                $stopDurationMins,
+                $reliefDriverId,
+                null,
+                null,
+                $targetDateStr,
+                self::deriveShiftFromTime($reliefCalc['start_time_24']),
+                $reliefTruck,
+                [
+                    'destination_type' => $reliefPayload['destination_type'],
+                    'expected_tonnage' => $request->filled('relief_expected_tonnage') ? round((float) $request->input('relief_expected_tonnage'), 2) : null,
+                    'crew_size' => (int) ($reliefTruck->crew_size ?: 3),
+                    'cycle_number' => 1,
+                    'parent_route_id' => $primaryRoute->id,
+                ]
+            );
+
+            $primaryRoute->load(['truck:id,truck_number,plate_number,truck_type,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
+            $reliefRoute->load(['truck:id,truck_number,plate_number,truck_type,status,driver_id', 'assignedPersonnel:id,name,email', 'barangay:id,name', 'stops']);
+            return [$primaryRoute, $reliefRoute];
+        });
+
+        $enriched = array_map(fn ($r) => self::enrichRouteItem($r), $createdRoutes);
+        $tickets = array_map(fn ($r) => 'TRIP-' . str_pad((string) $r->id, 4, '0', STR_PAD_LEFT), $createdRoutes);
+
+        try {
+            ActivityLog::record(
+                'collection_route.relief_dispatch_created',
+                "Scheduled {$baseRouteName} across primary & relief trucks (" . implode(', ', $tickets) . ').',
+                $createdRoutes[0] ?? null
+            );
+        } catch (\Throwable) {
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Primary & Relief truck dispatches created and drivers notified (' . implode(', ', $tickets) . ').',
+            'route' => $enriched[0] ?? null,
+            'routes' => $enriched,
+            'dispatch_tickets' => $tickets,
         ], 201);
     }
 
@@ -1193,10 +1701,38 @@ class CollectionRouteController extends Controller
             $legTravelMins = max(5, $offsetMins - $prevOffset);
             $prevOffset = $offsetMins;
 
+            $subLocations = is_array($stop['sub_locations'] ?? null) ? $stop['sub_locations'] : [];
+            $subParts = [];
+            if (!empty($subLocations)) {
+                foreach ($subLocations as $sub) {
+                    $stType = strtolower(trim((string) ($sub['type'] ?? '')));
+                    $stName = trim((string) ($sub['name'] ?? ''));
+                    if ($stName === '') {
+                        continue;
+                    }
+                    $prefix = match ($stType) {
+                        'zone' => stripos($stName, 'zone') === 0 ? '' : 'Zone ',
+                        'purok' => stripos($stName, 'purok') === 0 ? '' : 'Purok ',
+                        'street' => stripos($stName, 'st') !== false ? '' : 'St. ',
+                        default => '',
+                    };
+                    $subParts[] = $prefix . $stName;
+                }
+            } else {
+                if (!empty($stop['zone_name'])) $subParts[] = $stop['zone_name'];
+                if (!empty($stop['purok'])) $subParts[] = $stop['purok'];
+                if (!empty($stop['street'])) $subParts[] = $stop['street'];
+            }
+            $purokLabel = !empty($subParts) ? (' (' . implode(', ', $subParts) . ')') : '';
             $stopItem = [
                 'stop_order' => $idx + 1,
                 'name' => $stop['name'],
                 'location_name' => $stop['name'],
+                'purok' => $stop['purok'] ?? null,
+                'zone_name' => $stop['zone_name'] ?? null,
+                'street' => $stop['street'] ?? null,
+                'sub_locations' => $subLocations,
+                'qr_verified_at' => $stop['qr_verified_at'] ?? null,
                 'duration_minutes' => (int) $stop['duration_minutes'],
                 'travel_minutes' => $legTravelMins,
                 'offset_minutes' => $offsetMins,
@@ -1216,14 +1752,18 @@ class CollectionRouteController extends Controller
                 'stop_order' => $idx + 1,
                 'time' => $time12,
                 'time_24' => $time24,
-                'label' => $stop['name'],
+                'label' => $stop['name'] . $purokLabel,
                 'location' => $stop['name'],
+                'purok' => $stop['purok'] ?? null,
+                'zone_name' => $stop['zone_name'] ?? null,
+                'street' => $stop['street'] ?? null,
+                'sub_locations' => $subLocations,
                 'duration_minutes' => (int) $stop['duration_minutes'],
                 'status' => $stop['status'] ?? 'pending',
                 'completed_at' => $stop['completed_at'] ?? null,
                 'waste_tonnage' => $stop['waste_tonnage'] ?? null,
                 'waste_category' => $stop['waste_category'] ?? null,
-                'display_text' => "{$time12} – {$stop['name']}",
+                'display_text' => "{$time12} – {$stop['name']}{$purokLabel}",
                 'crosses_midnight' => $crossesMidnight,
             ];
         }
@@ -1375,11 +1915,64 @@ class CollectionRouteController extends Controller
                     $dur = isset($item['duration_minutes']) && (int) $item['duration_minutes'] > 0
                         ? (int) $item['duration_minutes']
                         : $defaultDurationMins;
+
+                    $subLocations = [];
+                    $rawSubs = $item['sub_locations'] ?? $item['sub_selections'] ?? null;
+                    if (is_array($rawSubs) && count($rawSubs) > 0) {
+                        foreach ($rawSubs as $sub) {
+                            if (!is_array($sub)) {
+                                continue;
+                            }
+                            $sType = strtolower(trim((string) ($sub['type'] ?? 'zone')));
+                            if (!in_array($sType, ['zone', 'purok', 'street'], true)) {
+                                $sType = 'zone';
+                            }
+                            $sName = trim((string) ($sub['name'] ?? $sub['value'] ?? $sub['label'] ?? ''));
+                            if ($sName !== '') {
+                                $subLocations[] = [
+                                    'type' => $sType,
+                                    'name' => $sName,
+                                ];
+                            }
+                        }
+                    } else {
+                        foreach ([
+                            'zone' => $item['zone_name'] ?? null,
+                            'purok' => $item['purok'] ?? null,
+                            'street' => $item['street'] ?? null,
+                        ] as $legacyType => $legacyVal) {
+                            if (is_string($legacyVal) && trim($legacyVal) !== '') {
+                                foreach (array_filter(array_map('trim', explode(',', $legacyVal))) as $part) {
+                                    $subLocations[] = ['type' => $legacyType, 'name' => $part];
+                                }
+                            }
+                        }
+                    }
+
+                    $zonesList = array_values(array_map(fn ($s) => $s['name'], array_filter($subLocations, fn ($s) => $s['type'] === 'zone')));
+                    $puroksList = array_values(array_map(fn ($s) => $s['name'], array_filter($subLocations, fn ($s) => $s['type'] === 'purok')));
+                    $streetsList = array_values(array_map(fn ($s) => $s['name'], array_filter($subLocations, fn ($s) => $s['type'] === 'street')));
+
+                    $zoneSummary = count($zonesList) > 0
+                        ? implode(', ', $zonesList)
+                        : (isset($item['zone_name']) && trim((string) $item['zone_name']) !== '' ? trim((string) $item['zone_name']) : null);
+                    $purokSummary = count($puroksList) > 0
+                        ? implode(', ', $puroksList)
+                        : (isset($item['purok']) && trim((string) $item['purok']) !== '' ? trim((string) $item['purok']) : null);
+                    $streetSummary = count($streetsList) > 0
+                        ? implode(', ', $streetsList)
+                        : (isset($item['street']) && trim((string) $item['street']) !== '' ? trim((string) $item['street']) : null);
+
                     $result[] = [
                         'stop_order' => count($result) + 1,
                         'name' => $name,
+                        'purok' => $purokSummary,
+                        'zone_name' => $zoneSummary,
+                        'street' => $streetSummary,
+                        'sub_locations' => $subLocations,
                         'duration_minutes' => $dur,
                         'status' => $item['status'] ?? 'pending',
+                        'qr_verified_at' => $item['qr_verified_at'] ?? null,
                         'completed_at' => $item['completed_at'] ?? null,
                         'waste_tonnage' => $item['waste_tonnage'] ?? null,
                         'waste_category' => $item['waste_category'] ?? null,
@@ -1436,6 +2029,8 @@ class CollectionRouteController extends Controller
                 'collection_route_id' => $route->id,
                 'stop_order' => $stop['stop_order'] ?? ($idx + 1),
                 'location_name' => $stop['name'] ?? $stop['location_name'] ?? ('Stop ' . ($idx + 1)),
+                'purok' => $stop['purok'] ?? null,
+                'zone_name' => $stop['zone_name'] ?? null,
                 'duration_minutes' => (int) ($stop['duration_minutes'] ?? 20),
                 'travel_minutes' => (int) ($stop['travel_minutes'] ?? 20),
                 'estimated_time' => isset($stop['estimated_time']) ? ($stop['estimated_time'] . ':00') : null,
@@ -1700,6 +2295,19 @@ class CollectionRouteController extends Controller
         $data['reschedule_count'] = (int) ($route->reschedule_count ?? 0);
         $data['is_manual_override'] = (bool) ($route->is_manual_override ?? false);
         $data['override_reason'] = $route->override_reason;
+        $data['destination_type'] = $route->destination_type ?: (str_contains(strtolower($endLocation), 'mrf') ? 'mrf' : 'sanitary_landfill');
+        $data['expected_tonnage'] = $route->expected_tonnage;
+        $data['crew_size'] = (int) ($route->crew_size ?: 3);
+        $data['cycle_number'] = (int) ($route->cycle_number ?: 1);
+        $data['parent_route_id'] = $route->parent_route_id;
+        $data['capacity_overloaded'] = (bool) ($route->capacity_overloaded ?? false);
+        $data['depot_qr_verified_at'] = $route->depot_qr_verified_at?->toIso8601String();
+        $data['disposal_qr_verified_at'] = $route->disposal_qr_verified_at?->toIso8601String();
+        $data['disposal_net_weight_tons'] = $route->disposal_net_weight_tons;
+        $data['wacs_breakdown'] = $route->wacs_breakdown;
+        $data['emergency_type'] = $route->emergency_type;
+        $data['emergency_reported_at'] = $route->emergency_reported_at?->toIso8601String();
+        $data['emergency_notes'] = $route->emergency_notes;
 
         return $data;
     }
@@ -1979,9 +2587,9 @@ class CollectionRouteController extends Controller
             ], 422);
         }
 
-        // 2. Enforce 1 Truck + 1 Driver pairing
+        // 2. Require a valid, active driver (decoupled from truck: any available driver can be paired with any available truck)
         if (!$driverId) {
-            $msg = "Truck {$truck->truck_number} ({$truck->plate_number}) has no assigned driver. Assign a driver first or designate a relief driver.";
+            $msg = "Please select an available driver for {$truck->truck_number} ({$truck->plate_number}).";
             return response()->json([
                 'success' => false,
                 'message' => $msg,
@@ -1992,17 +2600,6 @@ class CollectionRouteController extends Controller
         $driverUser = User::with('roles:id,name')->find($driverId);
         if (!$driverUser || $driverUser->is_archived) {
             $msg = 'Assigned driver account is missing or archived and cannot be dispatched.';
-            return response()->json([
-                'success' => false,
-                'message' => $msg,
-                'errors' => ['assigned_personnel_id' => [$msg]],
-            ], 422);
-        }
-
-        // Block mismatching Truck A + Driver B unless explicitly flagged as a substitute/relief dispatch
-        if ($truck->driver_id && (int) $truck->driver_id !== (int) $driverId && !$allowSubstitute) {
-            $pairedName = $truck->driver?->name ?: "Driver #{$truck->driver_id}";
-            $msg = "Truck {$truck->truck_number} ({$truck->plate_number}) is paired 1:1 with {$pairedName}. To assign {$driverUser->name} as a relief driver, provide a substitute reason.";
             return response()->json([
                 'success' => false,
                 'message' => $msg,
@@ -2140,5 +2737,446 @@ class CollectionRouteController extends Controller
                     ->delete();
             }
         }
+    }
+
+    /**
+     * Prevent duplicate parent Barangays, duplicate identical sub-selections (Zone/Purok/Street)
+     * within the same Barangay, and conflicting overlapping schedules.
+     * Multiple distinct Zones, Puroks, and Streets are allowed under a single Barangay.
+     */
+    private function validateNoDuplicateSelectionsAndSchedule(
+        array $stops,
+        string $collectionDate,
+        string $startTime24,
+        string $endTime24,
+        ?int $ignoreRouteId = null,
+        bool $isNextCycle = false,
+        string $targetStatus = 'scheduled'
+    ) {
+        if (in_array(strtolower($targetStatus), ['cancelled', 'completed'], true)) {
+            return null;
+        }
+
+        $seenBarangays = [];
+        $routeWholeBarangays = [];
+        $routeSubKeys = [];
+
+        $extractSubEntries = static function (array $stop): array {
+            $entries = [];
+            if (is_array($stop['sub_locations'] ?? null) && count($stop['sub_locations']) > 0) {
+                foreach ($stop['sub_locations'] as $sub) {
+                    if (!is_array($sub)) {
+                        continue;
+                    }
+                    $t = strtolower(trim((string) ($sub['type'] ?? 'zone')));
+                    if (!in_array($t, ['zone', 'purok', 'street'], true)) {
+                        $t = 'zone';
+                    }
+                    $n = trim((string) ($sub['name'] ?? ''));
+                    if ($n !== '') {
+                        $entries[] = ['type' => $t, 'name' => $n];
+                    }
+                }
+                return $entries;
+            }
+            foreach (['zone' => $stop['zone_name'] ?? null, 'purok' => $stop['purok'] ?? null, 'street' => $stop['street'] ?? null] as $t => $raw) {
+                if (is_string($raw) && trim($raw) !== '') {
+                    foreach (array_filter(array_map('trim', explode(',', $raw))) as $part) {
+                        $entries[] = ['type' => $t, 'name' => $part];
+                    }
+                }
+            }
+            return $entries;
+        };
+
+        foreach ($stops as $stop) {
+            $brgy = trim((string) ($stop['name'] ?? ''));
+            if ($brgy === '') {
+                continue;
+            }
+            $brgyKey = mb_strtolower($brgy);
+
+            // Strictly block duplicate parent Barangay within the same route
+            if (isset($seenBarangays[$brgyKey])) {
+                $msg = "Duplicate barangay \"{$brgy}\" is not allowed. Add multiple Zones or Puroks under \"{$brgy}\" instead.";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['collection_stops' => [$msg]],
+                ], 422);
+            }
+            $seenBarangays[$brgyKey] = true;
+
+            $subEntries = $extractSubEntries($stop);
+            if (empty($subEntries)) {
+                $routeWholeBarangays[$brgyKey] = $brgy;
+                continue;
+            }
+
+            $seenSubsInBrgy = [];
+            foreach ($subEntries as $sub) {
+                $subKey = $sub['type'] . '::' . mb_strtolower($sub['name']);
+                if (isset($seenSubsInBrgy[$subKey])) {
+                    $typeLabel = ucfirst($sub['type']);
+                    $msg = "Duplicate {$typeLabel} \"{$sub['name']}\" under {$brgy} is already selected.";
+                    return response()->json([
+                        'success' => false,
+                        'message' => $msg,
+                        'errors' => ['collection_stops' => [$msg]],
+                    ], 422);
+                }
+                $seenSubsInBrgy[$subKey] = true;
+                $routeSubKeys[$brgyKey . '::' . $subKey] = "{$brgy} (" . ucfirst($sub['type']) . ": {$sub['name']})";
+            }
+        }
+
+        if ($isNextCycle) {
+            return null;
+        }
+
+        // Prevent routing an overlapping schedule for the same Barangay or identical Barangay+Sub-selection
+        $newStartMin = self::timeStringToMinutes($startTime24);
+        $newEndMin = self::timeStringToMinutes($endTime24);
+        if ($newEndMin <= $newStartMin) {
+            $newEndMin = $newStartMin + 60;
+        }
+
+        $sameDateRoutes = CollectionRoute::whereDate('collection_date', $collectionDate)
+            ->whereNotIn('status', ['cancelled', 'completed'])
+            ->when($ignoreRouteId, fn ($q) => $q->where('id', '!=', $ignoreRouteId))
+            ->get(['id', 'route_name', 'collection_stops', 'start_time', 'end_time', 'estimated_arrival_time', 'estimated_duration_minutes']);
+
+        foreach ($sameDateRoutes as $other) {
+            $oStartRaw = substr((string) ($other->getRawOriginal('start_time') ?: '08:00:00'), 0, 5);
+            $oEndRaw = substr((string) ($other->getRawOriginal('estimated_arrival_time') ?: $other->getRawOriginal('end_time') ?: ''), 0, 5);
+            $oStartMin = self::timeStringToMinutes($oStartRaw);
+            $oEndMin = $oEndRaw !== ''
+                ? self::timeStringToMinutes($oEndRaw)
+                : ($oStartMin + max(30, (int) ($other->estimated_duration_minutes ?: 90)));
+            if ($oEndMin <= $oStartMin) {
+                $oEndMin = $oStartMin + max(30, (int) ($other->estimated_duration_minutes ?: 90));
+            }
+
+            if (!($newStartMin < $oEndMin && $oStartMin < $newEndMin)) {
+                continue;
+            }
+
+            $otherStops = is_array($other->collection_stops) ? $other->collection_stops : [];
+            foreach ($otherStops as $os) {
+                $oBrgy = trim((string) ($os['name'] ?? ''));
+                if ($oBrgy === '') {
+                    continue;
+                }
+                $oBrgyKey = mb_strtolower($oBrgy);
+                $oSubs = $extractSubEntries($os);
+                $label = $other->route_name ?: "Route #{$other->id}";
+
+                // Whole-barangay conflict if either route covers the entire barangay
+                if (isset($routeWholeBarangays[$oBrgyKey]) || (empty($oSubs) && isset($seenBarangays[$oBrgyKey]))) {
+                    $msg = "Duplicate schedule conflict: {$oBrgy} is already routed on {$collectionDate} under \"{$label}\". Choose a non-overlapping schedule or dispatch Cycle 2 after completion/overload.";
+                    return response()->json([
+                        'success' => false,
+                        'message' => $msg,
+                        'errors' => ['collection_stops' => [$msg]],
+                    ], 422);
+                }
+
+                // Sub-selection conflict (identical Zone, Purok, or Street in the same Barangay)
+                foreach ($oSubs as $oSub) {
+                    $oSubKey = $oBrgyKey . '::' . $oSub['type'] . '::' . mb_strtolower($oSub['name']);
+                    if (isset($routeSubKeys[$oSubKey])) {
+                        $locDesc = $routeSubKeys[$oSubKey];
+                        $msg = "Duplicate schedule conflict: {$locDesc} is already routed on {$collectionDate} under \"{$label}\". Choose a non-overlapping schedule or dispatch Cycle 2 after completion/overload.";
+                        return response()->json([
+                            'success' => false,
+                            'message' => $msg,
+                            'errors' => ['collection_stops' => [$msg]],
+                        ], 422);
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Truck QR Scan (Depot Departure), Barangay QR Scan (Checkpoint Arrival),
+     * or MRF/Landfill QR Arrival + Net Weight Verification & Trip Completion.
+     */
+    public function scanQr(Request $request, $id)
+    {
+        $route = CollectionRoute::with(['truck', 'assignedPersonnel', 'stops'])->find($id);
+        if (!$route) {
+            return response()->json(['success' => false, 'message' => 'Collection route not found.'], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'stage' => 'required|in:depot_departure,barangay_arrival,disposal_arrival',
+            'qr_code' => 'nullable|string|max:255',
+            'stop_order' => 'nullable|integer|min:1',
+            'stop_name' => 'nullable|string|max:255',
+            'net_weight_tons' => 'nullable|numeric|min:0.1|max:50',
+            'destination_type' => 'nullable|in:sanitary_landfill,mrf',
+            'waste_type' => 'nullable|string|max:60',
+            'wacs_breakdown' => 'nullable|array',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $stage = $request->input('stage');
+        $now = Carbon::now('Asia/Manila');
+
+        if ($stage === 'depot_departure') {
+            $route->depot_qr_verified_at = $now;
+            $route->status = 'ongoing';
+            $route->save();
+
+            if ($route->truck) {
+                $route->truck->status = 'on_route';
+                $route->truck->current_location = 'CLENRO Central Depot (Departed)';
+                $route->truck->current_location_source = 'depot_gate_scan';
+                $route->truck->location_updated_at = $now;
+                $route->truck->save();
+            }
+
+            ActivityLog::record(
+                'collection_route.depot_qr_scanned',
+                "Truck {$route->truck?->plate_number} verified Depot Gate Scan for Route #{$route->id}.",
+                $route
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Depot Gate Scan verified at CLENRO Central Depot. Trip is now En Route.',
+                'route' => self::enrichRouteItem($route->fresh(['truck', 'assignedPersonnel', 'barangay', 'stops'])),
+            ]);
+        }
+
+        if ($stage === 'barangay_arrival') {
+            $stops = self::normalizeStopsInput($route->collection_stops ?: [], (int) ($route->stop_duration_minutes ?: 20));
+            $stopOrder = $request->input('stop_order');
+            $stopName = trim((string) $request->input('stop_name', ''));
+            $matchedIdx = null;
+            foreach ($stops as $idx => $s) {
+                if (($stopOrder !== null && (int) ($s['stop_order'] ?? ($idx + 1)) === (int) $stopOrder)
+                    || ($stopName !== '' && strcasecmp((string) $s['name'], $stopName) === 0)) {
+                    $matchedIdx = $idx;
+                    break;
+                }
+            }
+            if ($matchedIdx === null) {
+                foreach ($stops as $idx => $s) {
+                    if (empty($s['qr_verified_at'])) {
+                        $matchedIdx = $idx;
+                        break;
+                    }
+                }
+            }
+            if ($matchedIdx !== null) {
+                $stops[$matchedIdx]['qr_verified_at'] = $now->toIso8601String();
+                $stops[$matchedIdx]['status'] = 'completed';
+                $stops[$matchedIdx]['completed_at'] = $now->toIso8601String();
+                $route->collection_stops = $stops;
+                $route->save();
+
+                if ($route->truck) {
+                    $route->truck->current_location = $stops[$matchedIdx]['name'];
+                    $route->truck->current_location_source = 'route_stop';
+                    $route->truck->location_updated_at = $now;
+                    $route->truck->save();
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Barangay collection point QR verified.',
+                'route' => self::enrichRouteItem($route->fresh(['truck', 'assignedPersonnel', 'barangay', 'stops'])),
+            ]);
+        }
+
+        // stage === 'disposal_arrival' (MRF / Sanitary Landfill verification + trip completion)
+        if (!$request->filled('net_weight_tons')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Net tonnage weight at MRF/Landfill is required to verify arrival and complete the trip.',
+                'errors' => ['net_weight_tons' => ['Net tonnage weight is required to close the trip.']],
+            ], 422);
+        }
+
+        $netTons = round((float) $request->input('net_weight_tons'), 2);
+        $destType = $request->input('destination_type') ?: ($route->destination_type ?: 'sanitary_landfill');
+
+        DB::transaction(function () use ($route, $netTons, $destType, $now, $request) {
+            $route->destination_type = $destType;
+            $route->disposal_qr_verified_at = $now;
+            $route->disposal_net_weight_tons = $netTons;
+            if ($request->filled('wacs_breakdown')) {
+                $route->wacs_breakdown = $request->input('wacs_breakdown');
+            }
+            $route->status = 'completed';
+            $route->end_time = $now->format('H:i:s');
+            $route->save();
+
+            // Persist finalized disposal log for historical DSS feedback loop
+            CollectionLog::create([
+                'driver_id' => $route->assigned_personnel_id ?: ($route->truck?->driver_id ?? 1),
+                'truck_id' => $route->truck_id,
+                'barangay_id' => $route->barangay_id,
+                'barangay_name' => $route->barangay?->name ?: ($route->route_name ?: 'Barangay 1'),
+                'amount_collected' => $netTons,
+                'unit' => 'tons',
+                'waste_type' => $request->input('waste_type', $destType === 'mrf' ? 'Recyclable' : 'Residual'),
+                'destination_type' => $destType,
+                'notes' => "MRF/Landfill QR verified net weight ({$destType})",
+                'idempotency_key' => 'route_disposal_' . $route->id . '_' . $now->timestamp,
+                'is_finalized' => true,
+                'finalized_at' => $now,
+                'server_timestamp' => $now,
+            ]);
+
+            if ($route->truck) {
+                $capTons = (float) ($route->truck->capacity_tons ?: Truck::parseCapacityTons(null, $route->truck->truck_type));
+                if ($netTons >= $capTons) {
+                    $route->capacity_overloaded = true;
+                    $route->save();
+                }
+                $allLogsSum = CollectionLog::where('truck_id', $route->truck->id)
+                    ->get(['amount_collected', 'unit'])
+                    ->reduce(
+                        fn (float $c, CollectionLog $l) => $c + CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit),
+                        0.0
+                    );
+                $route->truck->current_load_tons = 0;
+                $route->truck->last_collection_total_tons = round($allLogsSum, 2);
+                $route->truck->last_collection_completed_at = $now;
+                $route->truck->status = 'available';
+                $route->truck->operating_zone = null;
+                $route->truck->current_location = 'CLENRO Central Depot';
+                $route->truck->current_location_source = 'landfill_closure';
+                $route->truck->location_updated_at = $now;
+                $route->truck->save();
+            }
+
+            self::syncSchedulesAndNotifications($route, 'completed');
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'MRF/Landfill net weight verified and trip completed! Historical DSS updated.',
+            'route' => self::enrichRouteItem($route->fresh(['truck', 'assignedPersonnel', 'barangay', 'stops'])),
+        ]);
+    }
+
+    /**
+     * Emergency Monitoring endpoint for breakdowns, 100% capacity overloads, or missed QR checkpoints.
+     */
+    public function reportEmergency(Request $request, $id)
+    {
+        $route = CollectionRoute::with('truck')->find($id);
+        if (!$route) {
+            return response()->json(['success' => false, 'message' => 'Collection route not found.'], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'emergency_type' => 'required|in:breakdown,full_capacity,missed_checkpoint',
+            'notes' => 'nullable|string|max:1000',
+            'current_load_tons' => 'nullable|numeric|min:0|max:50',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $type = $request->input('emergency_type');
+        $now = Carbon::now('Asia/Manila');
+
+        $route->emergency_type = $type;
+        $route->emergency_reported_at = $now;
+        $route->emergency_notes = trim((string) $request->input('notes', '')) ?: str_replace('_', ' ', ucfirst($type));
+
+        if ($type === 'full_capacity') {
+            $route->capacity_overloaded = true;
+        }
+        if ($type === 'breakdown') {
+            $route->status = 'delayed';
+            if ($route->truck) {
+                $route->truck->status = 'maintenance';
+                $route->truck->breakdown_count_90d = (int) ($route->truck->breakdown_count_90d ?? 0) + 1;
+                $route->truck->save();
+            }
+        } elseif ($request->filled('current_load_tons') && $route->truck) {
+            $route->truck->current_load_tons = round((float) $request->input('current_load_tons'), 2);
+            $route->truck->save();
+        }
+        $route->save();
+
+        ActivityLog::record(
+            'collection_route.emergency_reported',
+            "Route #{$route->id} flagged {$type}: {$route->emergency_notes}",
+            $route
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Emergency alert logged to DSS Recommendation Queue.',
+            'route' => self::enrichRouteItem($route->fresh(['truck', 'assignedPersonnel', 'barangay', 'stops'])),
+        ]);
+    }
+
+    /**
+     * Dispatch another collection cycle (Cycle 2+) when a finished or stopped route was capacity overloaded,
+     * keeping all duplicate-driver, duplicate-truck, and duplicate-stop restrictions enforced.
+     */
+    public function dispatchNextCycle(Request $request, $id)
+    {
+        $parent = CollectionRoute::with(['truck', 'stops'])->find($id);
+        if (!$parent) {
+            return response()->json(['success' => false, 'message' => 'Original route not found.'], 404);
+        }
+
+        $stops = self::normalizeStopsInput($parent->collection_stops ?: [], (int) ($parent->stop_duration_minutes ?: 20));
+        $remainingStops = array_values(array_filter($stops, fn ($s) => strtolower((string) ($s['status'] ?? 'pending')) !== 'completed'));
+        if (empty($remainingStops)) {
+            $remainingStops = $stops;
+        }
+        foreach ($remainingStops as &$rs) {
+            $rs['status'] = 'pending';
+            $rs['qr_verified_at'] = null;
+        }
+
+        $nextCycleNum = ((int) ($parent->cycle_number ?: 1)) + 1;
+        $childRequest = Request::create('/api/collection-routes', 'POST', [
+            'route_name' => ($parent->route_name ?: "Route #{$parent->id}") . " (Cycle {$nextCycleNum})",
+            'truck_id' => $request->input('truck_id', $parent->truck_id),
+            'assigned_personnel_id' => $request->input('assigned_personnel_id'),
+            'barangay_id' => $parent->barangay_id,
+            'start_location' => $request->input('start_location', $parent->start_location ?: 'CLENRO Central Depot'),
+            'end_location' => $request->input('end_location', $parent->end_location ?: 'Pagalungan Sanitary Landfill Facility'),
+            'destination_type' => $parent->destination_type ?: 'sanitary_landfill',
+            'collection_stops' => $remainingStops,
+            'collection_date' => $request->input('collection_date', $parent->collection_date?->toDateString() ?: Carbon::now('Asia/Manila')->toDateString()),
+            'start_time' => $request->input('start_time', Carbon::now('Asia/Manila')->addMinutes(15)->format('H:i')),
+            'estimated_duration_minutes' => (int) $request->input('estimated_duration_minutes', $parent->estimated_duration_minutes ?: 90),
+            'expected_tonnage' => $request->input('expected_tonnage', $parent->expected_tonnage),
+            'status' => $request->input('status', 'scheduled'),
+            'cycle_number' => $nextCycleNum,
+            'parent_route_id' => $parent->id,
+            'is_next_cycle' => true,
+            'notes' => trim((string) $request->input('notes', "Cycle {$nextCycleNum} overload continuation from Route #{$parent->id}")),
+        ]);
+        $childRequest->setUserResolver(fn () => $request->user());
+
+        return $this->store($childRequest);
     }
 }

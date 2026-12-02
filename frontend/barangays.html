@@ -325,7 +325,7 @@
                                         <th>Code</th>
                                         <th>Barangay Name</th>
                                         <th>City</th>
-                                        <th>Corridor / Zone</th>
+                                        <th>Zone &amp; Puroks / Historical</th>
                                         <th>Linked Records</th>
                                         <th>Status</th>
                                         <th style="width: 190px;">Actions</th>
@@ -344,35 +344,50 @@
 
     <!-- Add / Edit Barangay Modal -->
     <div id="barangay-modal" class="modal">
-        <div class="modal-content" style="max-width: 520px;">
+        <div class="modal-content" style="max-width: 560px;">
             <div class="modal-header">
                 <h3 id="modal-title" style="margin:0;">Add New Barangay</h3>
                 <span class="close-btn" onclick="closeBarangayModal()">&times;</span>
             </div>
             <form id="barangay-form">
                 <input type="hidden" id="brgy-id">
-                <div class="form-group">
-                    <label>Barangay Name *</label>
-                    <input type="text" id="brgy-name" class="form-control" placeholder="e.g. Carmen, Lapasan, Gusa, Macasandig" required>
+                <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label>Barangay Name *</label>
+                        <input type="text" id="brgy-name" class="form-control" placeholder="e.g. Carmen, Lapasan, Gusa" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Historical Avg (tons/day)</label>
+                        <input type="number" step="0.1" min="0" max="500" id="brgy-historical-tons" class="form-control" placeholder="e.g. 2.0">
+                    </div>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label>Assigned Zone Name</label>
+                        <input type="text" id="brgy-zone-name" class="form-control" placeholder="e.g. Zone 1 - Centro (unique)">
+                    </div>
                     <div class="form-group">
                         <label>Barangay Code</label>
                         <input type="text" id="brgy-code" class="form-control" placeholder="Auto-generated if blank">
                     </div>
-                    <div class="form-group">
-                        <label>City / Municipality</label>
-                        <input type="text" id="brgy-city" class="form-control" value="Cagayan de Oro City">
-                    </div>
                 </div>
                 <div class="form-group">
-                    <label>Corridor / Zone Description</label>
+                    <label>Puroks / Sub-Routes (comma-separated, unique per Barangay)</label>
+                    <input type="text" id="brgy-puroks" class="form-control" placeholder="e.g. Purok 1, Purok 2, Purok 3 (for Carmen multi-route)">
+                </div>
+                <div class="form-group">
+                    <label>City / Municipality</label>
+                    <input type="text" id="brgy-city" class="form-control" value="Cagayan de Oro City">
+                </div>
+                <div class="form-group">
+                    <label>Corridor / Zone Notes</label>
                     <textarea id="brgy-desc" class="form-control" rows="2" placeholder="Street corridors, district, or collection zone notes..."></textarea>
                 </div>
                 <div class="form-group" style="display:flex; align-items:center; gap:8px;">
                     <input type="checkbox" id="brgy-active" checked style="width:auto; accent-color:var(--green-600);">
                     <label for="brgy-active" style="margin:0; cursor:pointer;">Active (available in schedules, routes, vendors, reports &amp; mobile pickers)</label>
                 </div>
+                <div id="brgy-form-error" style="display:none; padding:9px 12px; border-radius:6px; background:#FEE2E2; color:#991B1B; font-size:12.5px; font-weight:600; margin-bottom:10px;"></div>
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
                     <button type="button" class="btn" onclick="closeBarangayModal()" style="width:auto; background:var(--surface-alt); color:var(--text); border:1px solid var(--border); padding:8px 16px;">Cancel</button>
                     <button type="submit" class="btn" id="brgy-submit-btn" style="width:auto; padding:8px 18px;">Save Barangay</button>
@@ -452,7 +467,8 @@
                 if (activeFilter === 'active' && !isActive) return false;
                 if (activeFilter === 'inactive' && isActive) return false;
                 if (query) {
-                    const hay = `${b.name || ''} ${b.code || ''} ${b.city || ''} ${b.description || ''}`.toLowerCase();
+                    const puroksStr = Array.isArray(b.puroks) ? b.puroks.join(' ') : '';
+                    const hay = `${b.name || ''} ${b.code || ''} ${b.city || ''} ${b.zone_name || ''} ${puroksStr} ${b.description || ''}`.toLowerCase();
                     if (!hay.includes(query)) return false;
                 }
                 return true;
@@ -475,6 +491,15 @@
                 const repCnt = Number(b.reports_count || 0);
                 const linkedTotal = vCnt + sCnt + rCnt + repCnt;
 
+                const zoneLabel = b.zone_name ? `<div style="font-weight:700; color:var(--green-800); font-size:12px;">${escapeHtml(b.zone_name)}</div>` : '';
+                const purokList = Array.isArray(b.puroks) ? b.puroks : [];
+                const puroksHtml = purokList.length
+                    ? `<div style="font-size:11px; color:var(--text-muted);">Puroks: ${purokList.map(p => escapeHtml(p)).join(', ')}</div>`
+                    : '';
+                const histTons = b.historical_daily_tons !== null && b.historical_daily_tons !== undefined && b.historical_daily_tons !== ''
+                    ? `<span style="display:inline-block; margin-top:3px; background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; border-radius:999px; padding:1px 7px; font-size:10.5px; font-weight:700;">Hist: ${Number(b.historical_daily_tons).toFixed(1)} t/day</span>`
+                    : '';
+
                 return `
                     <tr>
                         <td><strong>${escapeHtml(b.code || '—')}</strong></td>
@@ -485,7 +510,12 @@
                             </div>
                         </td>
                         <td>${escapeHtml(b.city || 'Cagayan de Oro City')}</td>
-                        <td style="max-width:240px; font-size:12px; color:var(--text-muted);">${escapeHtml(b.description || '—')}</td>
+                        <td style="max-width:260px; font-size:12px; color:var(--text-muted);">
+                            ${zoneLabel}
+                            ${puroksHtml}
+                            ${b.description ? `<div>${escapeHtml(b.description)}</div>` : (!zoneLabel && !puroksHtml ? '—' : '')}
+                            ${histTons}
+                        </td>
                         <td>
                             <div class="bg-linked-pills">
                                 <span class="bg-linked-chip">${vCnt} Vendors</span>
@@ -526,6 +556,8 @@
         function openBarangayModal(editId = null) {
             const modal = document.getElementById('barangay-modal');
             const form = document.getElementById('barangay-form');
+            const errEl = document.getElementById('brgy-form-error');
+            if (errEl) errEl.style.display = 'none';
             form.reset();
             document.getElementById('brgy-id').value = '';
             document.getElementById('brgy-city').value = 'Cagayan de Oro City';
@@ -538,6 +570,9 @@
                 document.getElementById('brgy-id').value = item.id;
                 document.getElementById('brgy-name').value = item.name || '';
                 document.getElementById('brgy-code').value = item.code || '';
+                document.getElementById('brgy-zone-name').value = item.zone_name || '';
+                document.getElementById('brgy-puroks').value = Array.isArray(item.puroks) ? item.puroks.join(', ') : '';
+                document.getElementById('brgy-historical-tons').value = (item.historical_daily_tons !== null && item.historical_daily_tons !== undefined) ? item.historical_daily_tons : '';
                 document.getElementById('brgy-city').value = item.city || 'Cagayan de Oro City';
                 document.getElementById('brgy-desc').value = item.description || '';
                 document.getElementById('brgy-active').checked = item.is_active !== false;
@@ -556,9 +591,54 @@
             e.preventDefault();
             const id = document.getElementById('brgy-id').value;
             const btn = document.getElementById('brgy-submit-btn');
+            const errEl = document.getElementById('brgy-form-error');
+            if (errEl) errEl.style.display = 'none';
+
+            const showErr = (msg) => {
+                if (errEl) {
+                    errEl.textContent = msg;
+                    errEl.style.display = 'block';
+                }
+                if (typeof showToast === 'function') showToast(msg, 'error');
+            };
+
+            const name = document.getElementById('brgy-name').value.trim();
+            const zoneName = document.getElementById('brgy-zone-name').value.trim() || null;
+            const purokRaw = document.getElementById('brgy-puroks').value.trim();
+            const parsedPuroks = purokRaw
+                ? purokRaw.split(',').map(p => p.trim()).filter(Boolean)
+                : [];
+            const histVal = document.getElementById('brgy-historical-tons').value;
+            const historicalTons = histVal !== '' ? parseFloat(histVal) : null;
+
+            // Client-side anti-duplication: duplicate purok entries, duplicate barangay name, duplicate zone name
+            const purokSeen = new Set();
+            for (const p of parsedPuroks) {
+                const key = p.toLowerCase();
+                if (purokSeen.has(key)) {
+                    showErr(`Duplicate Purok detected: "${p}" appears more than once in this Barangay.`);
+                    return;
+                }
+                purokSeen.add(key);
+            }
+
+            if (zoneName) {
+                const dupZone = allBarangays.find(b =>
+                    (!id || Number(b.id) !== Number(id)) &&
+                    String(b.zone_name || '').trim().toLowerCase() === zoneName.toLowerCase()
+                );
+                if (dupZone) {
+                    showErr(`Zone "${zoneName}" is already assigned to ${dupZone.name}. Duplicate zone assignments are blocked.`);
+                    return;
+                }
+            }
+
             const payload = {
-                name: document.getElementById('brgy-name').value.trim(),
+                name,
                 code: document.getElementById('brgy-code').value.trim() || null,
+                zone_name: zoneName,
+                puroks: parsedPuroks.length ? parsedPuroks : null,
+                historical_daily_tons: Number.isFinite(historicalTons) ? historicalTons : null,
                 city: document.getElementById('brgy-city').value.trim() || 'Cagayan de Oro City',
                 description: document.getElementById('brgy-desc').value.trim() || null,
                 is_active: document.getElementById('brgy-active').checked,
@@ -578,7 +658,7 @@
                 }
                 await loadBarangays(true);
             } catch (err) {
-                if (typeof showToast === 'function') showToast(err.message || 'Failed to save barangay.', 'error');
+                showErr(err.message || 'Failed to save barangay.');
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Save Barangay';

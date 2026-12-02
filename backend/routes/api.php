@@ -167,11 +167,14 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
 
     // Fleet Administration
     Route::get('/contractors', [ContractorController::class, 'index']);
+    Route::get('/trucks/weights', [TruckController::class, 'listWeights']);
     Route::post('/trucks', [TruckController::class, 'store']);
     Route::put('/trucks/{id}', [TruckController::class, 'update']);
     Route::put('/trucks/{id}/status', [TruckController::class, 'updateStatus']);
     Route::post('/trucks/weights', [TruckController::class, 'storeWeight']);
     Route::post('/trucks/{id}/weights', [TruckController::class, 'storeWeight']);
+    Route::put('/trucks/weights/{logId}', [TruckController::class, 'updateWeight']);
+    Route::delete('/trucks/weights/{logId}', [TruckController::class, 'destroyWeight']);
     Route::post('/trucks/{id}/complete-collection', [TruckController::class, 'completeDriverCollection']);
     Route::delete('/trucks/{id}', [TruckController::class, 'destroy']);
 
@@ -182,6 +185,7 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     Route::put('/collection-routes/{id}', [CollectionRouteController::class, 'update']);
     Route::post('/collection-routes/{id}/reschedule', [CollectionRouteController::class, 'reschedule']);
     Route::post('/collection-routes/{id}/reassign-driver', [CollectionRouteController::class, 'reassignDriver']);
+    Route::post('/collection-routes/{id}/dispatch-next-cycle', [CollectionRouteController::class, 'dispatchNextCycle']);
     Route::delete('/collection-routes/{id}', [CollectionRouteController::class, 'destroy']);
     Route::get('/admin/collection-logs', [CollectionLogController::class, 'index']);
     Route::put('/admin/collection-logs/{id}/verify', [CollectionLogController::class, 'verify']);
@@ -249,6 +253,8 @@ Route::middleware(['auth:sanctum', 'role:driver,super_admin,admin,barangay_admin
     Route::put('/driver/collection-routes/{id}', [CollectionRouteController::class, 'update']);
     Route::post('/collection-routes/{id}/progress', [CollectionRouteController::class, 'progress']);
     Route::patch('/collection-routes/{id}/progress', [CollectionRouteController::class, 'progress']);
+    Route::post('/collection-routes/{id}/scan-qr', [CollectionRouteController::class, 'scanQr']);
+    Route::post('/collection-routes/{id}/emergency', [CollectionRouteController::class, 'reportEmergency']);
 
     Route::get('/driver/collection-logs', [CollectionLogController::class, 'index']);
     Route::post('/driver/collection-logs', [CollectionLogController::class, 'store']);
