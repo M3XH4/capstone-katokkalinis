@@ -102,11 +102,25 @@ class Barangay1to40Seeder extends Seeder
             $num = "TRK-0" . $t;
             $type = $t % 2 === 0 ? "Compactor Truck" : "Rear-Loader Compactor";
 
+            $existingTruck = DB::table('trucks')->where('plate_number', $plate)->first();
+            $assignedDriverId = null;
+            if ($t === 1 && $driverId) {
+                $driverAlreadyTaken = DB::table('trucks')
+                    ->where('driver_id', $driverId)
+                    ->where('plate_number', '!=', $plate)
+                    ->exists();
+                if (!$driverAlreadyTaken) {
+                    $assignedDriverId = $driverId;
+                }
+            } elseif ($existingTruck) {
+                $assignedDriverId = $existingTruck->driver_id;
+            }
+
             DB::table('trucks')->updateOrInsert(
                 ['plate_number' => $plate],
                 [
                     'truck_number' => $num,
-                    'driver_id' => $driverId,
+                    'driver_id' => $assignedDriverId,
                     'truck_type' => $type,
                     'status' => 'available',
                     'created_at' => now(),
