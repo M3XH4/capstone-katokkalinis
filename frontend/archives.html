@@ -322,8 +322,8 @@
                 tbody.innerHTML = data.map(item => {
                     const imgUrl = resolveMediaUrl(item.image_url || item.image);
                     const evidenceHtml = imgUrl ? `
-                        <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--green-700);font-weight:600;font-size:12px;">
-                            <img src="${escapeHtml(imgUrl)}" alt="Photo" style="width:28px;height:28px;border-radius:4px;object-fit:cover;border:1px solid var(--border);" onerror="this.style.display='none'">
+                        <a href="${imgUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--green-700);font-weight:600;font-size:12px;">
+                            <img src="${imgUrl}" alt="Photo" style="width:28px;height:28px;border-radius:4px;object-fit:cover;border:1px solid var(--border);" onerror="this.style.display='none'">
                             View Photo
                         </a>
                     ` : '<span style="color:var(--text-muted);font-size:12px;">None</span>';

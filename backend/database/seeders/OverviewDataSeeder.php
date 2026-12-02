@@ -172,9 +172,9 @@ class OverviewDataSeeder extends Seeder
 
         // 7. Vendor Inspections (Different score brackets for compliance summary)
         Inspection::updateOrCreate(
-            ['vendor_id' => $v1->id, 'inspector_id' => $inspector1->id],
+            ['vendor_id' => $v1->id, 'inspected_at' => $today->copy()->subDays(2)->toDateString()],
             [
-                'inspected_at' => $today->copy()->subDays(2)->startOfDay(),
+                'inspector_id' => $inspector1->id,
                 'hygiene_system' => 95,
                 'condition_of_premises' => 90,
                 'total_score' => 92, // Excellent (>= 80)
@@ -186,9 +186,9 @@ class OverviewDataSeeder extends Seeder
         );
 
         Inspection::updateOrCreate(
-            ['vendor_id' => $v2->id, 'inspector_id' => $inspector2->id],
+            ['vendor_id' => $v2->id, 'inspected_at' => $today->copy()->subDays(1)->toDateString()],
             [
-                'inspected_at' => $today->copy()->subDays(1)->startOfDay(),
+                'inspector_id' => $inspector2->id,
                 'hygiene_system' => 85,
                 'condition_of_premises' => 80,
                 'total_score' => 82, // Excellent (>= 80)
@@ -200,9 +200,9 @@ class OverviewDataSeeder extends Seeder
         );
 
         Inspection::updateOrCreate(
-            ['vendor_id' => $v3->id, 'inspector_id' => $inspector1->id],
+            ['vendor_id' => $v3->id, 'inspected_at' => $today->copy()->subDays(3)->toDateString()],
             [
-                'inspected_at' => $today->copy()->subDays(3)->startOfDay(),
+                'inspector_id' => $inspector1->id,
                 'hygiene_system' => 70,
                 'condition_of_premises' => 65,
                 'total_score' => 68, // Needs Attention (60-79)
@@ -214,9 +214,9 @@ class OverviewDataSeeder extends Seeder
         );
 
         Inspection::updateOrCreate(
-            ['vendor_id' => $v4->id, 'inspector_id' => $inspector2->id],
+            ['vendor_id' => $v4->id, 'inspected_at' => $today->copy()->subDays(4)->toDateString()],
             [
-                'inspected_at' => $today->copy()->subDays(4)->startOfDay(),
+                'inspector_id' => $inspector2->id,
                 'hygiene_system' => 50,
                 'condition_of_premises' => 45,
                 'total_score' => 48, // Non-compliant (< 60)
@@ -228,9 +228,9 @@ class OverviewDataSeeder extends Seeder
         );
 
         Inspection::updateOrCreate(
-            ['vendor_id' => $v5->id, 'inspector_id' => $inspector1->id],
+            ['vendor_id' => $v5->id, 'inspected_at' => $today->copy()->toDateString()],
             [
-                'inspected_at' => $today->copy()->startOfDay(),
+                'inspector_id' => $inspector1->id,
                 'hygiene_system' => 88,
                 'condition_of_premises' => 84,
                 'total_score' => 86, // Excellent (>= 80)

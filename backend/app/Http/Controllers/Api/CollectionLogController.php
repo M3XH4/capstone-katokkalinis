@@ -7,7 +7,6 @@ use App\Models\ActivityLog;
 use App\Models\Barangay;
 use App\Models\CollectionLog;
 use App\Models\CollectionLogAudit;
-use App\Models\CollectionLogVerification;
 use App\Models\CollectionRoute;
 use App\Models\Notification;
 use App\Models\Truck;
@@ -263,7 +262,6 @@ class CollectionLogController extends Controller
                 'truck:id,truck_number,plate_number,truck_type,operating_zone',
                 'audits',
                 'pileupReport:id,collection_log_id,incident_code,location_zone,estimated_tonnage,waste_volume_m3',
-                'verification.verifier:id,name',
             ])
             ->orderBy('id', 'desc');
 
@@ -301,45 +299,6 @@ class CollectionLogController extends Controller
                 'total' => $logs->total(),
                 'per_page' => $logs->perPage(),
             ],
-        ]);
-    }
-
-    /**
-     * Verify or flag a driver-submitted collection log (Super Admin / Admin).
-     */
-    public function verify(Request $request, int $id): JsonResponse
-    {
-        $log = CollectionLog::findOrFail($id);
-
-        $validated = $request->validate([
-            'status' => 'required|in:pending,verified,flagged',
-            'flagged_reason' => 'nullable|string|max:255',
-            'notes' => 'nullable|string|max:1000',
-        ]);
-
-        $verification = CollectionLogVerification::updateOrCreate(
-            ['collection_log_id' => $log->id],
-            [
-                'status' => $validated['status'],
-                'verified_by' => $request->user()?->id,
-                'verified_at' => now(),
-                'flagged_reason' => $validated['status'] === 'flagged' ? ($validated['flagged_reason'] ?? 'Weight discrepancy requires review') : null,
-                'notes' => $validated['notes'] ?? null,
-            ]
-        );
-
-        $verification->load('verifier:id,name');
-
-        ActivityLog::record(
-            'collection_log_' . $validated['status'],
-            "Marked collection log #{$log->id} ({$log->barangay_name}) as {$validated['status']}",
-            $verification
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Collection log verification updated.',
-            'data' => $verification,
         ]);
     }
 

@@ -5,119 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Collection Schedule - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <style>
-        /* Batch 2: Interactive Route Map & Redesigned Scheduling Form */
-        .route-map-wrapper {
-            position: relative;
-            width: 100%;
-            height: 320px;
-            border-radius: 10px;
-            overflow: hidden;
-            border: 1px solid var(--border);
-            background: #f1f5f9;
-        }
-        #route-leaflet-map {
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-        }
-        .route-readonly-input {
-            background: var(--surface-alt) !important;
-            color: var(--text) !important;
-            font-weight: 700;
-            cursor: default;
-        }
-        .schedule-mode-fieldset {
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 8px 12px 10px;
-            margin: 0;
-            background: var(--surface-alt);
-        }
-        .schedule-mode-fieldset legend {
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text);
-            padding: 0 6px;
-        }
-        .schedule-mode-options {
-            display: flex;
-            gap: 16px;
-            flex-wrap: wrap;
-            margin-top: 4px;
-        }
-        .schedule-mode-option {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            margin: 0;
-        }
-        .schedule-mode-option input[type="radio"] {
-            accent-color: #15803d;
-            width: 16px;
-            height: 16px;
-            margin: 0;
-        }
-        .route-info-banner {
-            padding: 8px 11px;
-            border-radius: 8px;
-            font-size: 12px;
-            line-height: 1.4;
-        }
-        .route-info-banner.warning {
-            background: #FEF3C7;
-            border: 1px solid #F59E0B;
-            color: #92400E;
-        }
-        .route-info-banner.info {
-            background: #EFF6FF;
-            border: 1px solid #BFDBFE;
-            color: #1E40AF;
-        }
-        .route-info-banner.success {
-            background: #F0FDF4;
-            border: 1px solid #BBF7D0;
-            color: #166534;
-        }
-        .route-map-stops-chips {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-top: 6px;
-        }
-        .route-stop-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 9px;
-            border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 600;
-            background: #ECFDF5;
-            border: 1px solid #A7F3D0;
-            color: #065F46;
-        }
-        .route-stop-chip button {
-            background: none;
-            border: none;
-            color: #DC2626;
-            font-weight: 800;
-            cursor: pointer;
-            padding: 0 2px;
-            line-height: 1;
-        }
-        #route-form :is(select, input, textarea):focus-visible {
-            outline: 3px solid #15803d;
-            outline-offset: 2px;
-        }
-        #route-form :is(select, input, textarea):user-invalid {
-            border-color: #DC2626;
-        }
         /* Scoped styles for Collection Calendar & Recent Reports */
 
         /* Compact, evenly aligned Schedule KPI cards & consistent vertical gaps */
@@ -1176,152 +1064,215 @@
         </main>
     </div>
 
-    <!-- Create / Edit Collection Schedule Modal (Batch 2 Redesigned Interface) -->
-    <div id="route-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="route-modal-title">
-        <div class="modal-content" style="max-width: 1060px; max-height: 92vh; overflow-y: auto;">
+    <!-- Create Dispatch & Decision Support Modal (Website Admin 2-Column DSS Builder) -->
+    <div id="route-modal" class="modal">
+        <div class="modal-content" style="max-width: 1020px; max-height: 92vh; overflow-y: auto;">
             <div class="modal-header">
                 <div>
-                    <h3 id="route-modal-title" style="margin:0;">Create Collection Schedule</h3>
-                    <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Select a barangay, collection date &amp; time, and vehicle &mdash; route map, distance, estimated duration, and vehicle capacity update automatically.</div>
+                    <h3 id="route-modal-title" style="margin:0;">Create Dispatch</h3>
+                    <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Select barangay, purok, and schedule &mdash; the DSS ranks trucks from historical collection records before you confirm.</div>
                 </div>
-                <button type="button" class="close-btn" aria-label="Close modal" onclick="closeRouteModal()" style="background:none; border:none; cursor:pointer;">&times;</button>
+                <span class="close-btn" onclick="closeRouteModal()">&times;</span>
             </div>
-            <form id="route-form" aria-labelledby="route-modal-title" method="POST" onsubmit="handleSaveCollectionRoute(event)" style="margin-top: 12px;">
-                <input type="hidden" id="route-id" name="id">
-                <input type="hidden" id="route-parent-id" name="parent_route_id">
-                <input type="hidden" id="route-cycle-number" name="cycle_number" value="1">
-                <input type="hidden" id="route-distance-km-val" name="distance_km" value="">
-                <input type="hidden" id="route-duration-mins-val" name="estimated_duration_minutes" value="">
+            <form id="route-form" onsubmit="handleSaveCollectionRoute(event)" style="margin-top: 12px;">
+                <input type="hidden" id="route-id">
+                <input type="hidden" id="route-parent-id">
+                <input type="hidden" id="route-cycle-number" value="1">
 
                 <div class="dss-create-grid">
-                    <!-- LEFT COLUMN: Barangay, Schedule Date/Time, Vehicle & Automatic Capacity -->
-                    <div class="dss-panel" style="display:flex; flex-direction:column; gap:12px;">
-                        <h4 style="margin:0; font-size:14px;">Collection Schedule Details</h4>
+                    <!-- LEFT COLUMN: Dispatch Details & Anti-Duplication Validation -->
+                    <div class="dss-panel" style="display:flex; flex-direction:column; gap:10px;">
+                        <h4 style="margin:0 0 4px; font-size:14px;">Dispatch details</h4>
 
-                        <!-- 1. Select Barangay -->
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label for="route-barangay-id">Select Barangay <span aria-hidden="true">*</span></label>
-                            <select id="route-barangay-id" name="barangay_id" class="form-control" required aria-describedby="route-barangay-help" onchange="handleRouteBarangayChange()">
-                                <option value="">-- Select Barangay --</option>
-                            </select>
-                            <div id="route-barangay-help" style="font-size:11.5px; color:var(--text-muted); margin-top:3px;">
-                                Loaded from database barangay records. Changing barangay updates the route map and default schedule.
+                        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px;">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Route / Schedule Name *</label>
+                                <input type="text" id="route-name" class="form-control" placeholder="e.g. Barangay Carmen - Route A" value="Route A" required>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Route Status *</label>
+                                <select id="route-status" class="form-control" required>
+                                    <option value="scheduled">Scheduled</option>
+                                    <option value="ongoing">Ongoing (On Route)</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="delayed">Delayed</option>
+                                </select>
                             </div>
                         </div>
 
-                        <!-- 2. Collection Scheduling Controls (Replaces Route Status) -->
-                        <fieldset class="schedule-mode-fieldset">
-                            <legend>Schedule Option</legend>
-                            <div class="schedule-mode-options">
-                                <label class="schedule-mode-option" for="schedule-mode-default">
-                                    <input type="radio" id="schedule-mode-default" name="schedule_mode" value="default" onchange="handleScheduleModeChange()">
-                                    <span>Use Default Schedule</span>
-                                </label>
-                                <label class="schedule-mode-option" for="schedule-mode-custom">
-                                    <input type="radio" id="schedule-mode-custom" name="schedule_mode" value="custom" checked onchange="handleScheduleModeChange()">
-                                    <span>Custom Date &amp; Time</span>
-                                </label>
+                        <!-- Barangay + Zone + Purok Ordered Stops -->
+                        <div style="background: var(--surface-alt); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+                                <label style="margin: 0; font-weight: 700; color: var(--green-800); font-size:12.5px;">Barangay, Zone &amp; Purok Stops *</label>
+                                <span style="font-size: 11px; color: var(--text-muted);">Historical tons summed across stops</span>
                             </div>
-                            <div id="route-default-schedule-info" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;" aria-live="polite">
-                                Select a barangay to check its standard collection schedule.
+                            <div id="route-stops-list" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;"></div>
+                            <div style="display: grid; grid-template-columns: 1.2fr 0.9fr 0.9fr auto; gap: 6px; align-items: center;">
+                                <select id="route-add-barangay-select" class="form-control" style="font-size:12px;">
+                                    <option value="">-- Barangay --</option>
+                                </select>
+                                <input type="text" id="route-add-stop-zone" class="form-control" style="font-size:12px;" placeholder="Zone (opt)">
+                                <input type="text" id="route-add-stop-purok" class="form-control" style="font-size:12px;" placeholder="Purok (opt)">
+                                <button type="button" class="btn" style="width: auto; background: #15803d; padding: 0 12px; height:36px; font-size:12px;" onclick="addStopToRouteModal()">+ Add</button>
                             </div>
-                        </fieldset>
+                            <div style="display:flex; gap:6px; margin-top:6px;">
+                                <input type="text" id="route-add-custom-stop" class="form-control" style="flex:1; font-size:12px;" placeholder="Or type custom stop location...">
+                                <button type="button" class="btn" style="width: auto; background: var(--surface); color: var(--green-700); border: 1px solid var(--green-600); padding: 0 10px; font-size:12px;" onclick="quickAddNewBarangayFromSchedule('route')">+ New Barangay</button>
+                            </div>
+                        </div>
 
+                        <!-- Final Destination (Sanitary Landfill vs Centralized MRF) -->
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                             <div class="form-group" style="margin-bottom:0;">
-                                <label for="route-date">Collection Date <span aria-hidden="true">*</span></label>
-                                <input type="date" id="route-date" name="collection_date" class="form-control" required onchange="handleCustomScheduleEdit()">
+                                <label>Final Destination *</label>
+                                <select id="route-destination-type" class="form-control" onchange="syncDestinationFromType()">
+                                    <option value="sanitary_landfill">Sanitary Landfill (Pagalungan)</option>
+                                    <option value="mrf">Centralized MRF (Dagong Zayas)</option>
+                                </select>
                             </div>
                             <div class="form-group" style="margin-bottom:0;">
-                                <label for="route-start-time">Collection Time <span aria-hidden="true">*</span></label>
-                                <input type="time" id="route-start-time" name="start_time" class="form-control" value="06:00" required onchange="handleCustomScheduleEdit()">
+                                <label>Start Location *</label>
+                                <input type="text" id="route-start-location" class="form-control" value="CLENRO Central Depot" required oninput="recalculateRouteModalPreview()">
+                            </div>
+                        </div>
+                        <input type="hidden" id="route-end-location" value="Pagalungan Sanitary Landfill Facility">
+                        <div style="font-size:11px; color:var(--text-muted); margin-top:-4px;">
+                            Every route must end at a verified disposal point &mdash; trip cannot close without net tonnage verification.
+                        </div>
+
+                        <!-- Collection Date, Start Time, Expected Volume & Crew Members -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Collection Date *</label>
+                                <input type="date" id="route-date" class="form-control" required onchange="recalculateRouteModalPreview(); refreshCreateDispatchDss();">
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Start Time *</label>
+                                <input type="time" id="route-start-time" class="form-control" value="06:00" required oninput="recalculateRouteModalPreview()">
                             </div>
                         </div>
 
-                        <!-- Fleet & Driver Pool Summary -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Expected (t)</label>
+                                <input type="number" id="route-expected-tons" class="form-control" step="0.1" min="0.5" value="5.8" oninput="refreshCreateDispatchDss()">
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Crew</label>
+                                <input type="number" id="route-crew-size" class="form-control" min="1" max="15" value="3">
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Travel (m)</label>
+                                <input type="number" id="route-travel-mins" class="form-control" min="10" max="720" step="5" value="90" required oninput="recalculateRouteModalPreview()">
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Stop (m)</label>
+                                <input type="number" id="route-stop-mins" class="form-control" min="5" max="240" step="5" value="20" required oninput="updateAllStopsDurationInModal(this.value)">
+                            </div>
+                        </div>
+
+                        <!-- Decoupled Fleet & Driver Pool Summary -->
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:7px 10px; border-radius:8px; background:#f0fdf4; border:1px solid #bbf7d0; font-size:11.5px; color:#166534;">
-                            <span><strong>Fleet &amp; Driver Availability</strong></span>
-                            <span id="schedule-pool-counts" style="font-weight:800;">0 Vehicles Ready &bull; 0 Drivers Ready</span>
+                            <span><strong>Decoupled Fleet &amp; Driver Pools:</strong> Select any available truck and pair with any on-duty driver.</span>
+                            <span id="schedule-pool-counts" style="font-weight:800;">0 Trucks Ready &bull; 0 Drivers Ready</span>
                         </div>
 
-                        <!-- 4. Select Vehicle -->
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label for="route-truck-id">Select Vehicle <span aria-hidden="true">*</span></label>
-                            <select id="route-truck-id" name="truck_id" class="form-control" required onchange="handleRouteVehicleChange()">
-                                <option value="">-- Select Available Vehicle --</option>
-                            </select>
-                        </div>
-
-                        <!-- 5. Vehicle Maximum Capacity (Automatic, Read-Only) -->
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label for="route-vehicle-capacity">Vehicle Maximum Capacity (Automatic)</label>
-                            <input type="text" id="route-vehicle-capacity" name="vehicle_max_capacity" class="form-control route-readonly-input" readonly value="Select a vehicle to view capacity" aria-describedby="route-capacity-note">
-                            <div id="route-capacity-note" style="font-size:11.5px; color:var(--text-muted); margin-top:3px;" aria-live="polite">
-                                Automatically retrieved from the database based on the selected vehicle type.
+                        <!-- Truck & Driver Selection (Decoupled) -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Selected Truck (Fleet Pool) *</label>
+                                <select id="route-truck-id" class="form-control" required onchange="syncDriverFromSelectedTruck()">
+                                    <option value="">-- Select Available Truck --</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Assign Driver (Driver Pool) *</label>
+                                <select id="route-driver-id" class="form-control" required>
+                                    <option value="">-- Select Available Driver --</option>
+                                </select>
                             </div>
                         </div>
+                        <div style="font-size:11px; color:var(--text-muted); margin-top:-4px;">
+                            Trucks and drivers are managed independently. Units or drivers already on an active trip are blocked.
+                        </div>
 
-                        <!-- Assign Driver -->
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label for="route-driver-id">Assign Driver <span aria-hidden="true">*</span></label>
-                            <select id="route-driver-id" name="assigned_personnel_id" class="form-control" required>
-                                <option value="">-- Select Available Driver --</option>
-                            </select>
+                        <div id="dss-stop-summary-card" style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:12px;">
+                            <strong>Historical Route Summary:</strong> Evaluating selected stops...
                         </div>
 
                         <div class="form-group" style="margin-bottom:0;">
-                            <label for="route-notes">Schedule Notes (Optional)</label>
-                            <textarea id="route-notes" name="notes" class="form-control" rows="2" placeholder="Optional dispatch remarks..."></textarea>
+                            <label>Route Notes / Instructions</label>
+                            <textarea id="route-notes" class="form-control" rows="2" placeholder="Optional dispatch remarks or Cycle 2 reason..."></textarea>
                         </div>
                     </div>
 
-                    <!-- RIGHT COLUMN: 6. Interactive Barangay Route Map, 7. Route Distance, 8. Estimated Duration -->
-                    <div class="dss-panel" style="display:flex; flex-direction:column; gap:12px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                            <h4 style="margin:0; font-size:14px;">Interactive Barangay Route Map</h4>
-                            <span id="route-map-osrm-badge" class="exec-tag green" style="font-size:11px;">OSM + OSRM Routing</span>
-                        </div>
-
-                        <div id="route-map-alert" class="route-info-banner info" aria-live="polite">
-                            Select a barangay to load its database coordinates and generate a default collection route.
-                        </div>
-
-                        <div class="route-map-wrapper">
-                            <div id="route-leaflet-map" aria-label="Interactive barangay collection route map"></div>
-                        </div>
-
-                        <div>
-                            <div style="font-size:11.5px; font-weight:700; color:var(--text-muted); margin-bottom:4px;">
-                                Active Collection Stops on Map (click neighboring barangay markers to add/remove stops)
+                    <!-- RIGHT COLUMN: DSS Truck Recommendation & Alternative Trucks -->
+                    <div style="display:flex; flex-direction:column; gap:12px;">
+                        <div class="dss-panel">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <h4 style="margin:0; font-size:14px;">DSS truck recommendation</h4>
+                                <span id="dss-rec-records-pill" class="exec-tag green">0 historical records</span>
                             </div>
-                            <div id="route-map-stops-chips" class="route-map-stops-chips">
-                                <span style="font-size:12px; color:var(--text-muted);">No barangay selected yet.</span>
+
+                            <div class="dss-rec-card" id="dss-recommended-card">
+                                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
+                                    <div>
+                                        <div style="font-size:10px; font-weight:800; color:#15803d; letter-spacing:0.5px;">RECOMMENDED TRUCK</div>
+                                        <div style="font-size:18px; font-weight:800; color:var(--text);" id="dss-rec-truck-plate">--</div>
+                                        <div style="font-size:12px; color:var(--text-muted);" id="dss-rec-truck-meta">Waiting for route stops...</div>
+                                    </div>
+                                    <div style="text-align:right;">
+                                        <div style="font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">EXPECTED VOLUME</div>
+                                        <div style="font-size:20px; font-weight:800; color:var(--text);" id="dss-rec-expected-tons">0.0 t</div>
+                                        <div style="font-size:11.5px; font-weight:700; color:#15803d;" id="dss-rec-util-label">0% utilization</div>
+                                    </div>
+                                </div>
+                                <div class="dss-cap-bar-bg">
+                                    <div class="dss-cap-bar-fill" id="dss-rec-util-bar" style="width:0%;"></div>
+                                </div>
+                            </div>
+
+                            <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Historical basis</div>
+                            <ul id="dss-historical-basis-list" style="margin:0 0 10px; padding-left:18px; font-size:12px; color:var(--text-muted); display:flex; flex-direction:column; gap:4px;">
+                                <li>Select barangays to compute daily expected volume and best truck fit.</li>
+                            </ul>
+
+                            <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:9px 11px;">
+                                <div style="font-size:11.5px; font-weight:700; margin-bottom:2px;">Why this truck</div>
+                                <div id="dss-why-this-truck" style="font-size:12px; color:var(--text-muted);">--</div>
                             </div>
                         </div>
 
-                        <!-- 7. Route Distance (Automatic) & 8. Estimated Duration (Automatic) -->
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label for="route-distance-display">Route Distance (Automatic)</label>
-                                <input type="text" id="route-distance-display" class="form-control route-readonly-input" readonly value="--" aria-live="polite">
-                            </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label for="route-duration-display">Estimated Duration (Automatic)</label>
-                                <input type="text" id="route-duration-display" class="form-control route-readonly-input" readonly value="--" aria-live="polite">
+                        <div class="dss-panel">
+                            <h4 style="margin:0 0 8px; font-size:14px;">Alternative trucks</h4>
+                            <div id="dss-alternative-trucks-list" style="display:flex; flex-direction:column; gap:7px; max-height:220px; overflow-y:auto;">
+                                <div style="font-size:12px; color:var(--text-muted);">Loading ranked fleet units...</div>
                             </div>
                         </div>
 
-                        <div id="route-eta-summary" style="font-size:12px; color:var(--text-muted); background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:8px 11px;" aria-live="polite">
-                            Distance and estimated duration are calculated automatically by OSRM from the road route.
+                        <!-- Live Arrival Calculation Preview -->
+                        <div id="route-live-preview-box" style="background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                                <strong style="color: var(--green-700); font-size: 11.5px; text-transform: uppercase;">Calculated Arrival (Asia/Manila)</strong>
+                                <span id="preview-midnight-badge" style="display:none; background:#FEF3C7; color:#92400E; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:999px;">+1 day</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size:11.5px; margin-bottom: 6px;">
+                                <div><span style="color:var(--text-muted);">Start:</span> <strong id="preview-start-time">6:00 AM</strong></div>
+                                <div><span style="color:var(--text-muted);">Travel:</span> <strong id="preview-travel-duration">1h 30m</strong></div>
+                                <div><span style="color:var(--text-muted);">Stops:</span> <strong id="preview-collection-duration">1h</strong></div>
+                                <div><span style="color:var(--text-muted);">ETA:</span> <strong id="preview-arrival-time" style="color:var(--green-700);">8:30 AM</strong></div>
+                            </div>
+                            <div id="preview-total-duration" style="display:none;"></div>
+                            <div id="preview-timeline-steps" style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--text-muted); max-height:90px; overflow-y:auto;"></div>
                         </div>
                     </div>
                 </div>
 
-                <div id="route-form-error" role="alert" aria-live="assertive" style="display:none; padding:10px; border-radius:6px; background:#FEE2E2; color:#991B1B; font-size:12.5px; font-weight:600; margin:12px 0;"></div>
+                <div id="route-form-error" style="display:none; padding:10px; border-radius:6px; background:#FEE2E2; color:#991B1B; font-size:12.5px; font-weight:600; margin:12px 0;"></div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; border-top:1px solid var(--border); padding-top:12px;">
                     <button type="button" class="btn" style="width: auto; background: var(--surface-alt); color: var(--text); border:1px solid var(--border);" onclick="closeRouteModal()">Cancel</button>
-                    <button type="submit" id="route-save-btn" class="btn" style="width: auto; background: #15803d; font-weight:700;">Save Collection Schedule</button>
+                    <button type="submit" id="route-save-btn" class="btn" style="width: auto; background: #15803d; font-weight:700;">Confirm &amp; Dispatch Route</button>
                 </div>
             </form>
         </div>
@@ -2221,164 +2172,246 @@
             };
         }
 
-        let routeBarangays = [];
-        let routeLeafletMap = null;
-        let routeMapMarkersLayer = null;
-        let routeMapNeighborsLayer = null;
-        let routeMapPolylineLayer = null;
-        let osrmAbortController = null;
-        const osrmRouteCache = new Map();
-        let currentOsrmDistanceKm = null;
-        let currentOsrmDurationMins = null;
-        let editingRouteOriginalStatus = 'scheduled';
-
-        async function loadRouteFormOptions(editingRouteId = null) {
+        async function loadRouteFormOptions() {
             try {
                 const res = await apiRequest('/collection-routes/options', 'GET', null, { fresh: true });
                 if (res && res.success) {
-                    routeVehicles = Array.isArray(res.vehicles) ? res.vehicles : [];
-                    routePersonnel = Array.isArray(res.personnel) ? res.personnel : [];
-                    routeBarangays = Array.isArray(res.barangays) ? res.barangays : [];
+                    routeVehicles = res.vehicles || [];
+                    routePersonnel = res.personnel || [];
                 }
             } catch (e) {
-                routeVehicles = [];
-                routePersonnel = [];
-                routeBarangays = [];
+                routeVehicles = [
+                    { id: 3, truck_number: 'TRK-01', plate_number: 'KAL-101', driver_id: 9, driver_name: 'Juan Driver', label: 'TRK-01 (KAL-101)' },
+                    { id: 4, truck_number: 'TRK-02', plate_number: 'KAL-102', driver_id: 10, driver_name: 'Ramon Bautista', label: 'TRK-02 (KAL-102)' },
+                    { id: 5, truck_number: 'TRK-03', plate_number: 'KAL-103', driver_id: 9, driver_name: 'Juan Driver', label: 'TRK-03 (KAL-103)' },
+                    { id: 6, truck_number: 'TRK-04', plate_number: 'KAL-104', driver_id: 11, driver_name: 'Carlos Mendoza', label: 'TRK-04 (KAL-104)' }
+                ];
+                routePersonnel = [
+                    { id: 9, name: 'Juan Driver', email: 'driver@katokkalinis.com' },
+                    { id: 10, name: 'Ramon Bautista', email: 'ramon@katokkalinis.com' },
+                    { id: 11, name: 'Carlos Mendoza', email: 'carlos@katokkalinis.com' },
+                    { id: 12, name: 'Nestor Cabunoc', email: 'nestor.driver@katokkalinis.com' },
+                    { id: 13, name: 'Pedro Santos', email: 'pedro@katokkalinis.com' }
+                ];
+            }
+            if (!routePersonnel.length) {
+                routePersonnel = [
+                    { id: 9, name: 'Juan Driver', email: 'driver@katokkalinis.com' },
+                    { id: 10, name: 'Ramon Bautista', email: 'ramon@katokkalinis.com' },
+                    { id: 11, name: 'Carlos Mendoza', email: 'carlos@katokkalinis.com' },
+                    { id: 12, name: 'Nestor Cabunoc', email: 'nestor.driver@katokkalinis.com' },
+                    { id: 13, name: 'Pedro Santos', email: 'pedro@katokkalinis.com' }
+                ];
             }
 
-            if (!routeBarangays.length) {
-                try {
-                    if (!barangays || !barangays.length) {
-                        await loadBarangays(true);
-                    }
-                    routeBarangays = (barangays || []).map(b => ({
-                        id: b.id,
-                        name: b.name,
-                        code: b.code || null,
-                        city: b.city || 'Cagayan de Oro City',
-                        zone_name: b.zone_name || null,
-                        puroks: Array.isArray(b.puroks) ? b.puroks : [],
-                        latitude: b.latitude != null ? Number(b.latitude) : null,
-                        longitude: b.longitude != null ? Number(b.longitude) : null,
-                        has_coordinates: b.latitude != null && b.longitude != null,
-                        description: b.description || '',
-                        default_schedule: null
-                    }));
-                } catch (e) {
-                    routeBarangays = [];
+            renderRouteSelectOptions(null);
+
+            const stopBrgySelect = document.getElementById('route-add-barangay-select');
+            if (stopBrgySelect) {
+                if (!barangays || !barangays.length) {
+                    await loadBarangays();
                 }
-            }
-
-            populateRouteBarangaySelect();
-            renderRouteSelectOptions(editingRouteId);
-        }
-
-        function populateRouteBarangaySelect() {
-            const select = document.getElementById('route-barangay-id');
-            if (!select) return;
-            const prev = select.value;
-            select.innerHTML = '<option value="">-- Select Barangay --</option>';
-            (routeBarangays || []).forEach(b => {
-                const opt = document.createElement('option');
-                opt.value = String(b.id);
-                const coordTag = b.has_coordinates ? '' : ' [Missing GPS Coordinates]';
-                opt.textContent = `${b.name}${coordTag}`;
-                select.appendChild(opt);
-            });
-            if (prev && Array.from(select.options).some(o => o.value === prev)) {
-                select.value = prev;
+                stopBrgySelect.innerHTML = '<option value="">-- Select Barangay Stop --</option>';
+                const list = (barangays && barangays.length)
+                    ? barangays.map(b => b.name)
+                    : Array.from({ length: 40 }, (_, i) => `Barangay ${i + 1}`);
+                list.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    stopBrgySelect.appendChild(opt);
+                });
             }
         }
 
-        function getSelectedRouteBarangay() {
-            const brgyId = document.getElementById('route-barangay-id')?.value;
-            if (!brgyId) return null;
-            return (routeBarangays || []).find(b => String(b.id) === String(brgyId)) || null;
-        }
-
-        function handleScheduleModeChange() {
-            const modeDefault = document.getElementById('schedule-mode-default');
-            const brgy = getSelectedRouteBarangay();
-            const infoEl = document.getElementById('route-default-schedule-info');
-            const dateInput = document.getElementById('route-date');
-            const timeInput = document.getElementById('route-start-time');
-
-            if (modeDefault && modeDefault.checked) {
-                if (brgy && brgy.default_schedule) {
-                    const ds = brgy.default_schedule;
-                    const todayYmd = getManilaTodayYmd();
-                    if (dateInput) dateInput.value = (ds.date && ds.date >= todayYmd) ? ds.date : todayYmd;
-                    if (timeInput && ds.pickup_time) timeInput.value = ds.pickup_time.substring(0, 5);
-                    if (infoEl) {
-                        infoEl.textContent = `Using standard schedule for ${brgy.name}: ${ds.day || 'Scheduled'} at ${ds.pickup_time || '06:00'}${ds.schedule_type ? ' (' + ds.schedule_type + ')' : ''}.`;
-                        infoEl.style.color = '#166534';
-                    }
-                } else {
-                    if (infoEl) {
-                        infoEl.textContent = brgy
-                            ? `No standard collection schedule is stored in the database for ${brgy.name}. Please choose a custom date and time below.`
-                            : 'Select a barangay to check its standard collection schedule.';
-                        infoEl.style.color = '#92400E';
-                    }
-                    const modeCustom = document.getElementById('schedule-mode-custom');
-                    if (modeCustom && brgy) modeCustom.checked = true;
-                }
-            } else {
-                if (infoEl) {
-                    if (brgy && brgy.default_schedule) {
-                        const ds = brgy.default_schedule;
-                        infoEl.textContent = `Custom date & time enabled. (Standard DB schedule for ${brgy.name}: ${ds.day || ''} ${ds.pickup_time || ''})`;
-                    } else {
-                        infoEl.textContent = 'Custom date & time enabled.';
-                    }
-                    infoEl.style.color = 'var(--text-muted)';
-                }
-            }
-            updateRouteEtaSummary();
-        }
-
-        function handleCustomScheduleEdit() {
-            const modeCustom = document.getElementById('schedule-mode-custom');
-            if (modeCustom) modeCustom.checked = true;
-            updateRouteEtaSummary();
-        }
-
-        function handleRouteBarangayChange() {
-            const brgy = getSelectedRouteBarangay();
-            const brgySelect = document.getElementById('route-barangay-id');
-            if (brgySelect) brgySelect.removeAttribute('aria-invalid');
-
-            const modeDefault = document.getElementById('schedule-mode-default');
-            const modeCustom = document.getElementById('schedule-mode-custom');
-            const infoEl = document.getElementById('route-default-schedule-info');
-
-            if (!brgy) {
-                modalRouteStops = [];
-                if (infoEl) {
-                    infoEl.textContent = 'Select a barangay to check its standard collection schedule.';
-                    infoEl.style.color = 'var(--text-muted)';
-                }
-                renderRouteMapAndCalculateOsrm();
+        function quickAddNewBarangayFromSchedule(targetContext) {
+            if (typeof openQuickAddBarangayModal !== 'function') {
+                window.location.href = 'barangays.html';
                 return;
             }
+            openQuickAddBarangayModal({
+                onCreated: async (created) => {
+                    await loadBarangays(true);
+                    if (targetContext === 'schedule') {
+                        const sel = document.getElementById('barangay_id');
+                        if (sel && created && created.id) sel.value = String(created.id);
+                    } else if (targetContext === 'route') {
+                        const stopSel = document.getElementById('route-add-barangay-select');
+                        if (stopSel && created && created.name) {
+                            if (!Array.from(stopSel.options).some(o => o.value === created.name)) {
+                                const opt = document.createElement('option');
+                                opt.value = created.name;
+                                opt.textContent = created.name;
+                                stopSel.appendChild(opt);
+                            }
+                            stopSel.value = created.name;
+                        }
+                    }
+                }
+            });
+        }
 
-            if (brgy.default_schedule) {
-                if (modeDefault) {
-                    modeDefault.disabled = false;
-                    modeDefault.checked = true;
+        let lastDssResult = null;
+        let dssFetchTimer = null;
+
+        function syncDestinationFromType() {
+            const destType = document.getElementById('route-destination-type')?.value || 'sanitary_landfill';
+            const endInput = document.getElementById('route-end-location');
+            if (endInput) {
+                endInput.value = destType === 'mrf'
+                    ? 'Centralized MRF (Dagong Zayas)'
+                    : 'Pagalungan Sanitary Landfill Facility';
+            }
+            recalculateRouteModalPreview();
+        }
+
+        function refreshCreateDispatchDss(immediate = false) {
+            if (dssFetchTimer) clearTimeout(dssFetchTimer);
+            const run = async () => {
+                const stops = modalRouteStops
+                    .map(s => String(s.name || '').trim())
+                    .filter(Boolean);
+                const dateVal = document.getElementById('route-date')?.value || getManilaTodayYmd();
+                const expectedEl = document.getElementById('route-expected-tons');
+                const customExpected = parseFloat(expectedEl?.value || '');
+                try {
+                    const qs = stops.map(s => `stops[]=${encodeURIComponent(s)}`).join('&');
+                    const url = `/dispatch/recommendations?date=${encodeURIComponent(dateVal)}${qs ? '&' + qs : ''}`;
+                    const res = await apiRequest(url);
+                    if (res && res.success) {
+                        lastDssResult = res;
+                        const dss = res.route_dss || {};
+                        if (expectedEl && document.activeElement !== expectedEl && dss.expected_total_tons > 0) {
+                            expectedEl.value = Number(dss.expected_total_tons).toFixed(1);
+                        }
+                        renderCreateDispatchDssPanel(dss, Number.isFinite(customExpected) && customExpected > 0 && document.activeElement === expectedEl ? customExpected : dss.expected_total_tons);
+                    }
+                } catch (err) {
+                    renderCreateDispatchDssFallback(stops);
                 }
-                handleScheduleModeChange();
+            };
+            if (immediate) {
+                run();
             } else {
-                if (modeDefault) modeDefault.disabled = false;
-                if (modeCustom) modeCustom.checked = true;
-                if (infoEl) {
-                    infoEl.textContent = `No standard collection schedule found in the database for ${brgy.name}. Select a custom date and time below.`;
-                    infoEl.style.color = '#92400E';
-                }
+                dssFetchTimer = setTimeout(run, 180);
+            }
+        }
+
+        function renderCreateDispatchDssFallback(stops) {
+            const sumCard = document.getElementById('dss-stop-summary-card');
+            if (sumCard) {
+                sumCard.innerHTML = `<strong>Historical Route Summary:</strong> ${stops.length} stop(s) selected &mdash; live DSS awaiting API sync.`;
+            }
+        }
+
+        function selectDssTruck(truckId) {
+            const truckSelect = document.getElementById('route-truck-id');
+            if (!truckSelect) return;
+            const opt = Array.from(truckSelect.options).find(o => String(o.value) === String(truckId));
+            if (!opt || opt.disabled) {
+                if (typeof showToast === 'function') showToast('This truck is currently unavailable or assigned to an active route.', 'warning');
+                return;
+            }
+            truckSelect.value = String(truckId);
+            syncDriverFromSelectedTruck();
+            if (lastDssResult && lastDssResult.route_dss) {
+                renderCreateDispatchDssPanel(lastDssResult.route_dss, Number(document.getElementById('route-expected-tons')?.value || 0));
+            }
+        }
+
+        function renderCreateDispatchDssPanel(dss, expectedTonsOverride) {
+            const expectedTons = Number(expectedTonsOverride || dss.expected_total_tons || 0);
+            const rec = dss.recommended_truck || null;
+            const alts = Array.isArray(dss.alternative_trucks) ? dss.alternative_trucks : [];
+            const stopsInfo = Array.isArray(dss.stops) ? dss.stops : [];
+
+            const recRecordsEl = document.getElementById('dss-rec-records-pill');
+            if (recRecordsEl) recRecordsEl.textContent = `${Number(dss.historical_records_count || 0)} historical records`;
+
+            const sumCard = document.getElementById('dss-stop-summary-card');
+            if (sumCard) {
+                const stopBreakdown = stopsInfo.length
+                    ? stopsInfo.map(s => `${escapeHtml(s.barangay_name || s.name)} (${Number(s.historical_daily_tons || 0).toFixed(1)}t)`).join(' + ')
+                    : 'No stops selected';
+                const cycleWarn = dss.requires_second_cycle
+                    ? `<div style="margin-top:4px; color:#b45309; font-weight:700;">Overload alert: +${Number(dss.overflow_tons || 0).toFixed(1)}t exceeds single-trip capacity &mdash; Cycle 2 dispatch will be enabled if needed.</div>`
+                    : '';
+                sumCard.innerHTML = `<div><strong>Historical Tonnage Basis:</strong> ${stopBreakdown} = <strong>${expectedTons.toFixed(1)} t/day</strong></div>${cycleWarn}`;
             }
 
-            modalRouteStops = buildDefaultStopsForBarangay(brgy);
-            renderRouteMapAndCalculateOsrm();
+            const plateEl = document.getElementById('dss-rec-truck-plate');
+            const metaEl = document.getElementById('dss-rec-truck-meta');
+            const volEl = document.getElementById('dss-rec-expected-tons');
+            const utilLabelEl = document.getElementById('dss-rec-util-label');
+            const utilBarEl = document.getElementById('dss-rec-util-bar');
+            const basisList = document.getElementById('dss-historical-basis-list');
+            const whyEl = document.getElementById('dss-why-this-truck');
+
+            if (volEl) volEl.textContent = `${expectedTons.toFixed(1)} t`;
+
+            if (rec) {
+                const util = Number(rec.utilization_pct || 0);
+                if (plateEl) plateEl.textContent = `${rec.plate_number || rec.truck_number} (${rec.truck_number})`;
+                if (metaEl) metaEl.textContent = `${rec.truck_type || 'Compactor'} \u2022 ${Number(rec.capacity_tons || 4).toFixed(1)} t capacity${rec.last_maintenance_date ? ' \u2022 last maint ' + rec.last_maintenance_date : ''}`;
+                if (utilLabelEl) {
+                    utilLabelEl.textContent = `${util}% utilization`;
+                    utilLabelEl.style.color = util > 100 ? '#dc2626' : '#15803d';
+                }
+                if (utilBarEl) {
+                    utilBarEl.style.width = `${Math.min(100, util)}%`;
+                    utilBarEl.style.background = util > 100 ? '#dc2626' : (util > 85 ? '#d97706' : '#15803d');
+                }
+                if (basisList) {
+                    const basis = Array.isArray(rec.historical_basis) ? rec.historical_basis : [];
+                    basisList.innerHTML = basis.length
+                        ? basis.map(b => `<li>${escapeHtml(b)}</li>`).join('')
+                        : `<li>Aggregated historical average: ${expectedTons.toFixed(1)} t across selected stops.</li>`;
+                }
+                if (whyEl) {
+                    whyEl.textContent = rec.why_this_truck || `${rec.truck_number} (${Number(rec.capacity_tons || 4).toFixed(1)} t) covers ${expectedTons.toFixed(1)} t at ${util}% utilization.`;
+                }
+            } else {
+                if (plateEl) plateEl.textContent = 'No Eligible Unit';
+                if (metaEl) metaEl.textContent = 'All matching units are currently On Route, Under Maintenance, or Uncommissioned.';
+                if (utilLabelEl) utilLabelEl.textContent = '0% utilization';
+                if (utilBarEl) utilBarEl.style.width = '0%';
+                if (whyEl) whyEl.textContent = 'Free an assigned truck or check fleet status in Monitor Truck before dispatching.';
+            }
+
+            const altsList = document.getElementById('dss-alternative-trucks-list');
+            if (altsList) {
+                const selectedTruckId = document.getElementById('route-truck-id')?.value;
+                if (!alts.length) {
+                    altsList.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">No fleet units loaded.</div>';
+                } else {
+                    altsList.innerHTML = alts.map(t => {
+                        const tId = t.truck_id ?? t.id;
+                        const isSelectable = Boolean(t.selectable ?? t.is_selectable);
+                        const isSelected = String(selectedTruckId) === String(tId);
+                        const statusColor = t.status === 'available' ? '#15803d' : (t.status === 'maintenance' ? '#d97706' : '#64748b');
+                        const statusLabel = t.status_badge || (t.status === 'available' ? 'Available' : (t.status === 'on_route' ? 'Assigned / On Route' : (t.status === 'maintenance' ? 'Under Maintenance' : 'Uncommissioned')));
+                        const util = Number(t.utilization_pct || 0);
+                        const actionBtn = isSelectable
+                            ? `<button type="button" class="btn-sm ${isSelected ? 'btn-primary-pill' : 'btn-outline-action'}" style="flex-shrink:0;" onclick="selectDssTruck(${tId})">${isSelected ? 'Selected' : 'Select'}</button>`
+                            : `<button type="button" class="btn-sm btn-outline-action" disabled style="flex-shrink:0; opacity:0.55; cursor:not-allowed;">Unavailable</button>`;
+                        return `
+                            <div class="dss-alt-row ${isSelected ? 'selected' : ''}">
+                                <div style="min-width:0; flex:1;">
+                                    <div style="font-size:12.5px; font-weight:700; color:var(--text);">
+                                        ${escapeHtml(t.plate_number || t.truck_number)} <span style="font-weight:500; color:var(--text-muted);">&bull; ${escapeHtml(t.truck_type)} \u2022 ${Number(t.capacity_tons || 4).toFixed(1)} t</span>
+                                    </div>
+                                    <div style="font-size:11px; margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                        <span style="color:${statusColor}; font-weight:700;">&bull; ${escapeHtml(statusLabel)}</span>
+                                        <span style="color:${util > 100 ? '#dc2626' : 'var(--text-muted)'}; font-weight:600;">${util}% utilization</span>
+                                        ${t.warning ? `<span style="color:#b45309;">${escapeHtml(t.warning)}</span>` : ''}
+                                    </div>
+                                </div>
+                                ${actionBtn}
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
         }
 
         function renderRouteSelectOptions(editingRouteId = null) {
@@ -2393,7 +2426,7 @@
 
             if (truckSelect) {
                 const prev = truckSelect.value;
-                truckSelect.innerHTML = '<option value="">-- Select Available Vehicle --</option>';
+                truckSelect.innerHTML = '<option value="">-- Select Available Truck --</option>';
                 orderedVehicles.forEach(v => {
                     const effSt = String(v.effective_status || v.status || 'available').toLowerCase();
                     const isSameRoute = editingRouteId && v.active_route_id && String(v.active_route_id) === String(editingRouteId);
@@ -2403,19 +2436,17 @@
                     const disabled = isToDispatch || isOnRoute || (isDown && !isSameRoute);
                     if (!disabled) readyTrucksCount++;
                     const opt = document.createElement('option');
-                    opt.value = String(v.id);
+                    opt.value = v.id;
                     opt.disabled = disabled;
-                    const typeLabel = v.truck_type ? String(v.truck_type) : 'Unspecified Type';
-                    const capVal = v.max_capacity_tons != null ? Number(v.max_capacity_tons) : null;
-                    const capTag = capVal != null
-                        ? ` \u00B7 ${capVal.toFixed(2)} t`
-                        : (v.capacity ? ` \u00B7 ${v.capacity}` : ' \u00B7 [Capacity Missing]');
+                    const capVal = Number(v.capacity_tons || 0);
+                    const capLabel = capVal > 0 ? `${capVal.toFixed(1)}t` : '';
+                    const typeShort = String(v.truck_type || 'Truck').split(' (')[0];
                     const busyTag = isToDispatch
-                        ? ` [Scheduled: ${v.active_route_trip_code || v.active_route_name || 'Assigned'}]`
+                        ? ` [To Dispatch: ${v.active_route_trip_code || v.active_route_name || 'Assigned'}]`
                         : (isOnRoute
                             ? ` [On Route: ${v.active_route_trip_code || v.active_route_name || 'Active'}]`
-                            : (isDown ? ` [${effSt === 'maintenance' ? 'Maintenance' : 'Inactive'}]` : ' [Available]'));
-                    opt.textContent = `${v.truck_number} (${v.plate_number}) \u2022 ${typeLabel}${capTag}${busyTag}`;
+                            : (isDown ? ` [${effSt === 'maintenance' ? 'Maintenance' : 'Uncommissioned'}]` : ' [Available]'));
+                    opt.textContent = `${v.truck_number} (${v.plate_number}) \u2022 ${typeShort}${capLabel ? ' \u00B7 ' + capLabel : ''}${busyTag}`;
                     truckSelect.appendChild(opt);
                 });
                 if (prev) truckSelect.value = prev;
@@ -2437,9 +2468,9 @@
                     const isBusy = !isSameRoute && Boolean(p.has_active_route);
                     if (!isBusy) readyDriversCount++;
                     const opt = document.createElement('option');
-                    opt.value = String(p.id);
+                    opt.value = p.id;
                     opt.disabled = isBusy;
-                    const busyTag = isBusy ? ` [Busy: ${p.active_route_name || 'Active Trip'}]` : ' [Ready]';
+                    const busyTag = isBusy ? ` [Busy: ${p.active_route_name || 'Active Trip'}]` : ' [On Duty / Ready]';
                     opt.textContent = `${p.name}${busyTag}`;
                     driverSelect.appendChild(opt);
                 });
@@ -2448,490 +2479,240 @@
 
             const poolCountsEl = document.getElementById('schedule-pool-counts');
             if (poolCountsEl) {
-                poolCountsEl.textContent = `${readyTrucksCount} Vehicle${readyTrucksCount === 1 ? '' : 's'} Ready \u2022 ${readyDriversCount} Driver${readyDriversCount === 1 ? '' : 's'} Ready`;
-            }
-
-            handleRouteVehicleChange();
-        }
-
-        function handleRouteVehicleChange() {
-            const truckSelect = document.getElementById('route-truck-id');
-            const capInput = document.getElementById('route-vehicle-capacity');
-            const capNote = document.getElementById('route-capacity-note');
-            if (truckSelect) truckSelect.removeAttribute('aria-invalid');
-
-            const selectedId = truckSelect?.value || '';
-            const vehicle = (routeVehicles || []).find(v => String(v.id) === String(selectedId)) || null;
-
-            if (!vehicle) {
-                if (capInput) capInput.value = 'Select a vehicle to view capacity';
-                if (capNote) {
-                    capNote.textContent = 'Automatically retrieved from the database based on the selected vehicle type.';
-                    capNote.style.color = 'var(--text-muted)';
-                }
-                return;
-            }
-
-            const typeLabel = vehicle.truck_type ? String(vehicle.truck_type) : 'Unspecified Vehicle Type';
-            if (vehicle.capacity_missing) {
-                if (capInput) capInput.value = `${typeLabel} — Capacity missing in database`;
-                if (capNote) {
-                    capNote.textContent = `Warning: No maximum capacity record is saved in the database for ${vehicle.truck_number} (${typeLabel}). Update this vehicle in Monitor Truck.`;
-                    capNote.style.color = '#B45309';
-                }
-            } else {
-                const capText = vehicle.max_capacity_tons != null
-                    ? `${Number(vehicle.max_capacity_tons).toFixed(2)} tons${vehicle.capacity ? ' (' + vehicle.capacity + ')' : ''}`
-                    : String(vehicle.capacity);
-                if (capInput) capInput.value = `${typeLabel} — ${capText}`;
-                if (capNote) {
-                    capNote.textContent = `Maximum capacity locked to database record for ${vehicle.truck_number} (${vehicle.plate_number}).`;
-                    capNote.style.color = '#166534';
-                }
-            }
-
-            // Auto-pair vehicle's assigned driver if available and no driver is currently chosen
-            const driverSelect = document.getElementById('route-driver-id');
-            if (driverSelect && !driverSelect.value && vehicle.driver_id) {
-                const driverOpt = Array.from(driverSelect.options).find(o => o.value === String(vehicle.driver_id) && !o.disabled);
-                if (driverOpt) {
-                    driverSelect.value = driverOpt.value;
-                }
+                poolCountsEl.textContent = `${readyTrucksCount} Truck${readyTrucksCount === 1 ? '' : 's'} Ready \u2022 ${readyDriversCount} Driver${readyDriversCount === 1 ? '' : 's'} Ready`;
             }
         }
 
-        function haversineKm(lat1, lng1, lat2, lng2) {
-            const toRad = d => (d * Math.PI) / 180;
-            const R = 6371;
-            const dLat = toRad(lat2 - lat1);
-            const dLng = toRad(lng2 - lng1);
-            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
-
-        function initRouteLeafletMap() {
-            const mapEl = document.getElementById('route-leaflet-map');
-            if (!mapEl || typeof L === 'undefined') return null;
-
-            if (!routeLeafletMap) {
-                // Default view centered on Cagayan de Oro City until a barangay with DB coordinates is selected
-                routeLeafletMap = L.map(mapEl, { zoomControl: true }).setView([8.4822, 124.6472], 14);
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 19,
-                    attribution: '&copy; OpenStreetMap contributors'
-                }).addTo(routeLeafletMap);
-
-                routeMapNeighborsLayer = L.layerGroup().addTo(routeLeafletMap);
-                routeMapPolylineLayer = L.layerGroup().addTo(routeLeafletMap);
-                routeMapMarkersLayer = L.layerGroup().addTo(routeLeafletMap);
+        function syncDriverFromSelectedTruck() {
+            // Decoupled Truck & Driver pools: changing the truck does not overwrite the selected driver.
+            if (lastDssResult && lastDssResult.route_dss) {
+                renderCreateDispatchDssPanel(lastDssResult.route_dss, Number(document.getElementById('route-expected-tons')?.value || 0));
             }
-
-            setTimeout(() => {
-                if (routeLeafletMap) routeLeafletMap.invalidateSize();
-            }, 120);
-
-            return routeLeafletMap;
         }
 
-        function buildDefaultStopsForBarangay(brgy) {
-            if (!brgy || !brgy.has_coordinates) {
-                return brgy ? [{
-                    barangay_id: brgy.id,
-                    name: brgy.name,
-                    latitude: null,
-                    longitude: null,
-                    status: 'pending',
-                    is_primary: true
-                }] : [];
-            }
-
-            // 1. If the barangay record has purok objects with explicit DB coordinates, use them directly
-            const puroksWithCoords = (Array.isArray(brgy.puroks) ? brgy.puroks : [])
-                .filter(p => p && typeof p === 'object' && p.latitude != null && p.longitude != null)
-                .map((p, idx) => ({
-                    barangay_id: brgy.id,
-                    name: p.name || `${brgy.name} — Stop ${idx + 1}`,
-                    purok: p.name || null,
-                    latitude: Number(p.latitude),
-                    longitude: Number(p.longitude),
-                    status: 'pending',
-                    is_primary: idx === 0
-                }));
-
-            if (puroksWithCoords.length >= 2) {
-                return puroksWithCoords;
-            }
-
-            // 2. Otherwise use the selected barangay's real DB coordinates plus the 2 nearest DB barangays
-            // that also have valid coordinates so OSRM can compute a real road driving route.
-            const primaryStop = {
-                barangay_id: brgy.id,
-                name: brgy.name,
-                zone_name: brgy.zone_name || null,
-                latitude: Number(brgy.latitude),
-                longitude: Number(brgy.longitude),
-                status: 'pending',
-                is_primary: true
-            };
-
-            const neighbors = (routeBarangays || [])
-                .filter(b => b.id !== brgy.id && b.has_coordinates)
-                .map(b => ({
-                    brgy: b,
-                    distKm: haversineKm(primaryStop.latitude, primaryStop.longitude, Number(b.latitude), Number(b.longitude))
-                }))
-                .sort((a, b) => a.distKm - b.distKm)
-                .slice(0, 2)
-                .map(item => ({
-                    barangay_id: item.brgy.id,
-                    name: item.brgy.name,
-                    zone_name: item.brgy.zone_name || null,
-                    latitude: Number(item.brgy.latitude),
-                    longitude: Number(item.brgy.longitude),
-                    status: 'pending',
-                    is_primary: false
-                }));
-
-            return [primaryStop, ...neighbors];
-        }
-
-        function toggleNeighborStopOnMap(neighborBarangayId) {
-            const target = (routeBarangays || []).find(b => String(b.id) === String(neighborBarangayId));
-            if (!target || !target.has_coordinates) return;
-
-            const existingIdx = modalRouteStops.findIndex(s => String(s.barangay_id) === String(target.id) || String(s.name).toLowerCase() === String(target.name).toLowerCase());
-            if (existingIdx >= 0) {
-                if (existingIdx === 0) {
-                    if (typeof showToast === 'function') showToast('The primary selected barangay cannot be removed from the route.', 'warning');
-                    return;
-                }
-                modalRouteStops.splice(existingIdx, 1);
-            } else {
-                modalRouteStops.push({
-                    barangay_id: target.id,
-                    name: target.name,
-                    zone_name: target.zone_name || null,
-                    latitude: Number(target.latitude),
-                    longitude: Number(target.longitude),
-                    status: 'pending',
-                    is_primary: false
-                });
-            }
-            renderRouteMapAndCalculateOsrm();
-        }
-
-        function removeMapStopByIndex(idx) {
-            if (idx <= 0 || idx >= modalRouteStops.length) return;
-            modalRouteStops.splice(idx, 1);
-            renderRouteMapAndCalculateOsrm();
-        }
-
-        function renderMapStopChips() {
-            const container = document.getElementById('route-map-stops-chips');
+        function renderRouteModalStops() {
+            const container = document.getElementById('route-stops-list');
             if (!container) return;
-            if (!modalRouteStops.length) {
-                container.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">No barangay selected yet.</span>';
-                return;
-            }
+
             container.innerHTML = modalRouteStops.map((stop, idx) => `
-                <span class="route-stop-chip">
-                    <span>#${idx + 1} ${escapeHtml(stop.name)}</span>
-                    ${idx > 0 ? `<button type="button" aria-label="Remove ${escapeHtml(stop.name)}" onclick="removeMapStopByIndex(${idx})">&times;</button>` : ''}
-                </span>
+                <div class="dss-stop-row">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green-600); color: #fff; font-size: 11px; font-weight: 700;">
+                        ${idx + 1}
+                    </span>
+                    <input type="text" class="form-control" style="height: 30px; padding: 4px 8px; font-size: 12px; font-weight: 600;"
+                           value="${escapeHtml(stop.name)}"
+                           oninput="updateStopNameInModal(${idx}, this.value)">
+                    <input type="text" class="form-control" style="height: 30px; padding: 4px 6px; font-size: 11.5px;"
+                           placeholder="Zone" value="${escapeHtml(stop.zone_name || '')}"
+                           oninput="updateStopMetaInModal(${idx}, 'zone_name', this.value)">
+                    <input type="text" class="form-control" style="height: 30px; padding: 4px 6px; font-size: 11.5px;"
+                           placeholder="Purok" value="${escapeHtml(stop.purok || '')}"
+                           oninput="updateStopMetaInModal(${idx}, 'purok', this.value)">
+                    <input type="number" class="form-control" style="height: 30px; padding: 3px 4px; font-size: 11.5px; text-align: center;"
+                           min="5" max="240" value="${Number(stop.duration_minutes) || 20}"
+                           oninput="updateSingleStopDurationInModal(${idx}, this.value)" title="Minutes at this stop">
+                    <div style="display:inline-flex; gap:3px;">
+                        <button type="button" class="cal-nav-btn" style="width: 25px; height: 25px;" onclick="moveRouteStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up">&uarr;</button>
+                        <button type="button" class="cal-nav-btn" style="width: 25px; height: 25px;" onclick="moveRouteStop(${idx}, 1)" ${idx === modalRouteStops.length - 1 ? 'disabled' : ''} title="Move Down">&darr;</button>
+                        <button type="button" class="cal-nav-btn" style="width: 25px; height: 25px; color: #DC2626; border-color: #FECACA;" onclick="removeRouteStop(${idx})" title="Remove Stop">&times;</button>
+                    </div>
+                </div>
             `).join('');
+
+            recalculateRouteModalPreview();
+            refreshCreateDispatchDss();
         }
 
-        function setRouteMapMetrics(distanceKm, durationMins, distanceLabel, durationLabel) {
-            currentOsrmDistanceKm = distanceKm;
-            currentOsrmDurationMins = durationMins;
-
-            const distInput = document.getElementById('route-distance-display');
-            const durInput = document.getElementById('route-duration-display');
-            const distHidden = document.getElementById('route-distance-km-val');
-            const durHidden = document.getElementById('route-duration-mins-val');
-
-            if (distInput) distInput.value = distanceLabel;
-            if (durInput) durInput.value = durationLabel;
-            if (distHidden) distHidden.value = distanceKm != null ? String(distanceKm) : '';
-            if (durHidden) durHidden.value = durationMins != null ? String(durationMins) : '';
-
-            updateRouteEtaSummary();
+        function updateStopNameInModal(idx, val) {
+            if (modalRouteStops[idx]) {
+                modalRouteStops[idx].name = val;
+                recalculateRouteModalPreview();
+                refreshCreateDispatchDss();
+            }
         }
 
-        function updateRouteEtaSummary() {
-            const summaryEl = document.getElementById('route-eta-summary');
-            if (!summaryEl) return;
-
-            const startTimeVal = document.getElementById('route-start-time')?.value || '06:00';
-            if (currentOsrmDistanceKm == null || currentOsrmDurationMins == null) {
-                summaryEl.textContent = 'Distance and estimated duration are calculated automatically by OSRM from the road route.';
-                return;
+        function updateStopMetaInModal(idx, field, val) {
+            if (modalRouteStops[idx]) {
+                modalRouteStops[idx][field] = val.trim();
             }
-
-            const [hStr, mStr] = startTimeVal.split(':');
-            const startTotalMins = (parseInt(hStr, 10) || 0) * 60 + (parseInt(mStr, 10) || 0);
-            const endTotalMins = startTotalMins + currentOsrmDurationMins;
-            const start12 = formatMinsTo12HrJs(startTotalMins, false);
-            const end12 = formatMinsTo12HrJs(endTotalMins, false);
-            const durText = formatDurationTextJs(currentOsrmDurationMins);
-            summaryEl.innerHTML = `<strong>OSRM Route Summary:</strong> ${currentOsrmDistanceKm.toFixed(2)} km &bull; Est. Duration <strong>${escapeHtml(durText)}</strong> &bull; Start <strong>${escapeHtml(start12)}</strong> &rarr; ETA <strong>${escapeHtml(end12)}</strong> (Asia/Manila)`;
         }
 
-        async function renderRouteMapAndCalculateOsrm() {
-            const alertEl = document.getElementById('route-map-alert');
-            const badgeEl = document.getElementById('route-map-osrm-badge');
-            const brgy = getSelectedRouteBarangay();
+        function updateSingleStopDurationInModal(idx, val) {
+            if (modalRouteStops[idx]) {
+                modalRouteStops[idx].duration_minutes = Math.max(5, parseInt(val, 10) || 20);
+                recalculateRouteModalPreview();
+            }
+        }
 
-            renderMapStopChips();
+        function updateAllStopsDurationInModal(val) {
+            const mins = Math.max(5, parseInt(val, 10) || 20);
+            modalRouteStops = modalRouteStops.map(s => ({ ...s, duration_minutes: mins }));
+            renderRouteModalStops();
+        }
 
-            const map = initRouteLeafletMap();
-            if (routeMapMarkersLayer) routeMapMarkersLayer.clearLayers();
-            if (routeMapNeighborsLayer) routeMapNeighborsLayer.clearLayers();
-            if (routeMapPolylineLayer) routeMapPolylineLayer.clearLayers();
+        function addStopToRouteModal() {
+            const brgySelect = document.getElementById('route-add-barangay-select');
+            const customInput = document.getElementById('route-add-custom-stop');
+            const zoneInput = document.getElementById('route-add-stop-zone');
+            const purokInput = document.getElementById('route-add-stop-purok');
+            const defaultMins = Math.max(5, parseInt(document.getElementById('route-stop-mins')?.value, 10) || 20);
 
-            if (!brgy) {
-                if (alertEl) {
-                    alertEl.className = 'route-info-banner info';
-                    alertEl.textContent = 'Select a barangay to load its database coordinates and generate a default collection route.';
-                }
-                setRouteMapMetrics(null, null, '--', '--');
+            const nameToAdd = (customInput?.value || '').trim() || (brgySelect?.value || '').trim();
+            const zoneToAdd = (zoneInput?.value || '').trim();
+            const purokToAdd = (purokInput?.value || '').trim();
+
+            if (!nameToAdd) {
+                if (typeof showToast === 'function') showToast('Please select a Barangay or enter a collection stop name.', 'warning');
                 return;
             }
 
-            if (!brgy.has_coordinates) {
-                if (alertEl) {
-                    alertEl.className = 'route-info-banner warning';
-                    alertEl.textContent = `Missing coordinates in database: "${brgy.name}" does not have latitude/longitude values stored. Coordinates were not invented — please update this barangay in Barangays & Zones.`;
+            // Anti-duplication: prevent duplicate barangay unless a distinct Purok is specified; also prevent duplicate Purok or Zone inside the same route.
+            const normName = nameToAdd.toLowerCase();
+            const normZone = zoneToAdd.toLowerCase();
+            const normPurok = purokToAdd.toLowerCase();
+
+            const duplicateStop = modalRouteStops.find(s => {
+                const sName = String(s.name || '').trim().toLowerCase();
+                const sZone = String(s.zone_name || '').trim().toLowerCase();
+                const sPurok = String(s.purok || '').trim().toLowerCase();
+                if (sName === normName) {
+                    if (!normPurok || !sPurok || normPurok === sPurok) return true;
                 }
-                if (badgeEl) badgeEl.textContent = 'Missing GPS Coordinates';
-                setRouteMapMetrics(null, null, 'Missing coordinates', 'Missing coordinates');
+                if (normZone && sZone === normZone) return true;
+                return false;
+            });
+
+            if (duplicateStop) {
+                if (typeof showToast === 'function') {
+                    showToast(`Duplicate blocked: "${nameToAdd}"${purokToAdd ? ' (' + purokToAdd + ')' : ''} or zone "${zoneToAdd}" is already included in this route. Specify a distinct Purok for multi-route barangays like Carmen.`, 'warning');
+                }
                 return;
             }
 
-            const coordStops = modalRouteStops.filter(s => s.latitude != null && s.longitude != null);
-            if (!coordStops.length) {
-                if (alertEl) {
-                    alertEl.className = 'route-info-banner warning';
-                    alertEl.textContent = `No valid database coordinates found for the stops in ${brgy.name}.`;
-                }
-                setRouteMapMetrics(null, null, 'Missing coordinates', 'Missing coordinates');
+            modalRouteStops.push({
+                name: nameToAdd,
+                zone_name: zoneToAdd || null,
+                purok: purokToAdd || null,
+                duration_minutes: defaultMins,
+                status: 'pending'
+            });
+            if (customInput) customInput.value = '';
+            if (brgySelect) brgySelect.value = '';
+            if (zoneInput) zoneInput.value = '';
+            if (purokInput) purokInput.value = '';
+            renderRouteModalStops();
+        }
+
+        function moveRouteStop(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= modalRouteStops.length) return;
+            const copy = [...modalRouteStops];
+            const temp = copy[idx];
+            copy[idx] = copy[target];
+            copy[target] = temp;
+            modalRouteStops = copy;
+            renderRouteModalStops();
+        }
+
+        function removeRouteStop(idx) {
+            if (modalRouteStops.length <= 1) {
+                if (typeof showToast === 'function') showToast('A collection route must keep at least one barangay stop.', 'warning');
                 return;
             }
+            modalRouteStops.splice(idx, 1);
+            renderRouteModalStops();
+        }
 
-            if (map) {
-                // Draw clickable neighboring DB barangays (within ~4 km) so admin can add/toggle stops
-                const activeIds = new Set(coordStops.map(s => String(s.barangay_id || '')));
-                const nearbyCandidates = (routeBarangays || [])
-                    .filter(b => b.has_coordinates && !activeIds.has(String(b.id)))
-                    .map(b => ({ b, d: haversineKm(Number(brgy.latitude), Number(brgy.longitude), Number(b.latitude), Number(b.longitude)) }))
-                    .sort((a, b) => a.d - b.d)
-                    .slice(0, 10);
+        function recalculateRouteModalPreview() {
+            const startLoc = document.getElementById('route-start-location')?.value || 'Dispatch Point';
+            const endLoc = document.getElementById('route-end-location')?.value || 'Waste Disposal Facility';
+            const startTime = document.getElementById('route-start-time')?.value || '09:00';
+            const travelMins = parseInt(document.getElementById('route-travel-mins')?.value, 10) || 120;
+            const defaultStopMins = parseInt(document.getElementById('route-stop-mins')?.value, 10) || 20;
 
-                nearbyCandidates.forEach(({ b }) => {
-                    const m = L.circleMarker([Number(b.latitude), Number(b.longitude)], {
-                        radius: 6,
-                        color: '#64748b',
-                        fillColor: '#cbd5e1',
-                        fillOpacity: 0.85,
-                        weight: 1.5
-                    }).addTo(routeMapNeighborsLayer);
-                    m.bindTooltip(`+ Add ${b.name} to route`, { direction: 'top' });
-                    m.on('click', () => toggleNeighborStopOnMap(b.id));
-                });
+            const calc = calculateRouteScheduleJs(startLoc, endLoc, startTime, modalRouteStops, travelMins, defaultStopMins);
 
-                // Draw active collection stop markers
-                const boundsCoords = [];
-                coordStops.forEach((stop, idx) => {
-                    const latLng = [Number(stop.latitude), Number(stop.longitude)];
-                    boundsCoords.push(latLng);
-                    const marker = L.circleMarker(latLng, {
-                        radius: idx === 0 ? 10 : 8,
-                        color: idx === 0 ? '#14532d' : '#1d4ed8',
-                        fillColor: idx === 0 ? '#16a34a' : '#3b82f6',
-                        fillOpacity: 0.95,
-                        weight: 2.5
-                    }).addTo(routeMapMarkersLayer);
-                    marker.bindPopup(
-                        `<strong>Stop #${idx + 1}: ${escapeHtml(stop.name)}</strong><br>` +
-                        `Lat: ${Number(stop.latitude).toFixed(5)}, Lng: ${Number(stop.longitude).toFixed(5)}`
-                    );
-                    marker.bindTooltip(`#${idx + 1} ${stop.name}`, { permanent: coordStops.length <= 4, direction: 'top', offset: [0, -8] });
-                    if (idx > 0 && stop.barangay_id) {
-                        marker.on('click', () => toggleNeighborStopOnMap(stop.barangay_id));
-                    }
-                });
+            const startEl = document.getElementById('preview-start-time');
+            const travelEl = document.getElementById('preview-travel-duration');
+            const collEl = document.getElementById('preview-collection-duration');
+            const arrEl = document.getElementById('preview-arrival-time');
+            const totalEl = document.getElementById('preview-total-duration');
+            const midnightEl = document.getElementById('preview-midnight-badge');
+            const timelineEl = document.getElementById('preview-timeline-steps');
 
-                if (boundsCoords.length === 1) {
-                    map.setView(boundsCoords[0], 16);
-                } else {
-                    map.fitBounds(boundsCoords, { padding: [36, 36] });
-                }
-            }
+            if (startEl) startEl.textContent = calc.start_time_formatted;
+            if (travelEl) travelEl.textContent = calc.travel_duration_formatted;
+            if (collEl) collEl.textContent = calc.collection_duration_formatted;
+            if (arrEl) arrEl.textContent = calc.estimated_arrival_formatted;
+            if (totalEl) totalEl.textContent = calc.estimated_duration;
+            if (midnightEl) midnightEl.style.display = calc.crosses_midnight ? 'inline-block' : 'none';
 
-            if (coordStops.length < 2) {
-                if (alertEl) {
-                    alertEl.className = 'route-info-banner warning';
-                    alertEl.textContent = `Only 1 coordinate point is available for ${brgy.name}. Add another barangay marker on the map to calculate an OSRM driving route.`;
-                }
-                setRouteMapMetrics(null, null, 'Need 2+ stops', 'Need 2+ stops');
-                return;
-            }
-
-            // Call OSRM public routing service for actual road driving route, distance, and duration
-            if (osrmAbortController) {
-                try { osrmAbortController.abort(); } catch (e) {}
-            }
-            osrmAbortController = new AbortController();
-
-            const coordStr = coordStops.map(s => `${Number(s.longitude)},${Number(s.latitude)}`).join(';');
-            const cachedOsrm = osrmRouteCache.get(coordStr);
-            if (cachedOsrm && (Date.now() - cachedOsrm.ts) < 600000) {
-                if (map && cachedOsrm.geometry) {
-                    const geoLayer = L.geoJSON(cachedOsrm.geometry, {
-                        style: { color: '#15803d', weight: 5, opacity: 0.9 }
-                    }).addTo(routeMapPolylineLayer);
-                    map.fitBounds(geoLayer.getBounds(), { padding: [36, 36] });
-                }
-                if (alertEl) {
-                    alertEl.className = 'route-info-banner success';
-                    alertEl.textContent = `OSRM driving route loaded from cache for ${brgy.name} (${coordStops.length} stops).`;
-                }
-                if (badgeEl) badgeEl.textContent = `OSRM (Cached): ${cachedOsrm.distKm.toFixed(2)} km`;
-                setRouteMapMetrics(cachedOsrm.distKm, cachedOsrm.durMins, `${cachedOsrm.distKm.toFixed(2)} km`, formatDurationTextJs(cachedOsrm.durMins));
-                return;
-            }
-
-            if (alertEl) {
-                alertEl.className = 'route-info-banner info';
-                alertEl.textContent = `Calculating road route via OSRM for ${brgy.name} (${coordStops.length} stops)...`;
-            }
-            if (badgeEl) badgeEl.textContent = 'Calculating OSRM...';
-            setRouteMapMetrics(null, null, 'Calculating...', 'Calculating...');
-
-            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
-
-            try {
-                const response = await fetch(osrmUrl, { signal: osrmAbortController.signal });
-                if (!response.ok) throw new Error(`OSRM HTTP ${response.status}`);
-                const data = await response.json();
-
-                if (!data || data.code !== 'Ok' || !Array.isArray(data.routes) || !data.routes.length) {
-                    throw new Error(data?.message || 'OSRM returned no driving route.');
-                }
-
-                const osrmRoute = data.routes[0];
-                const distKm = Math.max(0.01, Number((osrmRoute.distance / 1000).toFixed(2)));
-                const durMins = Math.max(1, Math.round(osrmRoute.duration / 60));
-
-                // Cache valid OSRM calculation (max 50 entries, 10-min TTL) to prevent identical redundant requests
-                osrmRouteCache.set(coordStr, { ts: Date.now(), distKm, durMins, geometry: osrmRoute.geometry || null });
-                if (osrmRouteCache.size > 50) {
-                    const oldestKey = osrmRouteCache.keys().next().value;
-                    osrmRouteCache.delete(oldestKey);
-                }
-
-                if (map && osrmRoute.geometry) {
-                    const geoLayer = L.geoJSON(osrmRoute.geometry, {
-                        style: { color: '#15803d', weight: 5, opacity: 0.9 }
-                    }).addTo(routeMapPolylineLayer);
-                    map.fitBounds(geoLayer.getBounds(), { padding: [36, 36] });
-                }
-
-                const hasExplicitPuroks = Array.isArray(brgy.puroks) && brgy.puroks.some(p => p && typeof p === 'object' && p.latitude != null && p.longitude != null);
-                if (alertEl) {
-                    alertEl.className = 'route-info-banner success';
-                    alertEl.textContent = hasExplicitPuroks
-                        ? `OSRM driving route generated for ${brgy.name} across ${coordStops.length} database stops.`
-                        : `OSRM driving route generated using database barangay coordinates for ${brgy.name} and nearby sector stops (separate purok GPS coordinates are not stored in the database).`;
-                }
-                if (badgeEl) badgeEl.textContent = `OSRM: ${distKm.toFixed(2)} km`;
-                setRouteMapMetrics(distKm, durMins, `${distKm.toFixed(2)} km`, formatDurationTextJs(durMins));
-            } catch (err) {
-                if (err && err.name === 'AbortError') return;
-                // Fallback line only when OSRM service is unreachable; never invents stop coordinates
-                let approxKm = 0;
-                for (let i = 1; i < coordStops.length; i++) {
-                    approxKm += haversineKm(coordStops[i - 1].latitude, coordStops[i - 1].longitude, coordStops[i].latitude, coordStops[i].longitude);
-                }
-                approxKm = Math.max(0.05, Number((approxKm * 1.25).toFixed(2)));
-                const approxMins = Math.max(1, Math.round((approxKm / 20) * 60));
-
-                if (map) {
-                    L.polyline(coordStops.map(s => [Number(s.latitude), Number(s.longitude)]), {
-                        color: '#d97706',
-                        weight: 4,
-                        dashArray: '8, 6'
-                    }).addTo(routeMapPolylineLayer);
-                }
-
-                if (alertEl) {
-                    alertEl.className = 'route-info-banner warning';
-                    alertEl.textContent = `OSRM routing service could not be reached (${err?.message || 'network error'}). Showing straight-line preview between real database coordinates with estimated distance.`;
-                }
-                if (badgeEl) badgeEl.textContent = 'OSRM Offline Fallback';
-                setRouteMapMetrics(approxKm, approxMins, `${approxKm.toFixed(2)} km (est.)`, `${formatDurationTextJs(approxMins)} (est.)`);
+            if (timelineEl) {
+                timelineEl.innerHTML = calc.timeline.map(step => {
+                    const dotColor = step.type === 'start' ? '#16a34a' : (step.type === 'end' ? '#dc2626' : '#2563eb');
+                    const textVal = step.type === 'start'
+                        ? `<strong>${escapeHtml(step.time)}</strong> &ndash; Collection Starts (${escapeHtml(step.location)})`
+                        : (step.type === 'end'
+                            ? `<strong>${escapeHtml(step.time)}</strong> &ndash; Estimated Arrival at Final Destination (${escapeHtml(step.location)})`
+                            : `<strong>${escapeHtml(step.time)}</strong> &ndash; ${escapeHtml(step.label)}`);
+                    return `
+                        <div style="display: flex; align-items: center; gap: 8px; padding: 3px 0;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: ${dotColor}; flex-shrink: 0;"></span>
+                            <span>${textVal}</span>
+                        </div>
+                    `;
+                }).join('');
             }
         }
 
         async function openRouteModal(prefillStops = null, cycleOptions = null) {
-            editingRouteOriginalStatus = 'scheduled';
             document.getElementById('route-id').value = '';
             document.getElementById('route-parent-id').value = cycleOptions?.parentId || '';
             document.getElementById('route-cycle-number').value = cycleOptions?.cycleNumber || '1';
-            document.getElementById('route-modal-title').textContent = cycleOptions?.title || 'Create Collection Schedule';
+            document.getElementById('route-modal-title').textContent = cycleOptions?.title || 'Create Dispatch (DSS)';
+            document.getElementById('route-name').value = cycleOptions?.routeName || 'Route A';
+            document.getElementById('route-status').value = 'scheduled';
+            const destSelect = document.getElementById('route-destination-type');
+            if (destSelect) destSelect.value = cycleOptions?.destinationType || 'sanitary_landfill';
+            document.getElementById('route-start-location').value = 'CLENRO Central Depot';
+            syncDestinationFromType();
             document.getElementById('route-date').value = cycleOptions?.collectionDate || getManilaTodayYmd();
             document.getElementById('route-start-time').value = cycleOptions?.startTime || '06:00';
+            document.getElementById('route-travel-mins').value = '90';
+            document.getElementById('route-stop-mins').value = '20';
+            document.getElementById('route-expected-tons').value = cycleOptions?.expectedTons ? Number(cycleOptions.expectedTons).toFixed(1) : '5.8';
+            document.getElementById('route-crew-size').value = cycleOptions?.crewSize || '3';
             document.getElementById('route-notes').value = cycleOptions?.notes || '';
-
-            const modeCustom = document.getElementById('schedule-mode-custom');
-            if (modeCustom) modeCustom.checked = true;
-
             const errEl = document.getElementById('route-form-error');
             if (errEl) errEl.style.display = 'none';
 
-            ['route-barangay-id', 'route-date', 'route-start-time', 'route-truck-id', 'route-driver-id'].forEach(fid => {
-                document.getElementById(fid)?.removeAttribute('aria-invalid');
-            });
+            modalRouteStops = Array.isArray(prefillStops) && prefillStops.length
+                ? prefillStops
+                : [
+                    { name: 'Barangay 1', duration_minutes: 20, status: 'pending' },
+                    { name: 'Barangay 2', duration_minutes: 20, status: 'pending' },
+                    { name: 'Barangay 3', duration_minutes: 20, status: 'pending' }
+                ];
 
             document.getElementById('route-modal').classList.add('active');
-            initRouteLeafletMap();
-
             try {
-                await loadRouteFormOptions(null);
+                if (typeof loadRouteFormOptions === 'function') {
+                    await loadRouteFormOptions();
+                }
             } catch (e) {}
 
-            // Auto-select prefilled barangay if provided, otherwise first active barangay from DB
-            const brgySelect = document.getElementById('route-barangay-id');
-            let matchedBrgy = null;
-            if (Array.isArray(prefillStops) && prefillStops.length) {
-                const firstName = String(prefillStops[0]?.name || prefillStops[0] || '').trim().toLowerCase();
-                matchedBrgy = (routeBarangays || []).find(b => String(b.name).trim().toLowerCase() === firstName) || null;
-            }
-            if (!matchedBrgy && routeBarangays.length > 0) {
-                matchedBrgy = routeBarangays[0];
-            }
+            renderRouteSelectOptions(null);
+            const firstAvailableTruck = routeVehicles.find(v => !v.has_active_route && v.status === 'available')
+                || routeVehicles.find(v => !v.has_active_route && v.status !== 'on_route' && v.status !== 'maintenance' && v.status !== 'inactive');
+            const firstAvailableDriver = routePersonnel.find(p => !p.has_active_route);
 
-            if (brgySelect) {
-                brgySelect.value = matchedBrgy ? String(matchedBrgy.id) : '';
-            }
-
-            const firstAvailableTruck = (routeVehicles || []).find(v => !v.has_active_route && v.status === 'available')
-                || (routeVehicles || []).find(v => !v.has_active_route && v.status !== 'on_route' && v.status !== 'maintenance' && v.status !== 'inactive');
-            const firstAvailableDriver = (routePersonnel || []).find(p => !p.has_active_route);
-
-            const truckSelect = document.getElementById('route-truck-id');
-            const driverSelect = document.getElementById('route-driver-id');
-            if (truckSelect) truckSelect.value = firstAvailableTruck ? String(firstAvailableTruck.id) : '';
-            if (driverSelect) driverSelect.value = firstAvailableDriver ? String(firstAvailableDriver.id) : '';
-
-            handleRouteVehicleChange();
-            handleRouteBarangayChange();
+            document.getElementById('route-truck-id').value = firstAvailableTruck ? String(firstAvailableTruck.id) : '';
+            document.getElementById('route-driver-id').value = firstAvailableDriver ? String(firstAvailableDriver.id) : '';
+            renderRouteModalStops();
+            refreshCreateDispatchDss(true);
         }
 
         function closeRouteModal() {
-            if (osrmAbortController) {
-                try { osrmAbortController.abort(); } catch (e) {}
-            }
             document.getElementById('route-modal').classList.remove('active');
         }
 
@@ -2939,74 +2720,62 @@
             const route = recentReportsData.find(r => String(r.id) === String(id));
             if (!route) return;
 
-            editingRouteOriginalStatus = (route.status === 'in_progress' ? 'ongoing' : (route.status || 'scheduled'));
             document.getElementById('route-id').value = route.id;
             document.getElementById('route-parent-id').value = route.parent_route_id || '';
             document.getElementById('route-cycle-number').value = route.cycle_number || '1';
-            document.getElementById('route-modal-title').textContent = `Edit Collection Schedule #${route.id}`;
+            document.getElementById('route-modal-title').textContent = `Edit Dispatch Route #${route.id}`;
+            document.getElementById('route-name').value = route.route_name || `Route #${route.id}`;
+            document.getElementById('route-status').value = (route.status === 'in_progress' ? 'ongoing' : (route.status || 'scheduled'));
+            const destSelect = document.getElementById('route-destination-type');
+            if (destSelect) destSelect.value = route.destination_type || (String(route.end_location || '').toLowerCase().includes('mrf') ? 'mrf' : 'sanitary_landfill');
+            document.getElementById('route-start-location').value = route.start_location || 'CLENRO Central Depot';
+            document.getElementById('route-end-location').value = route.end_location || 'Pagalungan Sanitary Landfill Facility';
             document.getElementById('route-date').value = route.collection_date ? String(route.collection_date).substring(0, 10) : getManilaTodayYmd();
             document.getElementById('route-start-time').value = route.start_time ? String(route.start_time).substring(0, 5) : '06:00';
+            document.getElementById('route-travel-mins').value = route.travel_duration_minutes || Math.round((Number(route.distance_km) || 30) * 4);
+            document.getElementById('route-stop-mins').value = route.stop_duration_minutes || 20;
+            document.getElementById('route-expected-tons').value = route.expected_tonnage ? Number(route.expected_tonnage).toFixed(1) : '5.8';
+            document.getElementById('route-crew-size').value = route.crew_size || '3';
             document.getElementById('route-notes').value = route.notes || '';
 
-            const modeCustom = document.getElementById('schedule-mode-custom');
-            if (modeCustom) modeCustom.checked = true;
+            document.getElementById('route-modal').classList.add('active');
+            try {
+                await loadRouteFormOptions();
+            } catch (e) {}
+
+            renderRouteSelectOptions(route.id);
+            if (route.truck_id || route.assigned_vehicle?.id) {
+                document.getElementById('route-truck-id').value = route.truck_id || route.assigned_vehicle.id;
+            }
+            if (route.assigned_personnel_id || route.assigned_personnel?.id) {
+                document.getElementById('route-driver-id').value = route.assigned_personnel_id || route.assigned_personnel.id;
+            }
+
+            if (Array.isArray(route.collection_stops) && route.collection_stops.length > 0) {
+                modalRouteStops = route.collection_stops.map(s => ({
+                    name: typeof s === 'string' ? s : (s.name || s.location_name || 'Stop'),
+                    zone_name: typeof s === 'object' ? (s.zone_name || '') : '',
+                    purok: typeof s === 'object' ? (s.purok || '') : '',
+                    duration_minutes: Number(s.duration_minutes) || Number(route.stop_duration_minutes) || 20,
+                    status: s.status || 'pending',
+                    completed_at: s.completed_at || null,
+                    waste_tonnage: s.waste_tonnage || null,
+                    waste_category: s.waste_category || null
+                }));
+            } else {
+                modalRouteStops = [
+                    { name: 'Barangay 1', duration_minutes: 20, status: 'pending' },
+                    { name: 'Barangay 2', duration_minutes: 20, status: 'pending' },
+                    { name: 'Barangay 3', duration_minutes: 20, status: 'pending' }
+                ];
+            }
 
             const errEl = document.getElementById('route-form-error');
             if (errEl) errEl.style.display = 'none';
 
+            renderRouteModalStops();
+            refreshCreateDispatchDss(true);
             document.getElementById('route-modal').classList.add('active');
-            initRouteLeafletMap();
-
-            try {
-                await loadRouteFormOptions(route.id);
-            } catch (e) {}
-
-            // Resolve barangay from route.barangay_id or first stop name
-            const brgySelect = document.getElementById('route-barangay-id');
-            let matchedBrgy = (routeBarangays || []).find(b => String(b.id) === String(route.barangay_id || route.barangay?.id)) || null;
-            if (!matchedBrgy && Array.isArray(route.collection_stops) && route.collection_stops.length > 0) {
-                const firstStopName = String(typeof route.collection_stops[0] === 'string' ? route.collection_stops[0] : (route.collection_stops[0]?.name || '')).trim().toLowerCase();
-                matchedBrgy = (routeBarangays || []).find(b => String(b.name).trim().toLowerCase() === firstStopName) || null;
-            }
-            if (brgySelect) {
-                brgySelect.value = matchedBrgy ? String(matchedBrgy.id) : '';
-            }
-
-            const truckSelect = document.getElementById('route-truck-id');
-            const driverSelect = document.getElementById('route-driver-id');
-            if (truckSelect && (route.truck_id || route.assigned_vehicle?.id)) {
-                truckSelect.value = String(route.truck_id || route.assigned_vehicle.id);
-            }
-            if (driverSelect && (route.assigned_personnel_id || route.assigned_personnel?.id)) {
-                driverSelect.value = String(route.assigned_personnel_id || route.assigned_personnel.id);
-            }
-            handleRouteVehicleChange();
-
-            // Hydrate existing route stops with database coordinates
-            if (Array.isArray(route.collection_stops) && route.collection_stops.length > 0) {
-                const mapped = route.collection_stops.map((s, idx) => {
-                    const sName = String(typeof s === 'string' ? s : (s.name || s.location_name || '')).trim();
-                    const dbB = (routeBarangays || []).find(b => String(b.name).trim().toLowerCase() === sName.toLowerCase()) || null;
-                    return {
-                        barangay_id: dbB ? dbB.id : (idx === 0 && matchedBrgy ? matchedBrgy.id : null),
-                        name: sName || (matchedBrgy ? matchedBrgy.name : 'Stop'),
-                        zone_name: dbB?.zone_name || (typeof s === 'object' ? (s.zone_name || null) : null),
-                        purok: typeof s === 'object' ? (s.purok || null) : null,
-                        latitude: dbB?.latitude != null ? Number(dbB.latitude) : null,
-                        longitude: dbB?.longitude != null ? Number(dbB.longitude) : null,
-                        status: (typeof s === 'object' && s.status) ? s.status : 'pending',
-                        is_primary: idx === 0
-                    };
-                });
-                modalRouteStops = mapped;
-            } else if (matchedBrgy) {
-                modalRouteStops = buildDefaultStopsForBarangay(matchedBrgy);
-            } else {
-                modalRouteStops = [];
-            }
-
-            handleScheduleModeChange();
-            renderRouteMapAndCalculateOsrm();
         }
 
         function generateLiveFallbackRoutes() {
@@ -3021,117 +2790,217 @@
             const id = document.getElementById('route-id').value;
             const parentRouteId = document.getElementById('route-parent-id')?.value || '';
             const cycleNumber = Math.max(1, parseInt(document.getElementById('route-cycle-number')?.value || '1', 10));
-            const barangayId = document.getElementById('route-barangay-id')?.value || '';
-            const selectedBrgy = getSelectedRouteBarangay();
-            const scheduleMode = document.querySelector('input[name="schedule_mode"]:checked')?.value || 'custom';
+            const routeName = document.getElementById('route-name').value.trim();
+            const status = document.getElementById('route-status').value;
+            const destinationType = document.getElementById('route-destination-type')?.value || 'sanitary_landfill';
+            const startLocation = document.getElementById('route-start-location').value.trim();
+            const endLocation = document.getElementById('route-end-location').value.trim();
             const collectionDate = document.getElementById('route-date').value;
             const startTime = document.getElementById('route-start-time').value;
+            const travelMins = parseInt(document.getElementById('route-travel-mins').value, 10) || 90;
+            const stopMins = parseInt(document.getElementById('route-stop-mins').value, 10) || 20;
+            const expectedTonnage = parseFloat(document.getElementById('route-expected-tons')?.value || '0') || 0;
+            const crewSize = Math.max(1, parseInt(document.getElementById('route-crew-size')?.value || '3', 10));
             const truckId = document.getElementById('route-truck-id').value;
             const driverId = document.getElementById('route-driver-id').value;
             const notes = document.getElementById('route-notes').value.trim();
 
-            const showFormErr = (msg, invalidFieldId = null) => {
+            const showFormErr = (msg) => {
                 if (errEl) {
                     errEl.textContent = msg;
                     errEl.style.display = 'block';
                 }
-                if (invalidFieldId) {
-                    const field = document.getElementById(invalidFieldId);
-                    if (field) {
-                        field.setAttribute('aria-invalid', 'true');
-                        field.focus();
-                    }
-                }
                 if (typeof showToast === 'function') showToast(msg, 'error');
             };
 
-            if (!barangayId || !selectedBrgy) {
-                showFormErr('Please select a Barangay from the database.', 'route-barangay-id');
+            const validStops = modalRouteStops
+                .map(s => ({
+                    ...s,
+                    name: String(s.name || '').trim(),
+                    zone_name: s.zone_name ? String(s.zone_name).trim() : null,
+                    purok: s.purok ? String(s.purok).trim() : null
+                }))
+                .filter(s => s.name.length > 0);
+
+            if (!truckId || !driverId) {
+                showFormErr('Please select both an Available Truck and an Available Driver independently.');
                 return;
             }
-            if (!collectionDate) {
-                showFormErr('Please select a Collection Date.', 'route-date');
+            if (!startLocation || !endLocation) {
+                showFormErr('Both Start Location and Final Destination are required.');
                 return;
             }
-            if (!startTime) {
-                showFormErr('Please select a Collection Time.', 'route-start-time');
-                return;
-            }
-            if (!truckId) {
-                showFormErr('Please select an available Vehicle.', 'route-truck-id');
-                return;
-            }
-            if (!driverId) {
-                showFormErr('Please assign an available Driver.', 'route-driver-id');
+            if (validStops.length === 0) {
+                showFormErr('Please add at least one Barangay Collection Stop.');
                 return;
             }
 
-            const validStops = (modalRouteStops.length ? modalRouteStops : [{
-                barangay_id: selectedBrgy.id,
-                name: selectedBrgy.name,
-                zone_name: selectedBrgy.zone_name || null,
-                purok: null,
-                status: 'pending'
-            }]).map(s => ({
-                name: String(s.name || selectedBrgy.name).trim(),
-                zone_name: s.zone_name ? String(s.zone_name).trim() : null,
-                purok: s.purok ? String(s.purok).trim() : null,
-                status: s.status || 'pending'
-            })).filter(s => s.name.length > 0);
-
-            // Prevent duplicate driver assignment to an active route
-            const driverBusy = (routePersonnel || []).find(p =>
-                String(p.id) === String(driverId) &&
-                p.has_active_route &&
-                (!id || String(p.active_route_id) !== String(id))
-            );
-            if (driverBusy) {
-                showFormErr(`Driver "${driverBusy.name}" is already assigned to active route "${driverBusy.active_route_name || 'On Route'}".`, 'route-driver-id');
-                return;
+            // Anti-duplication check inside stops list
+            const seenKeys = new Set();
+            const seenZones = new Set();
+            for (const st of validStops) {
+                const key = `${st.name.toLowerCase()}::${(st.purok || '').toLowerCase()}`;
+                if (seenKeys.has(key)) {
+                    showFormErr(`Duplicate Barangay/Purok stop detected: "${st.name}"${st.purok ? ' (' + st.purok + ')' : ''}.`);
+                    return;
+                }
+                seenKeys.add(key);
+                if (st.zone_name) {
+                    const zk = st.zone_name.toLowerCase();
+                    if (seenZones.has(zk)) {
+                        showFormErr(`Duplicate Zone detected in stops: "${st.zone_name}".`);
+                        return;
+                    }
+                    seenZones.add(zk);
+                }
             }
+
+            // Anti-duplication check for already assigned Driver or overlapping Schedule (unless Cycle 2+)
+            if (driverId) {
+                const driverBusy = routePersonnel.find(p =>
+                    String(p.id) === String(driverId) &&
+                    p.has_active_route &&
+                    (!id || String(p.active_route_id) !== String(id))
+                );
+                if (driverBusy) {
+                    showFormErr(`Driver "${driverBusy.name}" is already assigned to active route "${driverBusy.active_route_name || 'On Route'}". Duplicate driver assignments are blocked.`);
+                    return;
+                }
+            }
+            if (cycleNumber === 1 && Array.isArray(recentReportsData)) {
+                const stopKeySet = new Set(validStops.map(s => `${s.name.toLowerCase()}::${(s.purok || '').toLowerCase()}`));
+                const dupRoute = recentReportsData.find(r => {
+                    if (id && String(r.id) === String(id)) return false;
+                    const rDate = r.collection_date ? String(r.collection_date).substring(0, 10) : '';
+                    const rTime = r.start_time ? String(r.start_time).substring(0, 5) : '';
+                    const stNorm = String(r.status || '').toLowerCase();
+                    if (stNorm === 'cancelled' || stNorm === 'completed') return false;
+                    if (rDate !== collectionDate || rTime !== startTime) return false;
+                    const rStops = Array.isArray(r.collection_stops) ? r.collection_stops : [];
+                    return rStops.some(rs => {
+                        const rn = typeof rs === 'string' ? rs : (rs.name || rs.location_name || '');
+                        const rp = typeof rs === 'object' ? (rs.purok || '') : '';
+                        return stopKeySet.has(`${rn.trim().toLowerCase()}::${rp.trim().toLowerCase()}`);
+                    });
+                });
+                if (dupRoute) {
+                    showFormErr(`Duplicate schedule blocked: Overlapping active route "${dupRoute.route_name}" already covers the same barangay/purok on ${collectionDate} at ${startTime}. Use Cycle 2 dispatch only after capacity overload or trip completion.`);
+                    return;
+                }
+            }
+
+            const calc = calculateRouteScheduleJs(startLocation, endLocation, startTime, validStops, travelMins, stopMins);
+            const collectionMins = validStops.reduce((sum, s) => sum + (Number(s.duration_minutes) || stopMins), 0);
+            const totalDurationMins = travelMins + collectionMins;
+
+            const selectedVehicle = routeVehicles.find(v => String(v.id) === String(truckId)) || {
+                id: truckId ? Number(truckId) : 3,
+                truck_number: 'TRK-01',
+                plate_number: 'KAL-101',
+                driver_name: 'Juan Driver'
+            };
+            const selectedDriver = routePersonnel.find(p => String(p.id) === String(driverId)) || {
+                id: driverId ? Number(driverId) : (selectedVehicle.driver_id || 9),
+                name: selectedVehicle.driver_name || 'Juan Driver',
+                email: 'driver@katokkalinis.com'
+            };
 
             const apiPayload = {
-                barangay_id: Number(barangayId),
-                barangay: selectedBrgy.name,
-                schedule_mode: scheduleMode,
-                collection_date: collectionDate,
-                start_time: startTime,
-                collection_stops: validStops,
-                truck_id: Number(truckId),
-                assigned_personnel_id: Number(driverId),
+                route_name: routeName || 'Route A',
+                status,
+                destination_type: destinationType,
+                expected_tonnage: expectedTonnage > 0 ? expectedTonnage : undefined,
+                crew_size: crewSize,
                 cycle_number: cycleNumber,
                 parent_route_id: parentRouteId ? Number(parentRouteId) : undefined,
-                distance_km: currentOsrmDistanceKm != null ? currentOsrmDistanceKm : undefined,
-                travel_duration_minutes: currentOsrmDurationMins != null ? currentOsrmDurationMins : undefined,
-                estimated_duration_minutes: currentOsrmDurationMins != null ? currentOsrmDurationMins : undefined,
-                status: id ? editingRouteOriginalStatus : 'scheduled',
-                notes: notes || undefined
+                start_location: startLocation,
+                end_location: endLocation,
+                collection_stops: validStops,
+                collection_date: collectionDate,
+                start_time: startTime,
+                travel_duration_minutes: travelMins,
+                collection_duration_minutes: collectionMins,
+                stop_duration_minutes: stopMins,
+                estimated_duration_minutes: totalDurationMins,
+                distance_km: Number((travelMins / 4).toFixed(2)),
+                truck_id: truckId ? Number(truckId) : 3,
+                assigned_personnel_id: driverId ? Number(driverId) : undefined,
+                barangay: validStops[0].name,
+                notes
             };
 
             const btn = document.getElementById('route-save-btn');
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = 'Saving...';
+                btn.textContent = 'Dispatching...';
             }
 
+            let savedFromApi = null;
             try {
                 const url = id ? `/collection-routes/${id}` : '/collection-routes';
                 const method = id ? 'PUT' : 'POST';
-                await apiRequest(url, method, apiPayload);
+                const res = await apiRequest(url, method, apiPayload);
+                if (res && res.route) {
+                    savedFromApi = res.route;
+                }
             } catch (err) {
-                const msg = (err && err.message) ? err.message : 'Could not save collection schedule.';
+                const msg = (err && err.message) ? err.message : 'Could not save collection route.';
                 showFormErr(msg);
                 return;
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = 'Save Collection Schedule';
+                    btn.textContent = 'Confirm & Dispatch Route';
                 }
             }
 
-            if (typeof showToast === 'function') {
-                showToast(id ? 'Collection schedule updated.' : `Collection schedule created for ${selectedBrgy.name}.`, 'success');
-            }
+            const localRouteObj = savedFromApi || {
+                id: id ? Number(id) : Date.now(),
+                route_name: routeName || 'Route A',
+                status,
+                start_location: startLocation,
+                end_location: endLocation,
+                collection_stops: validStops,
+                collection_date: collectionDate,
+                start_time: startTime.length === 5 ? startTime + ':00' : startTime,
+                end_time: calc.estimated_arrival_formatted,
+                start_time_formatted: calc.start_time_formatted,
+                estimated_arrival_formatted: calc.estimated_arrival_formatted,
+                travel_duration_formatted: calc.travel_duration_formatted,
+                collection_duration_formatted: calc.collection_duration_formatted,
+                estimated_duration: calc.estimated_duration,
+                travel_duration_minutes: travelMins,
+                collection_duration_minutes: collectionMins,
+                stop_duration_minutes: stopMins,
+                completed_stops_count: status === 'completed' ? validStops.length : (status === 'ongoing' ? 1 : 0),
+                total_stops_count: validStops.length,
+                truck_id: selectedVehicle.id,
+                assigned_personnel_id: selectedDriver.id,
+                assigned_vehicle: {
+                    id: selectedVehicle.id,
+                    truck_number: selectedVehicle.truck_number,
+                    plate_number: selectedVehicle.plate_number
+                },
+                assigned_personnel: {
+                    id: selectedDriver.id,
+                    name: selectedDriver.name,
+                    email: selectedDriver.email
+                },
+                timeline: calc.timeline,
+                notes
+            };
+
+            try {
+                let customRoutes = JSON.parse(localStorage.getItem('clenro_collection_routes_custom') || '[]');
+                const existsIdx = customRoutes.findIndex(r => String(r.id) === String(localRouteObj.id));
+                if (existsIdx >= 0) {
+                    customRoutes[existsIdx] = localRouteObj;
+                } else {
+                    customRoutes.unshift(localRouteObj);
+                }
+                localStorage.setItem('clenro_collection_routes_custom', JSON.stringify(customRoutes));
+            } catch (storageErr) {}
+
             closeRouteModal();
             await refreshAllScheduleViews(true);
         }
@@ -3199,25 +3068,25 @@
             }
 
             tbody.innerHTML = filtered.map(report => {
-                const driverName = report.assigned_personnel?.name || report.truck?.driver?.name || 'Unassigned Driver';
+                const driverName = report.assigned_personnel?.name || report.truck?.driver?.name || 'Assigned Driver';
                 const vehicle = report.assigned_vehicle || report.truck || {};
                 const truckText = vehicle.truck_number
                     ? `${vehicle.truck_number}${vehicle.plate_number ? ' (' + vehicle.plate_number + ')' : ''}`
-                    : 'No Vehicle Assigned';
+                    : 'TRK-01 (KAL-101)';
                 const routeTitle = report.route_name || `Route #${report.id}`;
-                const startLoc = report.start_location || '-';
-                const endLoc = report.end_location || '-';
+                const startLoc = report.start_location || 'Dispatch Point';
+                const endLoc = report.end_location || 'Waste Disposal Facility';
                 const stopsArr = Array.isArray(report.collection_stops)
                     ? report.collection_stops.map(s => typeof s === 'string' ? s : (s.name || s.location_name))
-                    : (report.route_stops || (report.barangay?.name ? [report.barangay.name] : []));
-                const stopsSummary = stopsArr.length ? stopsArr.join(' \u2192 ') : 'No stops recorded';
+                    : (report.route_stops || [report.barangay?.name || 'Barangay 1']);
+                const stopsSummary = stopsArr.join(' \u2192 ');
                 const completedCount = Number(report.completed_stops_count || 0);
-                const totalStopsCount = Number(report.total_stops_count || stopsArr.length || 0);
+                const totalStopsCount = Number(report.total_stops_count || stopsArr.length || 1);
 
                 const dateFormatted = report.collection_date ? String(report.collection_date).substring(0, 10) : '-';
                 const startTime = report.start_time_formatted || (report.start_time ? formatTime12(report.start_time) : '-');
                 const arrivalTime = report.estimated_arrival_formatted || (report.end_time ? formatTime12(report.end_time) : '-');
-                const durationLabel = report.estimated_duration || '-';
+                const durationLabel = report.estimated_duration || '3 hours';
                 const statusPill = getStatusPillHtml(report.status);
                 const initials = getInitials(driverName);
 
@@ -3397,9 +3266,22 @@
 
         function populateFallbackBarangays() {
             const select = document.getElementById('barangay_id');
-            barangays = [];
             if (!select) return;
-            select.innerHTML = '<option value="">Unable to load barangays from server</option>';
+            const fallbackList = [
+                { id: 101, name: 'Cogon Market Zone' },
+                { id: 102, name: 'Carmen Market Zone' }
+            ];
+            for (let i = 1; i <= 40; i++) {
+                fallbackList.push({ id: i, name: `Barangay ${i}` });
+            }
+            barangays = fallbackList;
+            select.innerHTML = '<option value="">Select Barangay / Zone</option>';
+            fallbackList.forEach(b => {
+                const opt = document.createElement('option');
+                opt.value = b.id;
+                opt.textContent = b.name;
+                select.appendChild(opt);
+            });
         }
 
         async function loadBarangays(forceFresh = false) {

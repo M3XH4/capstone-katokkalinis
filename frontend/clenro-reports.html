@@ -1563,69 +1563,6 @@
                     </div>
                 </div>
 
-                <!-- Expected vs Actual Weight Comparison & Anomaly Detection (Module 1D) -->
-                <div class="module-card" style="margin-top: 22px;">
-                    <div class="module-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                        <div>
-                            <h3 class="module-card-title">Expected Avg vs. Actual Weight Comparison &amp; Anomaly Detection</h3>
-                            <span class="module-card-subtitle">Compares historical barangay average weight against actual driver-logged tonnage to flag missed or incomplete pickups</span>
-                        </div>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <select id="weight-compare-days" class="form-control" style="width:auto;" onchange="loadWeightComparison()">
-                                <option value="7">Last 7 Days</option>
-                                <option value="14">Last 14 Days</option>
-                                <option value="30">Last 30 Days</option>
-                            </select>
-                            <span id="weight-anomalies-badge" class="status-pill status-pill-amber">0 Anomalies</span>
-                        </div>
-                    </div>
-                    <div class="table-responsive" style="max-height:300px; overflow-y:auto;">
-                        <table class="table module-table">
-                            <thead>
-                                <tr>
-                                    <th>Barangay</th>
-                                    <th>Expected Avg (t)</th>
-                                    <th>Actual Logged (t)</th>
-                                    <th>Variance</th>
-                                    <th>Flag</th>
-                                </tr>
-                            </thead>
-                            <tbody id="weight-comparison-tbody">
-                                <tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Loading weight comparison...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <!-- Landfill Delivery Monitoring & Reconciliation (Module 1E) -->
-                <div class="module-card" style="margin-top: 22px;">
-                    <div class="module-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                        <div>
-                            <h3 class="module-card-title">Landfill Delivery Monitoring &amp; Collection Reconciliation</h3>
-                            <span class="module-card-subtitle">Digital weighbridge &amp; landfill delivery records reconciled against field collection logs</span>
-                        </div>
-                        <button type="button" class="btn-primary-pill" onclick="document.getElementById('landfill-delivery-modal').classList.add('active')">+ Record Landfill Delivery</button>
-                    </div>
-                    <div id="landfill-reconciliation-bar" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; margin:12px 0;"></div>
-                    <div class="table-responsive" style="max-height:300px; overflow-y:auto;">
-                        <table class="table module-table">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Truck / Driver</th>
-                                    <th>Ticket #</th>
-                                    <th>Net Weight (t)</th>
-                                    <th>Site &amp; Category</th>
-                                    <th>Status</th>
-                                    <th style="text-align:right;">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody id="landfill-deliveries-tbody">
-                                <tr><td colspan="7" style="text-align:center; padding:18px; color:var(--text-muted);">Loading landfill deliveries...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
                 <!-- Print Signatories -->
                 <div class="print-signature-section">
                     <div>
@@ -1651,6 +1588,15 @@
     <script>
         'use strict';
 
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
 
         function naturalSort(a, b) {
             return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
@@ -3124,7 +3070,7 @@
 
             try {
                 if (typeof apiRequest === 'function') {
-                    await apiRequest('/schedules', 'POST', {
+                    apiRequest('/schedules', 'POST', {
                         barangay_id: brgyId,
                         date: dateVal,
                         pickup_time: timeVal,
@@ -3441,152 +3387,6 @@
                 }
                 drawSummaryChart();
             });
-        });
-    </script>
-    <div id="landfill-delivery-modal" class="modal">
-        <div class="modal-content" style="max-width:480px;">
-            <div class="modal-header">
-                <h3>Record Landfill Delivery</h3>
-                <button type="button" class="close-btn" onclick="document.getElementById('landfill-delivery-modal').classList.remove('active')">&times;</button>
-            </div>
-            <form onsubmit="submitLandfillDelivery(event)">
-                <div class="form-group">
-                    <label>Delivery Date</label>
-                    <input type="date" id="ld-date" class="form-control" required>
-                </div>
-                <div class="form-group">
-                    <label>Truck</label>
-                    <select id="ld-truck" class="form-control"></select>
-                </div>
-                <div class="form-group">
-                    <label>Weighbridge Ticket #</label>
-                    <input type="text" id="ld-ticket" class="form-control" placeholder="e.g. WB-2026-001">
-                </div>
-                <div class="form-group">
-                    <label>Net Weight (Metric Tons)</label>
-                    <input type="number" step="0.01" min="0.01" id="ld-net-tons" class="form-control" required>
-                </div>
-                <div class="form-group">
-                    <label>Waste Category</label>
-                    <select id="ld-category" class="form-control">
-                        <option value="Residual">Residual</option>
-                        <option value="Biodegradable">Biodegradable</option>
-                        <option value="Recyclable">Recyclable</option>
-                        <option value="Mixed">Mixed</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Notes</label>
-                    <textarea id="ld-notes" class="form-control" rows="2"></textarea>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn-secondary-pill" onclick="document.getElementById('landfill-delivery-modal').classList.remove('active')">Cancel</button>
-                    <button type="submit" class="btn-primary-pill">Save Delivery</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <script>
-        async function loadWeightComparison() {
-            const tbody = document.getElementById('weight-comparison-tbody');
-            const badge = document.getElementById('weight-anomalies-badge');
-            const days = document.getElementById('weight-compare-days')?.value || 7;
-            if (!tbody) return;
-            try {
-                const res = await apiRequest(`/analytics/weight-comparison?days=${days}`);
-                const rows = res?.data || [];
-                if (badge) badge.textContent = `${Number(res?.anomalies_count || 0)} Anomalies`;
-                tbody.innerHTML = rows.length ? rows.map(r => {
-                    const pill = r.anomaly_flag === 'normal'
-                        ? '<span class="status-pill status-pill-green">Normal</span>'
-                        : `<span class="status-pill status-pill-red">${escapeHtml(r.anomaly_flag.replace(/_/g, ' ').toUpperCase())}</span>`;
-                    return `<tr>
-                        <td><strong>${escapeHtml(r.barangay_name)}</strong></td>
-                        <td>${Number(r.expected_avg_tons).toFixed(2)} t</td>
-                        <td>${Number(r.actual_recorded_tons).toFixed(2)} t</td>
-                        <td>${r.variance_tons >= 0 ? '+' : ''}${Number(r.variance_tons).toFixed(2)} t (${Number(r.variance_percent).toFixed(1)}%)</td>
-                        <td>${pill}</td>
-                    </tr>`;
-                }).join('') : '<tr><td colspan="5" style="text-align:center;">No data available.</td></tr>';
-            } catch (e) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#DC2626;">Unable to load weight comparison.</td></tr>';
-            }
-        }
-
-        async function loadLandfillMonitoring() {
-            const tbody = document.getElementById('landfill-deliveries-tbody');
-            const bar = document.getElementById('landfill-reconciliation-bar');
-            try {
-                const [listRes, recRes, trucksRes] = await Promise.all([
-                    apiRequest('/landfill-deliveries'),
-                    apiRequest('/landfill-deliveries/reconciliation'),
-                    apiRequest('/trucks').catch(() => ({ trucks: [] }))
-                ]);
-                const rec = recRes?.data || {};
-                if (bar) {
-                    bar.innerHTML = `
-                        <div style="background:#F8FAFC; padding:10px 12px; border-radius:10px; border:1px solid #E2E8F0;"><div style="font-size:11px; color:#64748B;">30-Day Field Collected</div><div style="font-size:16px; font-weight:800;">${Number(rec.collected_tons || 0).toFixed(2)} t</div></div>
-                        <div style="background:#F8FAFC; padding:10px 12px; border-radius:10px; border:1px solid #E2E8F0;"><div style="font-size:11px; color:#64748B;">30-Day Landfill Delivered</div><div style="font-size:16px; font-weight:800; color:#166534;">${Number(rec.delivered_tons || 0).toFixed(2)} t</div></div>
-                        <div style="background:#F8FAFC; padding:10px 12px; border-radius:10px; border:1px solid #E2E8F0;"><div style="font-size:11px; color:#64748B;">Reconciliation Variance</div><div style="font-size:16px; font-weight:800; color:#1E40AF;">${Number(rec.variance_tons || 0).toFixed(2)} t (${Number(rec.variance_percent || 0).toFixed(1)}%)</div></div>
-                    `;
-                }
-                const truckSel = document.getElementById('ld-truck');
-                if (truckSel && truckSel.options.length === 0) {
-                    const trucks = trucksRes?.trucks || trucksRes?.data || [];
-                    truckSel.innerHTML = '<option value="">-- Select Truck --</option>' + trucks.map(t => `<option value="${t.id}">${escapeHtml(t.truck_number)} (${escapeHtml(t.plate_number)})</option>`).join('');
-                }
-                const items = listRes?.data || [];
-                if (tbody) {
-                    tbody.innerHTML = items.length ? items.map(d => `<tr>
-                        <td>${escapeHtml(String(d.delivery_date || '').substring(0, 10))}</td>
-                        <td>${escapeHtml(d.truck?.plate_number || 'Unassigned')} &bull; ${escapeHtml(d.driver?.name || '-')}</td>
-                        <td>${escapeHtml(d.weighbridge_ticket_no || '-')}</td>
-                        <td><strong>${Number(d.net_weight_tons || 0).toFixed(2)} t</strong></td>
-                        <td>${escapeHtml(d.landfill_site || '')} (${escapeHtml(d.waste_category || 'Residual')})</td>
-                        <td><span class="status-pill status-pill-green">${escapeHtml(d.status || 'recorded')}</span></td>
-                        <td style="text-align:right;"><button type="button" class="btn-secondary-pill" style="padding:3px 8px; font-size:11px; color:#DC2626;" onclick="deleteLandfillDelivery(${d.id})">Delete</button></td>
-                    </tr>`).join('') : '<tr><td colspan="7" style="text-align:center; padding:16px; color:var(--text-muted);">No landfill deliveries recorded yet.</td></tr>';
-                }
-            } catch (e) {
-                if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#DC2626;">Failed to load landfill deliveries.</td></tr>';
-            }
-        }
-
-        async function submitLandfillDelivery(e) {
-            e.preventDefault();
-            try {
-                await apiRequest('/landfill-deliveries', 'POST', {
-                    delivery_date: document.getElementById('ld-date').value,
-                    truck_id: document.getElementById('ld-truck').value ? Number(document.getElementById('ld-truck').value) : null,
-                    weighbridge_ticket_no: document.getElementById('ld-ticket').value || null,
-                    net_weight_tons: Number(document.getElementById('ld-net-tons').value),
-                    waste_category: document.getElementById('ld-category').value,
-                    notes: document.getElementById('ld-notes').value || null,
-                });
-                document.getElementById('landfill-delivery-modal').classList.remove('active');
-                await loadLandfillMonitoring();
-            } catch (err) {
-                alert(err?.message || 'Failed to save landfill delivery.');
-            }
-        }
-
-        async function deleteLandfillDelivery(id) {
-            if (!confirm('Delete this landfill delivery record?')) return;
-            try {
-                await apiRequest(`/landfill-deliveries/${id}`, 'DELETE');
-                if (typeof showToast === 'function') showToast('Landfill delivery deleted.', 'success');
-                await loadLandfillMonitoring();
-            } catch (err) {
-                if (typeof showToast === 'function') showToast(err?.message || 'Failed to delete landfill delivery.', 'error');
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const ldDate = document.getElementById('ld-date');
-            if (ldDate && !ldDate.value) ldDate.value = new Date().toISOString().slice(0, 10);
-            loadWeightComparison();
-            loadLandfillMonitoring();
         });
     </script>
 </body>

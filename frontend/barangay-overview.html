@@ -1138,8 +1138,8 @@
                             <div class="scannable-item">
                                 <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
                                     ${imgUrl ? `
-                                        <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" title="Click to view attached photo" style="flex-shrink:0;">
-                                            <img src="${escapeHtml(imgUrl)}" alt="Photo" class="issue-thumb" onerror="this.style.display='none'">
+                                        <a href="${imgUrl}" target="_blank" rel="noopener noreferrer" title="Click to view attached photo" style="flex-shrink:0;">
+                                            <img src="${imgUrl}" alt="Photo" class="issue-thumb" onerror="this.style.display='none'">
                                         </a>
                                     ` : `
                                         <div class="issue-thumb-fallback" title="No photo attached">

@@ -3717,12 +3717,18 @@
                     ? dssRes.value.live_monitoring
                     : [];
 
-                // Offline cache fallback if backend unreachable (never inject fake fleet rows)
+                // Offline cache fallback if backend unreachable
                 if (!trucks.length) {
                     try {
                         const cached = JSON.parse(localStorage.getItem('clenro_trucks_roster') || '[]');
                         if (Array.isArray(cached) && cached.length) trucks = cached;
                     } catch (e) {}
+                }
+                if (!trucks.length) {
+                    trucks = [
+                        { id: 1, truck_number: 'TRK-01', plate_number: 'KAL-101', truck_type: 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)', capacity_tons: 16, status: 'available' },
+                        { id: 2, truck_number: 'TRK-02', plate_number: 'KAL-102', truck_type: 'Compactor Truck (6–8 cu.m / Medium - 8T)', capacity_tons: 8, status: 'available' }
+                    ];
                 }
 
                 // Index best matching active or today route per truck
