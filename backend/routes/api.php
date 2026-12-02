@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\BarangayController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\InspectionController;
+use App\Http\Controllers\Api\LandfillDeliveryController;
 use App\Http\Controllers\Api\TruckController;
 use App\Http\Controllers\Api\TruckLocationController;
 use App\Http\Controllers\Api\CollectionRouteController;
@@ -197,6 +198,14 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     Route::post('/collection-routes/{id}/dispatch-next-cycle', [CollectionRouteController::class, 'dispatchNextCycle']);
     Route::delete('/collection-routes/{id}', [CollectionRouteController::class, 'destroy']);
     Route::get('/admin/collection-logs', [CollectionLogController::class, 'index']);
+    Route::put('/admin/collection-logs/{id}/verify', [CollectionLogController::class, 'verify']);
+
+    // Landfill Delivery Monitoring & Reconciliation
+    Route::get('/landfill-deliveries/reconciliation', [LandfillDeliveryController::class, 'reconciliation']);
+    Route::get('/landfill-deliveries', [LandfillDeliveryController::class, 'index']);
+    Route::post('/landfill-deliveries', [LandfillDeliveryController::class, 'store']);
+    Route::put('/landfill-deliveries/{id}', [LandfillDeliveryController::class, 'update']);
+    Route::delete('/landfill-deliveries/{id}', [LandfillDeliveryController::class, 'destroy']);
 
     // Administrative Broadcasts & Scheduled Pickup Triggers
     Route::post('/notifications/broadcast', [NotificationController::class, 'broadcast']);
@@ -205,6 +214,7 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     // Analytics, Overview & CLENRO Decision Support
     Route::get('/analytics/overview', [AnalyticsController::class, 'overview']);
     Route::get('/analytics/barangay-stats', [AnalyticsController::class, 'barangayAnalytics']);
+    Route::get('/analytics/weight-comparison', [AnalyticsController::class, 'weightComparison']);
     Route::get('/overview/summary', [OverviewController::class, 'summary']);
     Route::get('/clenro/pileup-reports', [ClenroPileupReportController::class, 'index']);
     Route::post('/clenro/pileup-reports', [ClenroPileupReportController::class, 'store']);

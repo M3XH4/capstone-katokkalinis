@@ -1085,4 +1085,74 @@ class AnalyticsController extends Controller
             'partners' => $partners,
         ];
     }
+
+    /**
+     * Compare expected historical CLENRO tonnage vs. actual driver-logged tonnage per barangay.
+     */
+    public function weightComparison(Request $request)
+    {
+        $days = max(1, min(90, (int) $request->query('days', 7)));
+        $since = Carbon::now('Asia/Manila')->subDays($days)->startOfDay();
+
+        $barangays = Barangay::where('is_active', true)->orderBy('id')->get(['id', 'name', 'code']);
+
+        $historicalByZone = ClenroPileupReport::selectRaw('LOWER(location_zone) as zone_key, AVG(estimated_tonnage) as avg_tons, COUNT(*) as sample_count')
+            ->whereNotNull('location_zone')
+            ->groupByRaw('LOWER(location_zone)')
+            ->get()
+            ->keyBy('zone_key');
+
+        $recentLogs = CollectionLog::where('created_at', '>=', $since)
+            ->get(['barangay_id', 'barangay_name', 'amount_collected', 'unit']);
+
+        $actualByBrgyId = [];
+        foreach ($recentLogs as $log) {
+            $bId = $log->barangay_id;
+            if (!$bId && $log->barangay_name) {
+                $matched = $barangays->first(fn ($b) => strcasecmp($b->name, $log->barangay_name) === 0);
+                $bId = $matched?->id;
+            }
+            if ($bId) {
+                $tons = CollectionDssSyncService::toMetricTons((float) $log->amount_collected, $log->unit);
+                $actualByBrgyId[$bId] = ($actualByBrgyId[$bId] ?? 0.0) + $tons;
+            }
+        }
+
+        $rows = $barangays->map(function ($b) use ($historicalByZone, $actualByBrgyId) {
+            $hist = $historicalByZone->get(strtolower(trim($b->name)));
+            $expectedAvg = $hist ? round((float) $hist->avg_tons, 2) : 0.0;
+            $actualTons = round((float) ($actualByBrgyId[$b->id] ?? 0.0), 2);
+            $varianceTons = round($actualTons - $expectedAvg, 2);
+            $variancePct = $expectedAvg > 0 ? round(($varianceTons / $expectedAvg) * 100, 1) : 0.0;
+
+            $anomaly = 'normal';
+            if ($expectedAvg > 0 && $actualTons <= 0) {
+                $anomaly = 'missed_or_zero';
+            } elseif ($expectedAvg > 0 && $variancePct <= -25) {
+                $anomaly = 'under_collected';
+            } elseif ($expectedAvg > 0 && $variancePct >= 25) {
+                $anomaly = 'over_collected';
+            }
+
+            return [
+                'barangay_id' => $b->id,
+                'barangay_name' => $b->name,
+                'code' => $b->code,
+                'expected_avg_tons' => $expectedAvg,
+                'actual_recorded_tons' => $actualTons,
+                'variance_tons' => $varianceTons,
+                'variance_percent' => $variancePct,
+                'sample_count' => $hist ? (int) $hist->sample_count : 0,
+                'anomaly_flag' => $anomaly,
+                'needs_verification' => $anomaly !== 'normal',
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'window_days' => $days,
+            'anomalies_count' => $rows->where('needs_verification', true)->count(),
+            'data' => $rows,
+        ]);
+    }
 }

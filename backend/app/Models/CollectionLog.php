@@ -17,11 +17,9 @@ class CollectionLog extends Model
         'truck_id',
         'barangay_id',
         'barangay_name',
-        'purok',
         'amount_collected',
         'unit',
         'waste_type',
-        'destination_type',
         'notes',
         'photo_url',
         'idempotency_key',
@@ -103,5 +101,13 @@ class CollectionLog extends Model
     public function pileupReport()
     {
         return $this->hasOne(ClenroPileupReport::class, 'collection_log_id');
+    }
+
+    /**
+     * Admin verification record (stored separately so finalized logs stay immutable).
+     */
+    public function verification()
+    {
+        return $this->hasOne(CollectionLogVerification::class, 'collection_log_id');
     }
 }
