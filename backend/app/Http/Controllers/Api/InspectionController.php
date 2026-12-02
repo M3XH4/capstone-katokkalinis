@@ -7,14 +7,16 @@ use App\Models\ActivityLog;
 use App\Models\Inspection;
 use App\Models\Notification;
 use App\Models\Vendor;
+use App\Support\SafeImageUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class InspectionController extends Controller
 {
-    // Vendors scoring at or below this total are flagged as needing attention.
-    const COMPLIANCE_FLAG_THRESHOLD = 60;
+    // Vendors scoring at or below this total (< 70) are Grade C / Non-Compliant (flagged).
+    const COMPLIANCE_FLAG_THRESHOLD = 69;
 
     /*
     |--------------------------------------------------------------------------
@@ -26,7 +28,10 @@ class InspectionController extends Controller
         $query = Inspection::with([
             'vendor:id,vendor_code,business_name,owner_name,market,barangay_id,user_id',
             'vendor.barangay:id,name',
-            'inspector:id,name,email',
+            'vendor.user:id,name,email,avatar,role_avatars',
+            'vendor.user.roles:id,name',
+            'inspector:id,name,email,avatar,role_avatars',
+            'inspector.roles:id,name',
             'changeRequester:id,name,email',
             'decider:id,name,email',
         ]);
@@ -71,6 +76,10 @@ class InspectionController extends Controller
             'hygiene_system' => 'required|integer|min:0|max:100',
             'condition_of_premises' => 'required|integer|min:0|max:100',
             'notes' => 'nullable|string',
+            'photo' => 'nullable',
+            'image' => 'nullable',
+            'photo_url' => 'nullable|string',
+            'image_url' => 'nullable|string',
             'status' => 'nullable|in:pending,completed,reviewed',
             'inspected_at' => 'nullable|date',
             'inspection_id' => 'nullable|integer',
@@ -86,8 +95,9 @@ class InspectionController extends Controller
         }
 
         $inspectorId = $request->inspector_id ?? ($request->user() ? $request->user()->id : 4);
+        $uploadedPhotoUrl = $this->processPhotoUpload($request);
 
-        return DB::transaction(function () use ($request, $inspectorId) {
+        return DB::transaction(function () use ($request, $inspectorId, $uploadedPhotoUrl) {
             // Pessimistic locking on the vendor record to serialize concurrent audits
             $vendor = Vendor::where('id', $request->vendor_id)->lockForUpdate()->first();
             if (!$vendor) {
@@ -137,6 +147,9 @@ class InspectionController extends Controller
                 $existing->pending_condition_of_premises = $request->condition_of_premises;
                 $existing->pending_total_score = $pendingTotal;
                 $existing->pending_notes = $pNotes;
+                if ($uploadedPhotoUrl) {
+                    $existing->photo_url = $uploadedPhotoUrl;
+                }
                 $existing->change_requested_by = $inspectorId;
                 $existing->change_requested_at = now();
                 $existing->change_status = 'pending';
@@ -178,6 +191,7 @@ class InspectionController extends Controller
                 'total_score' => $totalScore,
                 'compliance_level' => $totalScore,
                 'notes' => $cleanNotes,
+                'photo_url' => $uploadedPhotoUrl,
                 'status' => $request->status ?? 'completed',
                 'decision' => 'accepted',
                 'decided_by' => $inspectorId,
@@ -255,6 +269,10 @@ class InspectionController extends Controller
             'hygiene_system' => 'sometimes|required|integer|min:0|max:100',
             'condition_of_premises' => 'sometimes|required|integer|min:0|max:100',
             'notes' => 'nullable|string',
+            'photo' => 'nullable',
+            'image' => 'nullable',
+            'photo_url' => 'nullable|string',
+            'image_url' => 'nullable|string',
             'status' => 'sometimes|required|in:pending,completed,reviewed',
             'inspected_at' => 'nullable|date',
         ]);
@@ -267,8 +285,14 @@ class InspectionController extends Controller
             ], 422);
         }
 
-        // Direct admin update overrides immediately if specified
-        if ($request->boolean('is_admin_direct')) {
+        // Direct admin update overrides immediately ONLY if the authenticated user is an admin
+        $uploadedPhotoUrl = $this->processPhotoUpload($request);
+        $caller = $request->user();
+        $isAdminCaller = $caller !== null && $caller->roles()
+            ->whereIn('name', ['super_admin', 'admin', 'barangay_admin'])
+            ->exists();
+
+        if ($request->boolean('is_admin_direct') && $isAdminCaller) {
             $rawNotes = $request->has('notes') ? trim((string)$request->notes) : $inspection->notes;
             if ($rawNotes !== null && (strtolower($rawNotes) === 'write something' || $rawNotes === '')) {
                 $rawNotes = null;
@@ -279,6 +303,9 @@ class InspectionController extends Controller
                 'inspected_at',
             ]));
             $inspection->notes = $rawNotes;
+            if ($uploadedPhotoUrl) {
+                $inspection->photo_url = $uploadedPhotoUrl;
+            }
 
             if ($request->filled('hygiene_system')) {
                 $inspection->hygiene_system = $request->hygiene_system;
@@ -335,6 +362,9 @@ class InspectionController extends Controller
         $inspection->pending_condition_of_premises = $pendingPremises;
         $inspection->pending_total_score = $pendingTotal;
         $inspection->pending_notes = $pendingNotes;
+        if ($uploadedPhotoUrl) {
+            $inspection->photo_url = $uploadedPhotoUrl;
+        }
         $inspection->change_requested_by = $request->user() ? $request->user()->id : $inspection->inspector_id;
         $inspection->change_requested_at = now();
         $inspection->change_status = 'pending';
@@ -394,8 +424,13 @@ class InspectionController extends Controller
             $inspection->pending_notes = null;
         }
 
+        $deciderId = $request->user()?->id;
+        if (!$deciderId) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
         $inspection->decision = 'accepted';
-        $inspection->decided_by = $request->user() ? $request->user()->id : 1;
+        $inspection->decided_by = $deciderId;
         $inspection->decided_at = now();
         $inspection->change_status = 'accepted';
         $inspection->inspected_at = now();
@@ -404,7 +439,7 @@ class InspectionController extends Controller
 
         \App\Services\VendorComplianceService::recalculateForVendor(
             $inspection->vendor_id,
-            $request->user() ? $request->user()->id : 1,
+            $deciderId,
             "Evaluation change request approved for inspection #{$inspection->id}"
         );
 
@@ -414,7 +449,7 @@ class InspectionController extends Controller
                 'user_id' => $inspection->vendor->user_id,
                 'title' => 'Sanitation Evaluation Approved',
                 'message' => "Your official stall sanitation evaluation has been updated: Grade {$inspection->grade_letter} ({$inspection->total_score}%).",
-                'type' => 'evaluation',
+                'type' => 'inspection',
                 'is_read' => false,
             ]);
         }
@@ -455,9 +490,14 @@ class InspectionController extends Controller
             ], 400);
         }
 
+        $deciderId = $request->user()?->id;
+        if (!$deciderId) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
         $inspection->change_status = 'rejected';
         $inspection->rejection_reason = $request->input('reason', 'Admin rejected the proposed score modification.');
-        $inspection->decided_by = $request->user() ? $request->user()->id : 1;
+        $inspection->decided_by = $deciderId;
         $inspection->decided_at = now();
         $inspection->touch();
         $inspection->save();
@@ -482,6 +522,11 @@ class InspectionController extends Controller
     */
     public function decision(Request $request, $id)
     {
+        $deciderId = $request->user()?->id;
+        if (!$deciderId) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
         $validator = Validator::make($request->all(), [
             'decision' => 'required|in:accepted,rejected',
         ]);
@@ -503,15 +548,33 @@ class InspectionController extends Controller
             ], 404);
         }
 
+        if ($inspection->change_status === 'pending') {
+            if ($request->decision === 'accepted') {
+                $inspection->hygiene_system = $inspection->pending_hygiene_system ?? $inspection->hygiene_system;
+                $inspection->condition_of_premises = $inspection->pending_condition_of_premises ?? $inspection->condition_of_premises;
+                $inspection->total_score = $inspection->pending_total_score ?? $inspection->total_score;
+                $inspection->compliance_level = $inspection->total_score;
+                if ($inspection->pending_notes !== null) {
+                    $finalNotes = trim((string) $inspection->pending_notes);
+                    $inspection->notes = (strtolower($finalNotes) === 'write something' || $finalNotes === '') ? null : $finalNotes;
+                    $inspection->pending_notes = null;
+                }
+                $inspection->change_status = 'accepted';
+                $inspection->inspected_at = now();
+            } else {
+                $inspection->change_status = 'rejected';
+            }
+        }
+
         $inspection->decision = $request->decision;
-        $inspection->decided_by = $request->user()->id;
+        $inspection->decided_by = $deciderId;
         $inspection->decided_at = now();
         $inspection->save();
         $inspection->load(['vendor.barangay', 'inspector:id,name,email']);
 
         \App\Services\VendorComplianceService::recalculateForVendor(
             $inspection->vendor_id,
-            $request->user()->id,
+            $deciderId,
             "Admin decided inspection #{$inspection->id} as {$request->decision}"
         );
 
@@ -536,18 +599,31 @@ class InspectionController extends Controller
     public function vendorEvaluation(Request $request)
     {
         $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        $isStaff = $user->roles()
+            ->whereIn('name', ['super_admin', 'admin', 'barangay_admin', 'inspector'])
+            ->exists();
+
         $vendor = null;
-        if ($user) {
+        if ($isStaff && $request->filled('vendor_id')) {
+            $vendor = Vendor::where('id', $request->vendor_id)
+                ->orWhere('vendor_code', $request->vendor_id)
+                ->first();
+        } else {
             $vendor = Vendor::where('user_id', $user->id)->first();
         }
 
-        if (!$vendor && $request->filled('vendor_id')) {
-            $vendor = Vendor::where('id', $request->vendor_id)->orWhere('vendor_code', $request->vendor_id)->first();
-        }
-
         if (!$vendor) {
-            // Fallback to primary vendor stall for preview / mobile field
-            $vendor = Vendor::first();
+            return response()->json([
+                'success' => false,
+                'message' => 'No vendor profile linked to this account.',
+            ], 404);
         }
 
         return $this->formatVendorEvaluationResponse($vendor);
@@ -555,13 +631,14 @@ class InspectionController extends Controller
 
     public function publicVendorEvaluation(Request $request, $vendorId = null)
     {
-        $vendor = null;
-        if ($vendorId) {
-            $vendor = Vendor::where('id', $vendorId)->orWhere('vendor_code', $vendorId)->first();
+        if (!$vendorId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Vendor identifier is required.',
+            ], 400);
         }
-        if (!$vendor) {
-            $vendor = Vendor::first();
-        }
+
+        $vendor = Vendor::where('id', $vendorId)->orWhere('vendor_code', $vendorId)->first();
 
         return $this->formatVendorEvaluationResponse($vendor);
     }
@@ -721,7 +798,7 @@ class InspectionController extends Controller
                     'market' => $ins->vendor?->market ?? 'Public Market',
                     'score' => $ins->total_score,
                     'grade' => $ins->grade_letter,
-                    'status' => 'Passed',
+                    'status' => ((int) $ins->total_score >= 70) ? 'Passed' : 'Flagged',
                     'inspected_at' => $ins->inspected_at ? $ins->inspected_at->format('F j, Y') : $ins->created_at->format('F j, Y'),
                 ];
             });
@@ -772,17 +849,27 @@ class InspectionController extends Controller
             ], 422);
         }
 
-        $vendor = Vendor::with([
+        $vendorQuery = Vendor::with([
             'barangay:id,name',
             'user:id,name,email',
             'inspections' => function ($q) {
                 $q->latest()->limit(10);
             },
-        ])
-        ->where('qr_code', $code)
-        ->orWhere('vendor_code', $code)
-        ->orWhere('id', is_numeric($code) ? (int)$code : 0)
-        ->first();
+        ]);
+
+        $vendor = (clone $vendorQuery)
+            ->where('qr_code', $code)
+            ->orWhere('vendor_code', $code)
+            ->orWhere('id', is_numeric($code) ? (int) $code : 0)
+            ->first();
+
+        if (!$vendor && preg_match('/^20260*(\d+)$/', $code, $matches)) {
+            $numericId = (int) $matches[1];
+            $vendor = (clone $vendorQuery)
+                ->where('id', $numericId)
+                ->orWhere('user_id', $numericId)
+                ->first();
+        }
 
         if (!$vendor) {
             ActivityLog::record(
@@ -846,5 +933,39 @@ class InspectionController extends Controller
             'recent_inspections' => $vendor->inspections,
             'recent_violations' => $violations,
         ]);
+    }
+
+    /**
+     * Validate and store an uploaded inspector photo (multipart file, base64 data URI, or HTTP URL).
+     *
+     * @throws ValidationException
+     */
+    private function processPhotoUpload(Request $request): ?string
+    {
+        if ($request->hasFile('photo')) {
+            return SafeImageUpload::storeUploadedFile($request->file('photo'), 'inspections', 'insp', 'photo');
+        }
+
+        if ($request->hasFile('image')) {
+            return SafeImageUpload::storeUploadedFile($request->file('image'), 'inspections', 'insp', 'image');
+        }
+
+        $rawPhoto = $request->input('photo_url') ?? $request->input('image_url') ?? $request->input('photo') ?? $request->input('image');
+        if (is_string($rawPhoto) && trim($rawPhoto) !== '') {
+            if (str_starts_with(trim($rawPhoto), 'data:image/')) {
+                return SafeImageUpload::storeBase64Image($rawPhoto, 'inspections', 'insp', 'photo');
+            }
+
+            $sanitized = SafeImageUpload::sanitizeImageUrl($rawPhoto);
+            if ($sanitized === null) {
+                throw ValidationException::withMessages([
+                    'photo' => ['Photo must be a valid JPEG/PNG/WEBP image upload, base64 data URI, or HTTP(S) URL.'],
+                ]);
+            }
+
+            return $sanitized;
+        }
+
+        return null;
     }
 }

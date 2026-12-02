@@ -18,6 +18,7 @@ class Inspection extends Model
         'total_score',
         'compliance_level',
         'notes',
+        'photo_url',
         'pending_hygiene_system',
         'pending_condition_of_premises',
         'pending_total_score',

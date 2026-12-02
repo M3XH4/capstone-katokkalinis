@@ -18,24 +18,18 @@ class NotificationController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $userId = $user ? $user->id : (int)$request->input('user_id', 0);
-
-        $query = Notification::query();
-
-        if ($userId > 0) {
-            $query->where('user_id', $userId);
-        } else {
-            // Unauthenticated/fallback: return latest notifications
-            $barangayId = $request->input('barangay_id');
-            if ($barangayId) {
-                $barangayUserIds = \App\Models\User::where('barangay_id', $barangayId)->pluck('id')->toArray();
-                if (!empty($barangayUserIds)) {
-                    $query->whereIn('user_id', $barangayUserIds);
-                }
-            }
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
         }
 
-        $notifications = $query->latest()->take(50)->get();
+        $limit = min(50, max(1, (int) $request->query('limit', 30)));
+        $notifications = Notification::where('user_id', $user->id)
+            ->latest('id')
+            ->take($limit)
+            ->get(['id', 'user_id', 'title', 'message', 'type', 'is_read', 'created_at']);
 
         return response()->json([
             'success' => true,
@@ -52,19 +46,16 @@ class NotificationController extends Controller
     public function latest(Request $request)
     {
         $user = $request->user();
-        $userId = $user ? $user->id : (int)$request->input('user_id', 0);
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
 
         $broadcast = PushNotificationService::getLatestBroadcast();
-
-        $latestDbNotif = null;
-        $unreadCount = 0;
-
-        if ($userId > 0) {
-            $latestDbNotif = Notification::where('user_id', $userId)->latest()->first();
-            $unreadCount = Notification::where('user_id', $userId)->where('is_read', false)->count();
-        } else {
-            $latestDbNotif = Notification::latest()->first();
-        }
+        $latestDbNotif = Notification::where('user_id', $user->id)->latest()->first();
+        $unreadCount = Notification::where('user_id', $user->id)->where('is_read', false)->count();
 
         return response()->json([
             'success' => true,
@@ -83,11 +74,13 @@ class NotificationController extends Controller
     public function markAsRead(Request $request, $id)
     {
         $user = $request->user();
-        $query = Notification::where('id', $id);
-        if ($user) {
-            $query->where('user_id', $user->id);
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
         }
-        $notification = $query->first();
+
+        $notification = Notification::where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
 
         if (!$notification) {
             return response()->json([
@@ -96,14 +89,111 @@ class NotificationController extends Controller
             ], 404);
         }
 
-        $notification->is_read = true;
-        $notification->save();
+        $notification->update(['is_read' => true]);
 
         return response()->json([
             'success' => true,
             'message' => 'Notification marked as read.',
             'notification' => $notification,
         ]);
+    }
+
+    public function markAllAsRead(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $updated = Notification::where('user_id', $user->id)
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'All notifications marked as read.',
+            'updated_count' => $updated,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MARK NOTIFICATION AS UNREAD
+    |--------------------------------------------------------------------------
+    */
+    public function markAsUnread(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $notification = Notification::where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$notification) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Notification not found.',
+            ], 404);
+        }
+
+        $notification->is_read = false;
+        $notification->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notification marked as unread.',
+            'notification' => $notification,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TOGGLE NOTIFICATION READ / UNREAD
+    |--------------------------------------------------------------------------
+    */
+    public function toggleRead(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $notification = Notification::where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$notification) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Notification not found.',
+            ], 404);
+        }
+
+        $notification->is_read = !$notification->is_read;
+        $notification->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notification status toggled.',
+            'is_read' => (bool)$notification->is_read,
+            'notification' => $notification,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TRIGGER DAY-OF-PICKUP SCHEDULE CHECK & BROADCAST
+    |--------------------------------------------------------------------------
+    */
+    public function checkScheduledPickups(Request $request)
+    {
+        $date = $request->input('date');
+        $result = \App\Services\ScheduledPickupNotificationService::checkAndNotify($date);
+
+        return response()->json($result);
     }
 
     /*
@@ -113,9 +203,14 @@ class NotificationController extends Controller
     */
     public function registerToken(Request $request)
     {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
         $validator = Validator::make($request->all(), [
-            'token' => 'required|string',
-            'role' => 'nullable|string',
+            'token' => 'required|string|max:255',
+            'role' => 'nullable|string|max:50',
             'barangay_id' => 'nullable|integer',
         ]);
 
@@ -127,12 +222,10 @@ class NotificationController extends Controller
             ], 422);
         }
 
-        $user = $request->user();
-        $userId = $user ? $user->id : (int)$request->input('user_id', 0);
-        $role = $request->input('role') ?? ($user && $user->roles()->first() ? $user->roles()->first()->name : 'resident');
-        $barangayId = $request->input('barangay_id') ?? ($user ? $user->barangay_id : null);
+        $role = $user->roles()->first()?->name ?? 'resident';
+        $barangayId = $user->barangay_id ?? $request->input('barangay_id');
 
-        PushNotificationService::registerToken($userId, $request->token, $role, $barangayId);
+        PushNotificationService::registerToken($user->id, $request->token, $role, $barangayId);
 
         return response()->json([
             'success' => true,
@@ -148,10 +241,12 @@ class NotificationController extends Controller
     public function removeToken(Request $request)
     {
         $user = $request->user();
-        $userId = $user ? $user->id : (int)$request->input('user_id', 0);
-        $token = $request->input('token');
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
 
-        PushNotificationService::removeToken($userId, $token);
+        $token = $request->input('token');
+        PushNotificationService::removeToken($user->id, $token);
 
         return response()->json([
             'success' => true,

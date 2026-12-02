@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Report;
+use App\Support\SafeImageUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class ReportController extends Controller
 {
@@ -19,7 +21,8 @@ class ReportController extends Controller
     public function index(Request $request)
     {
         $query = Report::with([
-            'user:id,name,email,avatar',
+            'user:id,name,email,avatar,role_avatars',
+            'user.roles:id,name',
             'barangay:id,name',
         ])->latest();
 
@@ -31,12 +34,23 @@ class ReportController extends Controller
         | their assigned barangay. Super Admin (CLENRO) retains citywide oversight.
         */
         $user = $request->user();
+        $isStaff = false;
         if ($user) {
-            $isAdmin = $user->roles()->where('name', 'admin')->exists();
-            $isSuperAdmin = $user->roles()->where('name', 'super_admin')->exists();
+            $user->loadMissing('roles:id,name');
+            $roleNames = $user->roles->pluck('name')->map(fn ($n) => strtolower((string) $n))->all();
+            $isSuperAdmin = in_array('super_admin', $roleNames, true);
+            $isBarangayScopedAdmin = in_array('admin', $roleNames, true) || in_array('barangay_admin', $roleNames, true);
+            $isStaff = $isSuperAdmin || $isBarangayScopedAdmin || in_array('inspector', $roleNames, true) || in_array('driver', $roleNames, true);
 
-            if ($isAdmin && !$isSuperAdmin && $user->barangay_id) {
+            if ($isBarangayScopedAdmin && !$isSuperAdmin && $user->barangay_id) {
                 $query->where('barangay_id', $user->barangay_id);
+            } elseif (!$isStaff) {
+                $query->where(function ($q) use ($user) {
+                    $q->where('user_id', $user->id);
+                    if ($user->barangay_id) {
+                        $q->orWhere('barangay_id', $user->barangay_id);
+                    }
+                });
             }
         }
 
@@ -79,6 +93,14 @@ class ReportController extends Controller
 
         $reports = $query->get();
 
+        if (!$isStaff) {
+            $reports->each(function ($rep) use ($user) {
+                if ($rep->relationLoaded('user') && $rep->user && (!$user || $rep->user->id !== $user->id)) {
+                    $rep->user->makeHidden(['email']);
+                }
+            });
+        }
+
         return response()->json([
             'success' => true,
             'reports' => $reports,
@@ -96,12 +118,15 @@ class ReportController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
+            'category' => 'nullable|string|max:100',
             'description' => 'required|string',
             'location' => 'nullable|string|max:255',
-            'barangay_id' => 'required|exists:barangays,id',
+            'barangay_id' => 'required_without:barangay_name|nullable|exists:barangays,id',
+            'barangay_name' => 'required_without:barangay_id|nullable|string|max:120',
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
-            'image' => 'nullable|string',
+            'image' => 'nullable',
+            'photo' => 'nullable',
             'image_url' => 'nullable|string',
         ]);
 
@@ -114,42 +139,69 @@ class ReportController extends Controller
         }
 
         $imagePath = null;
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $fileName = 'report_' . time() . '_' . uniqid() . '.' . ($file->getClientOriginalExtension() ?: 'jpg');
-            $path = $file->storeAs('reports', $fileName, 'public');
-            $imagePath = '/storage/' . $path;
-        } elseif ($request->hasFile('photo')) {
-            $file = $request->file('photo');
-            $fileName = 'report_' . time() . '_' . uniqid() . '.' . ($file->getClientOriginalExtension() ?: 'jpg');
-            $path = $file->storeAs('reports', $fileName, 'public');
-            $imagePath = '/storage/' . $path;
-        } else {
-            $rawImage = $request->image ?? $request->image_url;
-            if ($rawImage) {
-                if (preg_match('/^data:image\/(\w+);base64,/', $rawImage, $type)) {
-                    $base64Data = substr($rawImage, strpos($rawImage, ',') + 1);
-                    $ext = strtolower($type[1]);
-                    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
-                        $ext = 'jpg';
-                    }
-                    $decoded = base64_decode($base64Data);
-                    if ($decoded !== false) {
-                        $fileName = 'report_' . time() . '_' . uniqid() . '.' . $ext;
-                        \Illuminate\Support\Facades\Storage::disk('public')->put('reports/' . $fileName, $decoded);
-                        $imagePath = '/storage/reports/' . $fileName;
+        try {
+            if ($request->hasFile('image')) {
+                $imagePath = SafeImageUpload::storeUploadedFile($request->file('image'), 'reports', 'report', 'image');
+            } elseif ($request->hasFile('photo')) {
+                $imagePath = SafeImageUpload::storeUploadedFile($request->file('photo'), 'reports', 'report', 'photo');
+            } else {
+                $rawImage = $request->input('image') ?? $request->input('image_url');
+                if (is_string($rawImage) && trim($rawImage) !== '') {
+                    if (str_starts_with(trim($rawImage), 'data:image/')) {
+                        $imagePath = SafeImageUpload::storeBase64Image($rawImage, 'reports', 'report', 'image');
                     } else {
-                        $imagePath = $rawImage;
+                        $sanitizedUrl = SafeImageUpload::sanitizeImageUrl($rawImage);
+                        if ($sanitizedUrl === null) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'Invalid report image URL.',
+                                'errors' => ['image' => ['Image must be a valid JPEG/PNG/WEBP upload, base64 data URI, or HTTP(S) URL.']],
+                            ], 422);
+                        }
+                        $imagePath = $sanitizedUrl;
                     }
-                } else {
-                    $imagePath = $rawImage;
                 }
+            }
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid image upload.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        $resolvedBarangayId = $request->barangay_id;
+        if (!$resolvedBarangayId && $request->filled('barangay_name')) {
+            $cleanBrgyName = preg_replace('/\s+/', ' ', trim((string) $request->input('barangay_name')));
+            $existingBrgy = \App\Models\Barangay::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($cleanBrgyName)])->first();
+            if ($existingBrgy) {
+                $resolvedBarangayId = $existingBrgy->id;
+            } else {
+                $slug = strtoupper(\Illuminate\Support\Str::slug($cleanBrgyName, '-'));
+                $baseCode = 'BRGY-' . substr($slug ?: 'CUSTOM', 0, 18);
+                $code = $baseCode;
+                $suffix = 2;
+                while (\App\Models\Barangay::where('code', $code)->exists()) {
+                    $code = "{$baseCode}-{$suffix}";
+                    $suffix++;
+                }
+                $createdBrgy = \App\Models\Barangay::create([
+                    'name' => $cleanBrgyName,
+                    'code' => $code,
+                    'city' => 'Cagayan de Oro City',
+                    'latitude' => $request->filled('latitude') ? $request->input('latitude') : null,
+                    'longitude' => $request->filled('longitude') ? $request->input('longitude') : null,
+                    'description' => 'Expanded CDO Barangay',
+                    'is_active' => true,
+                ]);
+                BarangayController::clearBarangayCaches();
+                $resolvedBarangayId = $createdBrgy->id;
             }
         }
 
         $report = Report::create([
             'user_id' => $request->user() ? $request->user()->id : null,
-            'barangay_id' => $request->barangay_id,
+            'barangay_id' => $resolvedBarangayId,
             'title' => $request->title,
             'description' => $request->description,
             'location' => $request->location,

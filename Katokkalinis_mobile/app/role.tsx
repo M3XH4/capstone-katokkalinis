@@ -21,7 +21,7 @@ const isSmall = SCREEN_WIDTH < 360;
 export default function RoleScreen() {
   const router = useRouter();
 
-  const handleRoleSelect = async (role: "vendor" | "driver" | "inspector") => {
+  const handleRoleSelect = async (role: "resident" | "driver") => {
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
@@ -29,14 +29,11 @@ export default function RoleScreen() {
     await AsyncStorage.setItem("selectedRole", role);
 
     switch (role) {
-      case "vendor":
+      case "resident":
         router.push("/login" as any);
         break;
       case "driver":
         router.push("/driver/login" as any);
-        break;
-      case "inspector":
-        router.push("/inspector/login" as any);
         break;
     }
   };
@@ -74,6 +71,10 @@ export default function RoleScreen() {
 
       {/* Header */}
       <View style={styles.header}>
+        <View style={styles.badgePill}>
+          <MaterialCommunityIcons name="shield-check-outline" size={12} color="#2E7D32" />
+          <Text style={styles.badgeText}>PERSONNEL ACCESS PORTAL</Text>
+        </View>
         <Text style={styles.title}>Select Your Role</Text>
         <Text style={styles.subtitle}>Choose your operational module to continue</Text>
       </View>
@@ -84,35 +85,40 @@ export default function RoleScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.cardsContainer}>
-          {/* 1. VENDOR */}
+          {/* 1. RESIDENT */}
           <TouchableOpacity
             style={styles.roleCard}
             activeOpacity={0.88}
-            onPress={() => handleRoleSelect("vendor")}
+            onPress={() => handleRoleSelect("resident")}
           >
             <LinearGradient
               colors={["#FFFFFF", "#FBFDFB"]}
               style={styles.cardGradient}
             >
-              <View style={[styles.iconCircle, { backgroundColor: "#FFF7ED", borderColor: "#FED7AA" }]}>
+              <View style={[styles.iconCircle, { backgroundColor: "#E8F8EE", borderColor: "#C2E8CC" }]}>
                 <MaterialCommunityIcons
-                  name="storefront-outline"
-                  size={28}
-                  color="#D97706"
+                  name="home-account"
+                  size={26}
+                  color="#2E7D32"
                 />
               </View>
 
               <View style={styles.cardContent}>
-                <Text style={styles.cardTitle}>Market Vendor</Text>
+                <View style={styles.tagRow}>
+                  <View style={[styles.rolePill, { backgroundColor: "#EAF7ED", borderColor: "#C6EBD0" }]}>
+                    <Text style={[styles.rolePillText, { color: "#2E7D32" }]}>COMMUNITY</Text>
+                  </View>
+                </View>
+                <Text style={styles.cardTitle}>Resident</Text>
                 <Text style={styles.cardDescription}>
-                  Access your digital stall QR code, track hygiene ratings, and monitor compliance.
+                  View waste collection schedules, track garbage trucks, and report community issues.
                 </Text>
               </View>
 
-              <View style={[styles.chevronCircle, { backgroundColor: "#D97706" }]}>
+              <View style={[styles.chevronCircle, { backgroundColor: "#2E7D32" }]}>
                 <MaterialCommunityIcons
                   name="chevron-right"
-                  size={22}
+                  size={20}
                   color="#FFFFFF"
                 />
               </View>
@@ -132,80 +138,50 @@ export default function RoleScreen() {
               <View style={[styles.iconCircle, { backgroundColor: "#E8F8EE", borderColor: "#C2E8CC" }]}>
                 <MaterialCommunityIcons
                   name="truck-fast-outline"
-                  size={28}
+                  size={26}
                   color="#2E7D32"
                 />
               </View>
 
               <View style={styles.cardContent}>
+                <View style={styles.tagRow}>
+                  <View style={[styles.rolePill, { backgroundColor: "#EAF7ED", borderColor: "#C6EBD0" }]}>
+                    <Text style={[styles.rolePillText, { color: "#2E7D32" }]}>WASTE LOGISTICS</Text>
+                  </View>
+                </View>
                 <Text style={styles.cardTitle}>Truck Driver</Text>
                 <Text style={styles.cardDescription}>
-                  Update truck status, navigate Barangay stops, and log collection weights.
+                  View assigned schedules, manage collection progress, monitor capacity, and log weights.
                 </Text>
               </View>
 
               <View style={[styles.chevronCircle, { backgroundColor: "#2E7D32" }]}>
                 <MaterialCommunityIcons
                   name="chevron-right"
-                  size={22}
+                  size={20}
                   color="#FFFFFF"
                 />
               </View>
             </LinearGradient>
           </TouchableOpacity>
+        </View>
 
-          {/* 3. INSPECTOR */}
-          <TouchableOpacity
-            style={styles.roleCard}
-            activeOpacity={0.88}
-            onPress={() => handleRoleSelect("inspector")}
-          >
-            <LinearGradient
-              colors={["#FFFFFF", "#F8FAFD"]}
-              style={styles.cardGradient}
-            >
-              <View style={[styles.iconCircle, { backgroundColor: "#EDF7FE", borderColor: "#C2DEFA" }]}>
-                <MaterialCommunityIcons
-                  name="clipboard-check-outline"
-                  size={28}
-                  color="#1565C0"
-                />
-              </View>
-
-              <View style={styles.cardContent}>
-                <Text style={styles.cardTitle}>Market Inspector</Text>
-                <Text style={styles.cardDescription}>
-                  Scan stall QR codes, conduct hygiene evaluations, and certify public market vendors.
-                </Text>
-              </View>
-
-              <View style={[styles.chevronCircle, { backgroundColor: "#1565C0" }]}>
-                <MaterialCommunityIcons
-                  name="chevron-right"
-                  size={22}
-                  color="#FFFFFF"
-                />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
+        {/* Title Screen Scenic Landscape Anchor */}
+        <View style={styles.bottomLandscape} pointerEvents="none">
+          <Image
+            source={require("../assets/images/forest_hills.png")}
+            style={styles.forestGraphic}
+            resizeMode="cover"
+          />
+          <View style={styles.truckWrapper}>
+            <Image
+              source={require("../assets/images/compactor_truck.png")}
+              style={styles.truckGraphic}
+              resizeMode="contain"
+            />
+          </View>
         </View>
       </ScrollView>
-
-      {/* Title Screen Scenic Landscape Anchor - Pinned at the very bottom */}
-      <View style={styles.bottomLandscape} pointerEvents="none">
-        <Image
-          source={require("../assets/images/forest_hills.png")}
-          style={styles.forestGraphic}
-          resizeMode="cover"
-        />
-        <View style={styles.truckWrapper}>
-          <Image
-            source={require("../assets/images/compactor_truck.png")}
-            style={styles.truckGraphic}
-            resizeMode="contain"
-          />
-        </View>
-      </View>
     </View>
   );
 }
@@ -216,18 +192,18 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   topNav: {
-    paddingHorizontal: 20,
-    paddingTop: Math.max(50, SCREEN_HEIGHT * 0.065),
-    paddingBottom: 10,
+    paddingHorizontal: 18,
+    paddingTop: Math.max(44, SCREEN_HEIGHT * 0.055),
+    paddingBottom: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     zIndex: 20,
   },
   backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
@@ -240,68 +216,85 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   navLogo: {
-    width: 140,
-    height: 35,
+    width: 130,
+    height: 32,
   },
   header: {
     alignItems: "center",
-    marginTop: Math.max(12, SCREEN_HEIGHT * 0.016),
-    marginBottom: Math.max(26, SCREEN_HEIGHT * 0.034),
+    marginBottom: 16,
     paddingHorizontal: 20,
     zIndex: 10,
   },
+  badgePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(232, 248, 238, 0.9)",
+    borderWidth: 1,
+    borderColor: "#C5E8CF",
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 16,
+    marginBottom: 6,
+    gap: 4,
+  },
+  badgeText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: "#2E7D32",
+    letterSpacing: 0.6,
+  },
   title: {
-    fontSize: isSmall ? 28 : 31,
+    fontSize: isSmall ? 24 : 27,
     fontWeight: "900",
     color: "#1E331B",
     letterSpacing: 0.2,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 12.5,
     color: "#5C7558",
-    marginTop: 6,
+    marginTop: 4,
     fontWeight: "600",
     textAlign: "center",
   },
   scrollContent: {
-    paddingBottom: Math.min(SCREEN_HEIGHT * 0.30, 240),
+    paddingBottom: 20,
   },
   cardsContainer: {
-    paddingHorizontal: 20,
-    gap: Math.max(16, SCREEN_HEIGHT * 0.022),
+    paddingHorizontal: 18,
+    gap: 13,
     zIndex: 10,
-    marginBottom: 20,
+    marginBottom: 10,
   },
   roleCard: {
-    borderRadius: 22,
+    borderRadius: 18,
     borderWidth: 1.5,
     borderColor: "#D2EBD5",
     shadowColor: "#1B431D",
-    shadowOffset: { width: 0, height: 7 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.09,
+    shadowRadius: 10,
+    elevation: 3,
     overflow: "hidden",
   },
   cardGradient: {
-    paddingVertical: Math.max(20, SCREEN_HEIGHT * 0.026),
-    paddingHorizontal: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 22,
+    borderRadius: 18,
   },
   iconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1.5,
   },
   cardContent: {
     flex: 1,
-    marginLeft: 15,
-    marginRight: 10,
+    marginLeft: 13,
+    marginRight: 8,
   },
   tagRow: {
     flexDirection: "row",
@@ -319,47 +312,44 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   cardTitle: {
-    fontSize: 18.5,
-    fontWeight: "900",
+    fontSize: 16.5,
+    fontWeight: "800",
     color: "#1E331B",
-    marginBottom: 4,
+    marginBottom: 2,
   },
   cardDescription: {
-    fontSize: 13,
+    fontSize: 11.5,
     color: "#577154",
-    lineHeight: 18,
+    lineHeight: 15,
     fontWeight: "500",
   },
   chevronCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
   bottomLandscape: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    width: SCREEN_WIDTH,
+    width: "100%",
+    position: "relative",
     justifyContent: "flex-end",
     alignItems: "center",
-    zIndex: 1,
+    marginTop: 6,
   },
   forestGraphic: {
     width: SCREEN_WIDTH,
-    height: Math.min(SCREEN_HEIGHT * 0.24, 190),
+    height: Math.min(SCREEN_HEIGHT * 0.20, 170),
     opacity: 0.95,
   },
   truckWrapper: {
     position: "absolute",
     left: SCREEN_WIDTH * 0.08,
-    bottom: 22,
+    bottom: 20,
     zIndex: 5,
   },
   truckGraphic: {
-    width: 125,
-    height: 62,
+    width: 110,
+    height: 55,
   },
 });

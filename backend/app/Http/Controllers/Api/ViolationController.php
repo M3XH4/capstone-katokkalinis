@@ -19,9 +19,19 @@ class ViolationController extends Controller
         $user = $request->user();
         $query = Violation::with(['vendor', 'inspection'])->latest();
 
-        $isVendor = $user->roles()->where('name', 'vendor')->exists();
+        $user->loadMissing('roles:id,name');
+        $roleNames = $user->roles->pluck('name')->map(fn ($n) => strtolower((string) $n))->all();
+        $isStaff = !empty(array_intersect($roleNames, ['super_admin', 'admin', 'barangay_admin', 'inspector']));
+        $isVendor = in_array('vendor', $roleNames, true);
 
-        if ($isVendor) {
+        if (!$isStaff && !$isVendor) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized. Violations are restricted to market vendors and sanitation administrators/inspectors.',
+            ], 403);
+        }
+
+        if ($isVendor && !$isStaff) {
             $vendor = Vendor::where('user_id', $user->id)->first();
             if ($vendor) {
                 $query->where('vendor_id', $vendor->id);
@@ -108,5 +118,76 @@ class ViolationController extends Controller
             'message' => 'Sanitation violation recorded successfully.',
             'violation' => $violation,
         ], 201);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RESOLVE OR UPDATE SANITATION VIOLATION STATUS
+    |--------------------------------------------------------------------------
+    */
+    public function resolve(Request $request, $id)
+    {
+        $user = $request->user();
+        $isAuthorized = $user && $user->roles()->whereIn('name', ['inspector', 'super_admin'])->exists();
+        if (!$isAuthorized) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized. Only Super Admins or Inspectors may resolve violations.',
+            ], 403);
+        }
+
+        $violation = Violation::with(['vendor', 'inspection'])->find($id);
+        if (!$violation) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Violation not found.',
+            ], 404);
+        }
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'status' => 'sometimes|in:pending,resolved,appealed',
+            'resolution_notes' => 'nullable|string|max:2000',
+            'corrective_action' => 'nullable|string|max:2000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Invalid violation resolution payload.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $nextStatus = $request->input('status', 'resolved');
+        $violation->status = $nextStatus;
+        if ($request->filled('resolution_notes')) {
+            $violation->resolution_notes = $request->input('resolution_notes');
+        }
+        if ($request->filled('corrective_action')) {
+            $violation->corrective_action = $request->input('corrective_action');
+        }
+        if ($nextStatus === 'resolved') {
+            $violation->resolved_by = $user->id;
+            $violation->resolved_at = now();
+        }
+        $violation->save();
+
+        \App\Services\VendorComplianceService::recalculateForVendor(
+            $violation->vendor_id,
+            $user->id,
+            "Violation #{$violation->id} status updated to {$nextStatus}"
+        );
+
+        \App\Models\ActivityLog::record(
+            'violation.resolved',
+            "Updated violation #{$violation->id} status to {$nextStatus}.",
+            $violation
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Violation updated successfully.',
+            'violation' => $violation->fresh(['vendor', 'inspection']),
+        ]);
     }
 }

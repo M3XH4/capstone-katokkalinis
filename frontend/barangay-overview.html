@@ -6,38 +6,221 @@
     <title>Barangay Overview - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
-        /* Single-viewport height and responsive grid optimizations */
-        .overview-stats-grid-6 {
-            display: grid;
-            grid-template-columns: repeat(6, 1fr);
-            gap: 8px;
-            margin-bottom: 8px;
+        /* Barangay Overview Executive Command Spacing & 3x2 KPI Grid */
+        .exec-command-center {
+            display: flex;
+            flex-direction: column;
+            gap: 12px !important;
         }
-        @media (max-width: 1200px) {
-            .overview-stats-grid-6 {
-                grid-template-columns: repeat(3, 1fr);
-            }
+
+        .exec-header-banner {
+            padding: 13px 18px !important;
+            margin: 0 !important;
         }
-        @media (max-width: 680px) {
-            .overview-stats-grid-6 {
-                grid-template-columns: repeat(2, 1fr);
+
+        .bo-kpi-grid {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 12px !important;
+            margin: 0 !important;
+        }
+
+        @media (max-width: 1024px) {
+            .bo-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
             }
         }
 
-        /* Compact Two-column layout */
-        .two-col {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
+        @media (max-width: 640px) {
+            .bo-kpi-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+
+        .bo-kpi-grid .exec-kpi-card {
+            padding: 14px 16px !important;
+            border-radius: 12px !important;
+            margin: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            min-width: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-top {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            margin: 0 !important;
+        }
+
+        .bo-kpi-grid .exec-kpi-label {
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.55px !important;
+            line-height: 1.2 !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bo-kpi-grid .exec-icon-circle {
+            width: 30px !important;
+            height: 30px !important;
+            flex-shrink: 0 !important;
+        }
+
+        .bo-kpi-grid .exec-kpi-mid {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-wrap: nowrap !important;
+            margin: 0 !important;
+            min-width: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-val {
+            font-size: 25px !important;
+            font-weight: 800 !important;
+            line-height: 1.1 !important;
+            letter-spacing: -0.6px !important;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .bo-kpi-grid .exec-tag {
+            font-size: 11px !important;
+            padding: 3px 9px !important;
+            line-height: 1.2 !important;
+            white-space: nowrap !important;
+            flex-shrink: 0;
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+            padding-top: 8px !important;
+            margin-top: 2px !important;
+            border-top: 1px solid var(--border) !important;
+            font-size: 12px !important;
+            line-height: 1.3 !important;
+            white-space: nowrap;
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom > span:first-child {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--text-muted);
+        }
+
+        .bo-kpi-grid .exec-kpi-bottom > span:last-child {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        /* Lightweight Metric Cards */
+        .card.overview-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 14px 16px;
+            margin-bottom: 0;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .card.overview-card:hover {
+            border-color: rgba(34, 197, 94, 0.3);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+        }
+
+        .card.overview-card .card-header {
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
             gap: 8px;
         }
-        @media (max-width: 980px) {
-            .two-col { grid-template-columns: 1fr; }
+
+        .card.overview-card .card-header h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--green-900);
+            margin: 0;
+        }
+
+        .overview-stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 14px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+
+        .overview-stat-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 197, 94, 0.35);
+        }
+
+        .overview-stat-num {
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--text);
+            margin: 2px 0;
+            line-height: 1.15;
+            letter-spacing: -0.5px;
+        }
+
+        .overview-stat-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        .overview-stat-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Responsive Layout Columns */
+        .two-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 12px;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+
+        @media (max-width: 768px) {
+            .two-col,
+            .three-col {
+                grid-template-columns: 1fr;
+            }
         }
 
         /* Compact action buttons */
         .overview-panel-btn {
             width: auto;
-            padding: 3px 8px;
+            padding: 4px 10px;
             font-size: 11.5px;
             font-weight: 600;
             border-radius: 6px;
@@ -45,95 +228,235 @@
             align-items: center;
             gap: 4px;
             text-decoration: none;
+            background: var(--surface-alt);
+            color: var(--green-800);
+            border: 1px solid var(--border);
+            transition: all 0.15s ease;
         }
 
-        /* Compact thumbnail preview */
+        .overview-panel-btn:hover {
+            background: var(--green-600);
+            color: #ffffff;
+            border-color: var(--green-600);
+        }
+
+        /* Thumbnail preview */
         .issue-thumb {
-            width: 34px;
-            height: 34px;
-            border-radius: 6px;
+            width: 36px;
+            height: 36px;
+            border-radius: 7px;
             object-fit: cover;
             border: 1px solid var(--border);
             flex-shrink: 0;
             transition: transform 0.15s ease;
         }
+
         .issue-thumb:hover {
-            transform: scale(1.05);
+            transform: scale(1.08);
         }
 
         .issue-thumb-fallback {
-            width: 34px;
-            height: 34px;
-            border-radius: 6px;
+            width: 36px;
+            height: 36px;
+            border-radius: 7px;
             background: var(--surface-alt);
             border: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            font-size: 15px;
+            font-size: 16px;
             color: var(--text-muted);
         }
 
-        /* Viewport compactness refinements */
-        .card.overview-card {
-            padding: 10px 14px;
-            margin-bottom: 0;
-            border-radius: 10px;
-        }
-        .card.overview-card .card-header {
-            margin-bottom: 6px;
-            padding-bottom: 6px;
-        }
-        .card.overview-card .card-header h3 {
-            font-size: 14.5px;
-        }
         .overview-section-header {
-            margin: 7px 0 5px 0;
-        }
-        .overview-stat-card {
-            padding: 8px 12px;
-        }
-        .overview-stat-num {
-            font-size: 24px;
-            margin: 0 0 1px;
-        }
-        .overview-stat-label {
-            font-size: 12.5px;
-        }
-        .overview-stat-meta {
-            font-size: 11px;
-        }
-        .scannable-item {
-            padding: 6px 0;
-        }
-        .scannable-title {
-            font-size: 13.5px;
-            margin-bottom: 1px;
-        }
-        .scannable-row {
-            font-size: 11.5px;
-            gap: 4px 8px;
-        }
-        .compliance-simple-grid {
-            margin: 2px 0 6px;
+            margin: 2px 0 -2px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
             gap: 6px;
         }
+
+        .overview-section-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .overview-section-desc {
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .scannable-item {
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .scannable-item:last-child {
+            border-bottom: none;
+        }
+
+        .scannable-title {
+            font-size: 13.5px;
+            font-weight: 600;
+            margin-bottom: 2px;
+            color: var(--text);
+        }
+
+        .scannable-row {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .compliance-simple-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            margin: 6px 0 10px;
+            gap: 8px;
+        }
+
         .compliance-card-simple {
-            padding: 6px 4px;
+            padding: 8px 6px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid var(--border);
+            background: var(--surface-alt);
         }
+
         .compliance-card-simple .c-num {
-            font-size: 20px;
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1.1;
         }
+
         .compliance-card-simple .c-label {
             font-size: 11.5px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            margin-top: 3px;
         }
+
+        .compliance-card-simple .c-hint {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 1px;
+        }
+
+        .compliance-card-simple.status-good {
+            border-color: #bbf7d0;
+            background: #f0fdf4;
+            color: #15803d;
+        }
+
+        .compliance-card-simple.status-warn {
+            border-color: #fde68a;
+            background: #fefce8;
+            color: #b45309;
+        }
+
+        .compliance-card-simple.status-bad {
+            border-color: #fecaca;
+            background: #fef2f2;
+            color: #b91c1c;
+        }
+
+        [data-theme="dark"] .compliance-card-simple.status-good {
+            background: #10331b;
+            border-color: #194d28;
+            color: #86efac;
+        }
+
+        [data-theme="dark"] .compliance-card-simple.status-warn {
+            background: #36260a;
+            border-color: #523b10;
+            color: #fde047;
+        }
+
+        [data-theme="dark"] .compliance-card-simple.status-bad {
+            background: #381212;
+            border-color: #591d1d;
+            color: #fca5a5;
+        }
+
+        .progress-simple-box {
+            padding: 4px 0;
+        }
+
+        .progress-summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+        }
+
+        .progress-big-stat {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
         .progress-big-number {
-            font-size: 22px;
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.5px;
         }
+
+        .progress-big-pct {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--green-700);
+        }
+
+        .progress-pct-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+
+        .progress-container {
+            margin: 6px 0 10px;
+        }
+
+        .progress-track {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #22c55e, #15803d);
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.4s ease;
+        }
+
         .progress-plain-sentence {
             font-size: 12.5px;
-            margin-top: 4px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
         }
     </style>
 </head>
@@ -156,104 +479,144 @@
 
                 <div class="topbar-right-area">
                     <div id="topbar-user" class="topbar-user-greeting">Welcome, System Administrator (Barangay Admin)</div>
-
-                    <!-- Header Notification Bell with Dropdown Activity Feed -->
-                    <div class="notification-bell-wrap" id="notification-bell-wrap">
-                        <button type="button" class="btn-icon-topbar" id="btn-notification-bell" onclick="toggleActivityDropdown(event)" title="Recent Activity &amp; Notifications" aria-label="Notifications" aria-expanded="false">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                            </svg>
-                            <span class="bell-count-badge" id="bell-count-badge">0</span>
-                        </button>
-
-                        <!-- Activity Notifications Dropdown Panel -->
-                        <div class="activity-dropdown-menu" id="activity-dropdown-menu">
-                            <div class="activity-dropdown-header">
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                                    </svg>
-                                    <span>Recent Activity</span>
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span class="live-sync-badge-mini" title="Auto-sync active in background">
-                                        <span class="live-sync-dot"></span> Live
-                                    </span>
-                                    <button type="button" class="btn-close-dropdown" onclick="closeActivityDropdown(event)" title="Close">&times;</button>
-                                </div>
-                            </div>
-                            <div class="activity-dropdown-body" id="recent-activities">
-                                <div class="empty-state-box">Loading activity feed...</div>
-                            </div>
-                            <div class="activity-dropdown-footer">
-                                <a href="activity-logs.html" class="activity-view-all-link">View Full System Audit Logs &rarr;</a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Small icon-only refresh button -->
-                    <button type="button" class="btn-icon-topbar" id="btn-refresh" onclick="triggerManualRefresh()" title="Refresh Dashboard Data" aria-label="Refresh Data">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-                        </svg>
-                    </button>
                 </div>
             </header>
 
-            <section class="content" style="padding: 10px 24px 14px;">
+            <section class="content" style="padding: 14px 24px;">
+                <div class="exec-command-center">
 
-                <!-- SECTION 1: Key Numbers at a Glance -->
-                <div class="overview-section-header">
-                    <div class="overview-section-title">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                            <line x1="8" y1="21" x2="16" y2="21"></line>
-                            <line x1="12" y1="17" x2="12" y2="21"></line>
-                        </svg>
-                        Key Numbers at a Glance
-                    </div>
-                    <span class="overview-section-desc">Live counts from mobile accounts and field records</span>
-                </div>
+                    <!-- Top Executive Header Banner (Barangay Admin) -->
+                    <div class="exec-header-banner">
+                        <div class="exec-header-left">
+                            <div class="exec-shield-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+                                </svg>
+                            </div>
+                            <div class="exec-header-title-wrap">
+                                <div class="exec-header-title-row">
+                                    <h2 id="exec-barangay-title">Barangay Operations Command</h2>
+                                    <span class="exec-clenro-pill">Barangay Admin</span>
+                                </div>
+                                <p class="exec-header-subtitle">Field Operations &bull; City Environment &amp; Natural Resources Office &bull; Cagayan de Oro City</p>
+                            </div>
+                        </div>
 
-                <!-- 6 Accessible & Compact Stat Cards -->
-                <div class="stats-grid overview-stats-grid-6">
-                    <div class="overview-stat-card">
-                        <div class="overview-stat-label">Total Residents</div>
-                        <div class="overview-stat-num" id="stat-residents">...</div>
-                        <div class="overview-stat-meta" id="stat-residents-sub">Registered mobile accounts</div>
-                    </div>
-
-                    <div class="overview-stat-card">
-                        <div class="overview-stat-label">Registered Vendors</div>
-                        <div class="overview-stat-num" id="stat-vendors">...</div>
-                        <div class="overview-stat-meta" id="stat-vendors-sub">Active market stalls</div>
-                    </div>
-
-                    <div class="overview-stat-card">
-                        <div class="overview-stat-label">Field Personnel</div>
-                        <div class="overview-stat-num" id="stat-personnel">...</div>
-                        <div class="overview-stat-meta" id="stat-personnel-sub">Drivers &amp; Inspectors</div>
+                        <div class="exec-header-right">
+                            <button type="button" class="exec-btn-brief" onclick="triggerManualRefresh()" title="Refresh Field Telemetry">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                                </svg>
+                                Live Refresh
+                            </button>
+                            <div class="exec-sa-badge" title="Barangay Administrator">BA</div>
+                        </div>
                     </div>
 
-                    <div class="overview-stat-card">
-                        <div class="overview-stat-label">Weekly Collections</div>
-                        <div class="overview-stat-num" id="stat-collections">...</div>
-                        <div class="overview-stat-meta" id="stat-collections-sub">Completed in past 7 days</div>
-                    </div>
+                    <!-- SECTION 1: Key Numbers at a Glance (Balanced 3x2 KPI Grid) -->
+                    <div class="exec-kpi-grid bo-kpi-grid">
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">TOTAL RESIDENTS</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-residents">0</span>
+                                <span class="exec-tag green">Verified</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-residents-sub">Registered mobile accounts</span>
+                                <span class="bold-green">Active</span>
+                            </div>
+                        </div>
 
-                    <div class="overview-stat-card">
-                        <div class="overview-stat-label">Avg. Collection Time</div>
-                        <div class="overview-stat-num" id="stat-avg-time">...</div>
-                        <div class="overview-stat-meta" id="stat-avg-time-sub">Average route duration</div>
-                    </div>
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">REGISTERED VENDORS</span>
+                                <div class="exec-icon-circle blue">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-vendors">0</span>
+                                <span class="exec-tag blue">Public Markets</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-vendors-sub">Active market stalls</span>
+                                <span class="bold-blue">Monitored</span>
+                            </div>
+                        </div>
 
-                    <div class="overview-stat-card">
-                        <div class="overview-stat-label">Pending Reports</div>
-                        <div class="overview-stat-num" id="stat-pending-reports" style="color: #d97706;">...</div>
-                        <div class="overview-stat-meta" id="stat-pending-reports-sub">Awaiting admin review</div>
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">FIELD PERSONNEL</span>
+                                <div class="exec-icon-circle purple">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-personnel">0</span>
+                                <span class="exec-tag purple">On Roster</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-personnel-sub">Drivers &bull; Inspectors</span>
+                                <span class="bold-dark">Deployed</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">WEEKLY COLLECTIONS</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="20 6 9 17 4 12"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-collections">0</span>
+                                <span class="exec-tag green">7-Day Window</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-collections-sub">Routes completed</span>
+                                <span class="bold-green">On Schedule</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">AVG. COLLECTION TIME</span>
+                                <div class="exec-icon-circle amber">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-avg-time">—</span>
+                                <span class="exec-tag subtle">Route SLA</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-avg-time-sub">Average time per route</span>
+                                <span class="bold-dark">Optimal</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" id="stat-pending-card">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label danger" id="stat-pending-label">PENDING REPORTS</span>
+                                <div class="exec-icon-circle red" id="stat-pending-icon">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val danger" id="stat-pending-reports">0</span>
+                                <span class="exec-tag red" id="stat-pending-tag">Action Needed</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span id="stat-pending-reports-sub">Awaiting admin review</span>
+                                <span class="bold-red" id="stat-pending-status">Review Queue</span>
+                            </div>
+                        </div>
                     </div>
-                </div>
 
                 <!-- SECTION 2: Operations & Activity (Unified Single Header) -->
                 <div class="overview-section-header">
@@ -267,17 +630,17 @@
                 </div>
 
                 <!-- Continuous Layout: Operations Row 1 (Progress & Compliance) -->
-                <div class="two-col" style="margin-bottom: 8px; gap: 8px;">
+                <div class="two-col">
                     <!-- Today's Collection Progress Panel -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Today's Collection Progress</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Completed vs. scheduled collection stops for today</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Completed vs. scheduled collection stops for today</p>
                             </div>
                             <span id="today-progress-badge">
-                                <span class="status-chip status-chip-progress">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                <span class="status-pill status-pill-blue">
+                                    <span class="status-pill-dot"></span>
                                     In Progress
                                 </span>
                             </span>
@@ -311,16 +674,12 @@
                     </div>
 
                     <!-- Vendor Compliance Summary Panel -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Vendor Compliance Summary</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Waste segregation audits conducted by inspectors</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Waste segregation audits conducted by inspectors</p>
                             </div>
-                            <a href="vendors.html" class="btn overview-panel-btn">
-                                <span>View Vendors</span>
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                            </a>
                         </div>
 
                         <!-- 3 Clear status breakdown cards -->
@@ -361,15 +720,15 @@
                 </div>
 
                 <!-- Continuous Layout: Operations Row 2 (3 Columns: Recent Collections, Upcoming Schedules, Active Issues) -->
-                <div class="three-col" style="gap: 8px;">
+                <div class="three-col">
                     <!-- Column 1: Recent Collections (3 items) -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Recent Collections</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Latest driver runs</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Latest driver runs</p>
                             </div>
-                            <a href="schedule.html" class="btn overview-panel-btn">View All</a>
+                            <a href="schedule.html" class="overview-panel-btn">View All</a>
                         </div>
                         <div id="recent-collections">
                             <div class="empty-state-box">Loading recent collections...</div>
@@ -377,13 +736,13 @@
                     </div>
 
                     <!-- Column 2: Upcoming Scheduled Collections (3 items) -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Upcoming Collections</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Next scheduled runs</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Next scheduled runs</p>
                             </div>
-                            <a href="schedule.html" class="btn overview-panel-btn">View Schedule</a>
+                            <a href="schedule.html" class="overview-panel-btn">View Schedule</a>
                         </div>
                         <div id="upcoming-schedules">
                             <div class="empty-state-box">Loading upcoming schedules...</div>
@@ -391,20 +750,20 @@
                     </div>
 
                     <!-- Column 3: Active Issues (3 items) -->
-                    <div class="card overview-card" style="margin-bottom: 0;">
+                    <div class="card module-card overview-card" style="margin-bottom: 0;">
                         <div class="card-header">
                             <div>
                                 <h3>Active Issues</h3>
-                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Resident waste reports</p>
+                                <p class="module-card-subtitle" style="margin-top: 2px;">Resident waste reports</p>
                             </div>
-                            <a href="reports.html" class="btn overview-panel-btn">View All</a>
+                            <a href="reports.html" class="overview-panel-btn">View All</a>
                         </div>
                         <div id="active-issues">
                             <div class="empty-state-box">Loading active issues...</div>
                         </div>
                     </div>
                 </div>
-
+                </div>
             </section>
         </main>
     </div>
@@ -421,6 +780,12 @@
             document.title = `${barangayName} - Overview - KatokKalinis`;
             const h2 = document.getElementById('overview-title');
             if (h2) h2.textContent = `${barangayName} Overview`;
+            const bannerTitle = document.getElementById('exec-barangay-title');
+            if (bannerTitle) bannerTitle.textContent = `${barangayName} Operations Command`;
+        }
+        const vendorsLinkBtn = document.getElementById('btn-view-vendors');
+        if (vendorsLinkBtn && typeof getUserRole === 'function' && getUserRole() !== 'super_admin') {
+            vendorsLinkBtn.style.display = 'none';
         }
 
         // Relative time helper (simple, elder-friendly wording)
@@ -454,53 +819,23 @@
         function renderStatusBadge(status) {
             const s = (status || '').toLowerCase();
             if (s === 'completed' || s === 'done' || s === 'approved') {
-                return `
-                    <span class="status-chip status-chip-done" title="Status: Completed">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                        Done
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-green" title="Status: Completed"><span class="status-pill-dot"></span>Done</span>`;
             }
             if (s === 'in_progress' || s === 'on_route' || s === 'active') {
-                return `
-                    <span class="status-chip status-chip-progress" title="Status: In Progress">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                        In Progress
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-blue" title="Status: In Progress"><span class="status-pill-dot"></span>In Progress</span>`;
             }
             if (s === 'pending') {
-                return `
-                    <span class="status-chip status-chip-pending" title="Status: Pending Action">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                        Pending
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-orange" title="Status: Pending Action"><span class="status-pill-dot"></span>Pending</span>`;
             }
             if (s === 'reviewed') {
-                return `
-                    <span class="status-chip status-chip-progress" title="Status: Reviewed">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                        Reviewed
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-blue" title="Status: In Progress"><span class="status-pill-dot"></span>In Progress</span>`;
             }
             if (s === 'cancelled' || s === 'rejected') {
-                return `
-                    <span class="status-chip status-chip-alert" title="Status: Cancelled">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                        Cancelled
-                    </span>
-                `;
+                return `<span class="status-pill status-pill-red" title="Status: Cancelled"><span class="status-pill-dot"></span>Cancelled</span>`;
             }
             // Default: Scheduled / Frequency
             const label = s === 'weekly' ? 'Weekly' : (s === 'daily' ? 'Daily' : 'Scheduled');
-            return `
-                <span class="status-chip status-chip-scheduled" title="Status: ${label}">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    ${label}
-                </span>
-            `;
+            return `<span class="status-pill status-pill-gray" title="Status: ${label}"><span class="status-pill-dot"></span>${label}</span>`;
         }
 
         /**
@@ -575,23 +910,14 @@
         let isRefreshing = false;
         let refreshTimer = null;
 
-        async function loadOverview() {
+        async function loadOverview(forceFresh = false) {
             if (isRefreshing) return;
             isRefreshing = true;
 
-            const refreshBtn = document.getElementById('btn-refresh');
-            if (refreshBtn) refreshBtn.classList.add('spinning');
-
             try {
-                // Primary backend endpoint: /overview/summary
+                const reqOpts = forceFresh ? { fresh: true } : {};
                 const endpoint = `/overview/summary${barangayId ? `?barangay_id=${barangayId}` : ''}`;
-                let res;
-                try {
-                    res = await apiRequest(endpoint);
-                } catch (primaryErr) {
-                    console.warn('Authenticated /overview/summary failed, trying fallback', primaryErr);
-                    res = await apiRequest(`/public/overview/summary${barangayId ? `?barangay_id=${barangayId}` : ''}`);
-                }
+                const res = await apiRequest(endpoint, 'GET', null, reqOpts);
 
                 if (!res || !res.stats) {
                     throw new Error('Invalid overview payload received');
@@ -600,28 +926,52 @@
                 const stats = res.stats;
 
                 // 1. STAT CARDS (Clear numbers & legible sub-captions)
-                document.getElementById('stat-residents').textContent = stats.total_residents ?? 0;
-                document.getElementById('stat-residents-sub').textContent = `${stats.total_residents ?? 0} registered mobile accounts`;
+                const totalResidents = stats.total_residents ?? 0;
+                document.getElementById('stat-residents').textContent = totalResidents;
+                document.getElementById('stat-residents-sub').textContent = `${totalResidents} mobile ${totalResidents === 1 ? 'account' : 'accounts'}`;
 
-                document.getElementById('stat-vendors').textContent   = stats.registered_vendors ?? 0;
-                document.getElementById('stat-vendors-sub').textContent   = `${stats.registered_vendors ?? 0} active market stalls`;
+                const totalVendors = stats.registered_vendors ?? 0;
+                document.getElementById('stat-vendors').textContent   = totalVendors;
+                document.getElementById('stat-vendors-sub').textContent   = `${totalVendors} active market ${totalVendors === 1 ? 'stall' : 'stalls'}`;
 
                 const personnel = stats.personnel || {};
                 const totalPersonnel = personnel.total_personnel ?? personnel.total ?? 0;
                 const drivers = personnel.drivers_count ?? personnel.drivers ?? 0;
                 const inspectors = personnel.inspectors_count ?? personnel.inspectors ?? 0;
                 document.getElementById('stat-personnel').textContent = totalPersonnel;
-                document.getElementById('stat-personnel-sub').textContent = `${drivers} Drivers &bull; ${inspectors} Inspectors`;
+                document.getElementById('stat-personnel-sub').textContent = `${drivers} Drivers \u2022 ${inspectors} Inspectors`;
 
-                document.getElementById('stat-collections').textContent = stats.weekly_collections ?? 0;
-                document.getElementById('stat-collections-sub').textContent = `${stats.weekly_collections ?? 0} routes completed this week`;
+                const weeklyCollections = stats.weekly_collections ?? 0;
+                document.getElementById('stat-collections').textContent = weeklyCollections;
+                document.getElementById('stat-collections-sub').textContent = `${weeklyCollections} ${weeklyCollections === 1 ? 'route' : 'routes'} completed`;
 
                 document.getElementById('stat-avg-time').textContent    = stats.avg_collection_time_formatted || (stats.avg_collection_time_hours ? `${stats.avg_collection_time_hours} hrs` : 'N/A');
                 document.getElementById('stat-avg-time-sub').textContent    = 'Average time per route';
 
                 const pendingCount = stats.pending_reports_count ?? 0;
-                document.getElementById('stat-pending-reports').textContent = pendingCount;
-                document.getElementById('stat-pending-reports-sub').textContent = pendingCount === 1 ? '1 issue needs review' : `${pendingCount} issues need review`;
+                const pendingValEl = document.getElementById('stat-pending-reports');
+                const pendingSubEl = document.getElementById('stat-pending-reports-sub');
+                const pendingLabelEl = document.getElementById('stat-pending-label');
+                const pendingIconEl = document.getElementById('stat-pending-icon');
+                const pendingTagEl = document.getElementById('stat-pending-tag');
+                const pendingStatusEl = document.getElementById('stat-pending-status');
+
+                pendingValEl.textContent = pendingCount;
+                if (pendingCount > 0) {
+                    pendingSubEl.textContent = pendingCount === 1 ? '1 issue needs review' : `${pendingCount} issues need review`;
+                    pendingValEl.classList.add('danger');
+                    if (pendingLabelEl) pendingLabelEl.classList.add('danger');
+                    if (pendingIconEl) { pendingIconEl.classList.remove('green'); pendingIconEl.classList.add('red'); }
+                    if (pendingTagEl) { pendingTagEl.className = 'exec-tag red'; pendingTagEl.textContent = 'Action Needed'; }
+                    if (pendingStatusEl) { pendingStatusEl.className = 'bold-red'; pendingStatusEl.textContent = 'Review Queue'; }
+                } else {
+                    pendingSubEl.textContent = 'No pending reports';
+                    pendingValEl.classList.remove('danger');
+                    if (pendingLabelEl) pendingLabelEl.classList.remove('danger');
+                    if (pendingIconEl) { pendingIconEl.classList.remove('red'); pendingIconEl.classList.add('green'); }
+                    if (pendingTagEl) { pendingTagEl.className = 'exec-tag green'; pendingTagEl.textContent = 'All Clear'; }
+                    if (pendingStatusEl) { pendingStatusEl.className = 'bold-green'; pendingStatusEl.textContent = 'Cleared'; }
+                }
 
                 // 2. TODAY'S COLLECTION PROGRESS
                 const progress = stats.today_progress || {};
@@ -696,7 +1046,7 @@
                         const truckNo = escapeHtml(r.truck_number || r.truck?.truck_number || 'Truck -');
                         const driverName = escapeHtml(r.driver_name || r.driver?.name || 'Assigned Driver');
                         const dateStr = formatShortDate(r.collection_date || r.date);
-                        const timeWindow = r.start_time ? `${r.start_time}${r.end_time ? ' - ' + r.end_time : ''}` : '';
+                        const timeWindow = r.start_time ? `${formatStandardTime(r.start_time)}${r.end_time ? ' - ' + formatStandardTime(r.end_time) : ''}` : '';
 
                         return `
                             <div class="scannable-item">
@@ -739,7 +1089,7 @@
                         const truckNo = escapeHtml(s.truck_number || s.truck?.truck_number || s.truck || '-');
                         const driverName = escapeHtml(s.driver_name || s.driver?.name || s.driver || 'Driver unassigned');
                         const dateStr = formatShortDate(s.collection_date || s.date);
-                        const timeRange = s.pickup_time || ((s.start_time && s.end_time) ? `${s.start_time} - ${s.end_time}` : (s.start_time || 'Regular Run'));
+                        const timeRange = s.pickup_time ? formatStandardTime(s.pickup_time) : ((s.start_time && s.end_time) ? `${formatStandardTime(s.start_time)} - ${formatStandardTime(s.end_time)}` : (s.start_time ? formatStandardTime(s.start_time) : 'Regular Run'));
 
                         return `
                             <div class="scannable-item">
@@ -793,7 +1143,7 @@
                                         </a>
                                     ` : `
                                         <div class="issue-thumb-fallback" title="No photo attached">
-                                            📋
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                                         </div>
                                     `}
                                     <div style="min-width: 0; flex: 1;">
@@ -801,11 +1151,11 @@
                                             ${safeTitle}
                                         </div>
                                         <div class="scannable-row">
-                                            <span>📍 ${safeBarangay}</span>
+                                            <span>${safeBarangay}</span>
                                             <span>&bull;</span>
-                                            <span>👤 ${safeAuthor}</span>
+                                            <span>${safeAuthor}</span>
                                             <span>&bull;</span>
-                                            <span>🕒 ${timeAgoText}</span>
+                                            <span>${timeAgoText}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -813,63 +1163,6 @@
                             </div>
                         `;
                     }).join('');
-                }
-
-                // 7. RECENT ACTIVITY FEED (In Header Notification Dropdown)
-                const activitiesContainer = document.getElementById('recent-activities');
-                const activityList = res.recent_activities || [];
-
-                // Update Bell Badge Count
-                const bellBadge = document.getElementById('bell-count-badge');
-                if (bellBadge) {
-                    if (activityList.length > 0) {
-                        bellBadge.textContent = activityList.length > 99 ? '99+' : activityList.length;
-                        bellBadge.classList.remove('empty');
-                    } else {
-                        bellBadge.textContent = '0';
-                        bellBadge.classList.add('empty');
-                    }
-                }
-
-                if (activityList.length === 0) {
-                    activitiesContainer.innerHTML = `
-                        <div class="empty-state-box" style="padding: 24px 12px;">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); margin-bottom: 6px;">
-                                <circle cx="12" cy="12" r="10"></circle>
-                                <line x1="12" y1="8" x2="12" y2="12"></line>
-                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                            </svg>
-                            <div style="font-weight: 600; font-size: 13.5px; margin-bottom: 2px;">No recent activity</div>
-                            <div style="font-size: 12px; color: var(--text-muted);">Actions from mobile apps and web admin will stream here.</div>
-                        </div>
-                    `;
-                } else {
-                    activitiesContainer.innerHTML = `
-                        <div style="display: flex; flex-direction: column;">
-                            ${activityList.map(a => {
-                                const iconMeta = getActivityIcon(a.action);
-                                const actorName = escapeHtml(a.actor || a.user?.name || 'System');
-                                const cleanSentence = escapeHtml(simplifyActivitySentence(a));
-                                const relTime = formatRelativeTime(a.created_at);
-
-                                return `
-                                    <div class="activity-simple-item">
-                                        <div class="activity-icon-wrap ${iconMeta.className}">
-                                            ${iconMeta.svg}
-                                        </div>
-                                        <div style="flex: 1; min-width: 0;">
-                                            <div class="activity-simple-sentence">${cleanSentence}</div>
-                                            <div class="activity-simple-meta">
-                                                <strong style="color: var(--green-700);">${actorName}</strong>
-                                                <span>&bull;</span>
-                                                <span>${relTime}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    `;
                 }
 
                 // Safely update "Last updated" timestamp if element exists
@@ -884,78 +1177,28 @@
                 console.error('Failed to load barangay overview:', error);
             } finally {
                 isRefreshing = false;
-                if (refreshBtn) refreshBtn.classList.remove('spinning');
             }
         }
 
-        /**
-         * Notification Bell & Activity Dropdown Controls
-         */
-        function toggleActivityDropdown(event) {
-            if (event) {
-                event.stopPropagation();
-                event.preventDefault();
-            }
-            const menu = document.getElementById('activity-dropdown-menu');
-            const btn = document.getElementById('btn-notification-bell');
-            if (!menu) return;
-            const isExpanded = menu.classList.toggle('active');
-            if (btn) btn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        // Trigger manual refresh via banner button
+        function triggerManualRefresh() {
+            loadOverview(true);
         }
-
-        function closeActivityDropdown(event) {
-            if (event) {
-                event.stopPropagation();
-                event.preventDefault();
-            }
-            const menu = document.getElementById('activity-dropdown-menu');
-            const btn = document.getElementById('btn-notification-bell');
-            if (menu) menu.classList.remove('active');
-            if (btn) btn.setAttribute('aria-expanded', 'false');
-        }
-
-        window.toggleActivityDropdown = toggleActivityDropdown;
-        window.closeActivityDropdown = closeActivityDropdown;
         window.triggerManualRefresh = triggerManualRefresh;
 
-        // Close dropdown when clicking outside
-        document.addEventListener('click', (e) => {
-            const wrap = document.getElementById('notification-bell-wrap');
-            if (wrap && !wrap.contains(e.target)) {
-                closeActivityDropdown();
-            }
-        });
-
-        // Close dropdown on Escape key
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeActivityDropdown();
-            }
-        });
-
-        // Trigger manual refresh via icon button
-        function triggerManualRefresh() {
-            loadOverview();
-        }
-
-        // Initialize and setup 30s auto-refresh in silent background
+        // Initialize and setup non-overlapping visibility-aware 20s auto-refresh
         document.addEventListener('DOMContentLoaded', () => {
             loadOverview();
 
-            // Auto-refresh silently every 30 seconds
-            if (refreshTimer) clearInterval(refreshTimer);
-            refreshTimer = setInterval(() => {
-                if (document.visibilityState === 'visible') {
-                    loadOverview();
-                }
-            }, 30000);
+            if (refreshTimer && typeof refreshTimer.stop === 'function') {
+                refreshTimer.stop();
+            } else if (refreshTimer) {
+                clearInterval(refreshTimer);
+            }
 
-            // Immediate silent sync when returning to active tab
-            document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') {
-                    loadOverview();
-                }
-            });
+            if (typeof createSmartPoller === 'function') {
+                refreshTimer = createSmartPoller(() => loadOverview(), 20000);
+            }
         });
     </script>
 </body>

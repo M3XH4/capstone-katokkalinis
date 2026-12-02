@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClenroPileupReport;
+use App\Services\CollectionDssSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ClenroPileupReportController extends Controller
 {
@@ -15,6 +17,11 @@ class ClenroPileupReportController extends Controller
      */
     public function index(Request $request)
     {
+        try {
+            CollectionDssSyncService::syncUnsyncedCollectionLogs();
+        } catch (\Throwable) {
+        }
+
         $query = ClenroPileupReport::query();
 
         if ($request->filled('zone')) {
@@ -51,7 +58,7 @@ class ClenroPileupReportController extends Controller
             $query->orderBy('incident_date', 'desc');
         }
 
-        $perPage = (int) $request->input('per_page', 50);
+        $perPage = min(2000, max(1, (int) $request->input('per_page', 50)));
         $reports = $query->paginate($perPage);
 
         return response()->json([
@@ -62,47 +69,88 @@ class ClenroPileupReportController extends Controller
 
     /**
      * POST /api/clenro/pileup-reports
-     * Record a new historical or field pile-up report.
+     * Persist a calibrated haul / pile-up record directly into CLENRO Historical Data.
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'location_zone' => 'required|string|max:120',
-            'barangay_number' => 'nullable|integer|min:1',
-            'specific_landmark' => 'nullable|string|max:255',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
-            'incident_date' => 'nullable|date',
-            'waste_volume_m3' => 'nullable|numeric|min:0',
-            'estimated_tonnage' => 'nullable|numeric|min:0',
-            'severity' => 'nullable|in:low,moderate,high,critical',
-            'waste_category' => 'nullable|in:market_organic_vegetable,commercial_retail_packaging,household_unsegregated,single_use_plastics,wet_fish_meat_waste,drainage_canal_debris',
-            'root_cause' => 'nullable|in:market_closing_overflow,delayed_contractor_dispatch,unauthorized_vendor_dumping,monsoon_drainage_blockage,street_sweeping_backlog,collection_truck_breakdown',
-            'status' => 'nullable|in:resolved,in_progress,pending,chronic_hotspot',
-            'clenro_action_taken' => 'nullable|string|max:500',
+            'incident_date' => 'required|date',
+            'estimated_tonnage' => 'required|numeric|min:0.01|max:500',
+            'waste_volume_m3' => 'nullable|numeric|min:0.01|max:2000',
+            'contractor_assigned' => 'nullable|string|max:160',
+            'truck_plate' => 'nullable|string|max:60',
+            'specific_landmark' => 'nullable|string|max:240',
+            'reported_by' => 'nullable|string|max:120',
+            'waste_category' => 'nullable|string|max:60',
+            'notes' => 'nullable|string|max:1000',
         ]);
 
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Invalid historical pick-up payload.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        [$locationZone, $barangayNumber] = CollectionDssSyncService::normalizeLocationZone($request->input('location_zone'));
+        $isMarket = str_contains(strtolower($locationZone), 'market');
+        $tons = round((float) $request->input('estimated_tonnage'), 2);
+        $volume = $request->filled('waste_volume_m3')
+            ? round((float) $request->input('waste_volume_m3'), 2)
+            : round($tons * 2.5, 2);
+
+        $lat = str_contains($locationZone, 'Cogon') ? 8.4776100 : (str_contains($locationZone, 'Carmen') ? 8.4831200 : 8.4772170);
+        $lon = str_contains($locationZone, 'Cogon') ? 124.6482100 : (str_contains($locationZone, 'Carmen') ? 124.6364000 : 124.6459200);
+
+        $severity = $tons >= 5.5 || ($isMarket && $tons >= 4.5)
+            ? 'critical'
+            : ($tons >= 3.8 ? 'high' : ($tons >= 2.0 ? 'moderate' : 'low'));
+
+        $allowedCategories = [
+            'market_organic_vegetable',
+            'commercial_retail_packaging',
+            'household_unsegregated',
+            'single_use_plastics',
+            'wet_fish_meat_waste',
+            'drainage_canal_debris',
+        ];
+        $wasteCategory = in_array($request->input('waste_category'), $allowedCategories, true)
+            ? $request->input('waste_category')
+            : ($isMarket ? 'market_organic_vegetable' : 'household_unsegregated');
+
+        $recommendation = ($isMarket || $tons >= 4.5)
+            ? 'Deploy 6T Compactor & Add Extra Relief Trip'
+            : ($tons >= 3.8 ? 'Increase Pick-Up Schedule from 3x to 4x/Week' : 'Optimal - Maintain Current Route & Schedule');
+
         $report = ClenroPileupReport::create([
-            'incident_code' => 'PILE-' . now()->format('Ymd-His') . '-' . random_int(100, 999),
-            'location_zone' => $validated['location_zone'],
-            'barangay_number' => $validated['barangay_number'] ?? null,
-            'specific_landmark' => $validated['specific_landmark'] ?? $validated['location_zone'],
-            'latitude' => $validated['latitude'] ?? 8.4542,
-            'longitude' => $validated['longitude'] ?? 124.6319,
-            'incident_date' => $validated['incident_date'] ?? now(),
-            'waste_volume_m3' => $validated['waste_volume_m3'] ?? 0,
-            'estimated_tonnage' => $validated['estimated_tonnage'] ?? 0,
-            'severity' => $validated['severity'] ?? 'moderate',
-            'waste_category' => $validated['waste_category'] ?? 'household_unsegregated',
-            'root_cause' => $validated['root_cause'] ?? 'delayed_contractor_dispatch',
-            'status' => $validated['status'] ?? 'pending',
-            'clenro_action_taken' => $validated['clenro_action_taken'] ?? null,
-            'reported_by' => $request->user()?->name ?? 'CLENRO Admin',
+            'incident_code' => 'CDO-DSS-' . strtoupper(substr(md5(uniqid('', true)), 0, 8)),
+            'location_zone' => $locationZone,
+            'barangay_number' => $barangayNumber,
+            'specific_landmark' => $request->input('specific_landmark') ?: ($request->input('notes') ?: "CLENRO Pick-Up Entry ({$locationZone})"),
+            'latitude' => $lat,
+            'longitude' => $lon,
+            'incident_date' => $request->input('incident_date'),
+            'cleared_date' => $request->input('incident_date'),
+            'turnaround_hours' => 4.50,
+            'sla_status' => 'within_sla',
+            'waste_volume_m3' => $volume,
+            'estimated_tonnage' => $tons,
+            'severity' => $severity,
+            'waste_category' => $wasteCategory,
+            'root_cause' => $isMarket ? 'market_closing_overflow' : 'delayed_contractor_dispatch',
+            'contractor_assigned' => $request->input('contractor_assigned') ?: 'CLENRO In-House City Fleet',
+            'truck_plate' => $request->input('truck_plate') ?: 'KAL-101',
+            'status' => 'resolved',
+            'clenro_action_taken' => sprintf('Logged %.2f tons (%.2f m³) into CLENRO Historical DSS Repository.', $tons, $volume),
+            'decision_recommendation' => $recommendation,
+            'reported_by' => $request->input('reported_by') ?: ($request->user()?->name ?? 'CLENRO Dispatcher'),
         ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Pile-up report recorded successfully.',
+            'message' => 'Historical pick-up log saved to database.',
             'report' => $report,
         ], 201);
     }
@@ -134,6 +182,11 @@ class ClenroPileupReportController extends Controller
      */
     public function analytics(Request $request)
     {
+        try {
+            CollectionDssSyncService::syncUnsyncedCollectionLogs();
+        } catch (\Throwable) {
+        }
+
         $query = ClenroPileupReport::query();
 
         if ($request->filled('zone')) {
@@ -241,6 +294,7 @@ class ClenroPileupReportController extends Controller
 
         return response()->json([
             'success' => true,
+            'per_capita_calibration' => CollectionDssSyncService::calibrationMetadata(),
             'summary' => [
                 'total_incidents' => $totalIncidents,
                 'total_volume_m3' => $totalVolume,

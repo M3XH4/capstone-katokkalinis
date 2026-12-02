@@ -9,7 +9,12 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow Katok Kalinis to use the camera to scan vendor stall QR codes and attach sanitation evidence photos.",
+        "NSPhotoLibraryUsageDescription": "Allow Katok Kalinis to select sanitation and waste collection evidence photos from your photo library.",
+        "NSLocationWhenInUseUsageDescription": "Allow Katok Kalinis to record live garbage collection truck GPS location while on an active route."
+      }
     },
     "android": {
       "package": "com.katokkalinis.mobile",
@@ -21,7 +26,9 @@
       },
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
@@ -49,7 +56,15 @@
         {
           "cameraPermission": "Allow Katok Kalinis to access your camera to scan vendor stall QR codes."
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Katok Kalinis to track garbage truck GPS position during active collection runs."
+        }
+      ],
+      "expo-notifications",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

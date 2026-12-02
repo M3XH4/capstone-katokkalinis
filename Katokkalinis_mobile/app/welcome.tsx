@@ -66,6 +66,12 @@ export default function WelcomeScreen() {
           resizeMode="contain"
         />
 
+        {/* Badge & Subtitle */}
+        <View style={styles.badgePill}>
+          <MaterialCommunityIcons name="leaf" size={13} color="#2E7D32" />
+          <Text style={styles.badgeText}>SMART CLEANLINESS PLATFORM</Text>
+        </View>
+
         <Text style={styles.title}>Welcome!</Text>
         <Text style={styles.subtitle}>Select your portal to get started</Text>
       </View>
@@ -90,15 +96,20 @@ export default function WelcomeScreen() {
                   color="#2E7D32"
                 />
               </View>
-              <View style={[styles.chevronCircle, { backgroundColor: "#2E7D32" }]}>
-                <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
+              <View style={[styles.pillContainer, { backgroundColor: "#EAF7ED", borderColor: "#C6EBD0" }]}>
+                <Text style={[styles.pillText, { color: "#2E7D32" }]}>COMMUNITY PORTAL</Text>
               </View>
             </View>
 
             <View style={styles.cardBody}>
-              <Text style={styles.cardTitle}>I&apos;m a Resident</Text>
+              <View style={styles.cardTitleRow}>
+                <Text style={styles.cardTitle}>I&apos;m a Resident</Text>
+                <View style={[styles.chevronCircle, { backgroundColor: "#2E7D32" }]}>
+                  <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
+                </View>
+              </View>
               <Text style={styles.cardDescription}>
-                Track collection trucks in real-time, view barangay pickup schedules, and report waste issues.
+                View barangay pickup schedules, check waste segregation guidelines, and report sanitation issues.
               </Text>
             </View>
           </LinearGradient>
@@ -122,15 +133,20 @@ export default function WelcomeScreen() {
                   color="#1565C0"
                 />
               </View>
-              <View style={[styles.chevronCircle, { backgroundColor: "#1565C0" }]}>
-                <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
+              <View style={[styles.pillContainer, { backgroundColor: "#EBF3FB", borderColor: "#CCE1F8" }]}>
+                <Text style={[styles.pillText, { color: "#1565C0" }]}>LGU &amp; FIELD WORKERS</Text>
               </View>
             </View>
 
             <View style={styles.cardBody}>
-              <Text style={styles.cardTitle}>I&apos;m a Personnel</Text>
+              <View style={styles.cardTitleRow}>
+                <Text style={styles.cardTitle}>I&apos;m a Personnel</Text>
+                <View style={[styles.chevronCircle, { backgroundColor: "#1565C0" }]}>
+                  <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
+                </View>
+              </View>
               <Text style={styles.cardDescription}>
-                Access vendor stall QR compliance, driver collection runs, or conduct sanitary market inspections.
+                Access truck driver collection schedules, active routes, and capacity monitoring.
               </Text>
             </View>
           </LinearGradient>
@@ -160,12 +176,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#FFFFFF",
+    justifyContent: "space-between",
   },
   header: {
     alignItems: "center",
-    paddingTop: Math.max(52, SCREEN_HEIGHT * 0.075),
+    paddingTop: Math.max(50, SCREEN_HEIGHT * 0.07),
     paddingHorizontal: 20,
-    marginBottom: Math.max(22, SCREEN_HEIGHT * 0.032),
     zIndex: 10,
   },
   logoImage: {
@@ -207,8 +223,9 @@ const styles = StyleSheet.create({
   },
   cardsContainer: {
     paddingHorizontal: 20,
-    gap: 15,
+    gap: 16,
     zIndex: 20,
+    marginTop: -10,
   },
   card: {
     borderRadius: 20,
@@ -222,15 +239,15 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   cardGradient: {
-    paddingVertical: 15,
-    paddingHorizontal: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 18,
     borderRadius: 20,
   },
   cardHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   iconCircle: {
     width: 48,
@@ -253,40 +270,41 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     width: "100%",
-    marginTop: 4,
+  },
+  cardTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 5,
   },
   cardTitle: {
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "800",
     color: "#1E331B",
     letterSpacing: 0.2,
-    marginBottom: 4,
   },
   chevronCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
   cardDescription: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: "#577154",
-    lineHeight: 18,
+    lineHeight: 17,
     fontWeight: "500",
   },
   bottomLandscape: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    width: SCREEN_WIDTH,
+    width: "100%",
+    position: "relative",
     justifyContent: "flex-end",
     alignItems: "center",
   },
   forestGraphic: {
     width: SCREEN_WIDTH,
-    height: Math.min(SCREEN_HEIGHT * 0.24, 190),
+    height: Math.min(SCREEN_HEIGHT * 0.23, 200),
     opacity: 0.95,
   },
   truckWrapper: {

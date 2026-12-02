@@ -2,11 +2,15 @@
 
 namespace App\Services;
 
+use App\Jobs\DispatchExpoPushNotification;
 use App\Models\ActivityLog;
+use App\Models\DeviceToken;
 use App\Models\Notification;
+use App\Models\NotificationBroadcast;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class PushNotificationService
@@ -24,53 +28,51 @@ class PushNotificationService
     ];
 
     /**
-     * Get all active tokens from persistent storage.
+     * Get all active tokens from the database.
      */
     public static function getAllTokens(): array
     {
         try {
-            if (Storage::disk('local')->exists(self::STORAGE_FILE)) {
-                $raw = Storage::disk('local')->get(self::STORAGE_FILE);
-                $decoded = json_decode($raw, true);
-                return is_array($decoded) ? $decoded : [];
+            if (Schema::hasTable('device_tokens')) {
+                return DeviceToken::all()->map(function ($dt) {
+                    return [
+                        'user_id' => $dt->user_id,
+                        'token' => $dt->token,
+                        'role' => $dt->role,
+                        'barangay_id' => $dt->barangay_id,
+                        'platform' => $dt->platform,
+                        'updated_at' => $dt->updated_at?->toIso8601String(),
+                    ];
+                })->toArray();
             }
         } catch (\Throwable $e) {
-            Log::warning('Error reading device tokens file: ' . $e->getMessage());
+            Log::warning('DeviceToken DB query failed: ' . $e->getMessage());
         }
-        return [];
-    }
 
-    /**
-     * Save tokens to persistent storage.
-     */
-    public static function saveTokens(array $tokens): void
-    {
-        try {
-            Storage::disk('local')->put(self::STORAGE_FILE, json_encode($tokens, JSON_PRETTY_PRINT));
-        } catch (\Throwable $e) {
-            Log::warning('Error saving device tokens file: ' . $e->getMessage());
-        }
+        return [];
     }
 
     /**
      * Register or update a device token for a user.
      */
-    public static function registerToken(int $userId, string $token, ?string $role = null, ?int $barangayId = null): void
+    public static function registerToken(int $userId, string $token, ?string $role = null, ?int $barangayId = null, ?string $platform = null): void
     {
-        $tokens = self::getAllTokens();
-
-        // Remove any prior entry with this exact token to prevent duplicate sends
-        $tokens = array_values(array_filter($tokens, fn($item) => ($item['token'] ?? '') !== $token));
-
-        $tokens[] = [
-            'user_id' => $userId,
-            'token' => $token,
-            'role' => $role ?: 'resident',
-            'barangay_id' => $barangayId,
-            'updated_at' => now()->toIso8601String(),
-        ];
-
-        self::saveTokens($tokens);
+        try {
+            if (Schema::hasTable('device_tokens')) {
+                DeviceToken::updateOrCreate(
+                    ['token' => $token],
+                    [
+                        'user_id' => $userId,
+                        'role' => $role ?: 'resident',
+                        'barangay_id' => $barangayId,
+                        'platform' => $platform,
+                        'last_seen_at' => now(),
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('DeviceToken DB register failed: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -78,16 +80,17 @@ class PushNotificationService
      */
     public static function removeToken(int $userId, ?string $token = null): void
     {
-        $tokens = self::getAllTokens();
-
-        $tokens = array_values(array_filter($tokens, function ($item) use ($userId, $token) {
-            if ($token) {
-                return ($item['token'] ?? '') !== $token;
+        try {
+            if (Schema::hasTable('device_tokens')) {
+                $q = DeviceToken::where('user_id', $userId);
+                if ($token) {
+                    $q->where('token', $token);
+                }
+                $q->delete();
             }
-            return (int)($item['user_id'] ?? 0) !== $userId;
-        }));
-
-        self::saveTokens($tokens);
+        } catch (\Throwable $e) {
+            Log::warning('DeviceToken DB removal failed: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -111,7 +114,10 @@ class PushNotificationService
 
         $messages = [];
         foreach ($pushTokens as $token) {
-            if (!str_starts_with($token, 'ExponentPushToken') && !str_starts_with($token, 'ExpoPushToken')) {
+            if (!is_string($token) || str_contains($token, '[local-')) {
+                continue;
+            }
+            if (!str_starts_with($token, 'ExponentPushToken[') && !str_starts_with($token, 'ExpoPushToken[')) {
                 continue;
             }
 
@@ -129,16 +135,20 @@ class PushNotificationService
             ];
         }
 
-        if (empty($messages)) {
-            return ['sent' => 0, 'message' => 'No valid Expo push tokens found.'];
+        if (empty($messages) || app()->runningUnitTests()) {
+            return ['sent' => 0, 'message' => 'No deliverable Expo push tokens found.'];
         }
 
         try {
-            $response = Http::withHeaders([
+            $http = Http::timeout(8)->withHeaders([
                 'Accept' => 'application/json',
                 'Accept-Encoding' => 'gzip, deflate',
                 'Content-Type' => 'application/json',
-            ])->post('https://exp.host/--/api/v2/push/send', $messages);
+            ]);
+            if (app()->environment('local') && !ini_get('curl.cainfo') && !ini_get('openssl.cafile')) {
+                $http = $http->withOptions(['verify' => false]);
+            }
+            $response = $http->post('https://exp.host/--/api/v2/push/send', $messages);
 
             $result = $response->json();
             return [
@@ -208,21 +218,20 @@ class PushNotificationService
         $dbUserIds = $userQuery->pluck('id')->toArray();
         $targetedUserIds = array_unique(array_merge($targetedUserIds, $dbUserIds));
 
-        // Fallback: If no users matched, notify all users of the target role (or all residents)
-        if (empty($targetedUserIds)) {
+        // Fallback ONLY for citywide (non-barangay-filtered) broadcasts when 0 users matched
+        if (empty($targetedUserIds) && empty($filters['barangay_id'])) {
             $defaultRole = $filters['role'] ?? 'resident';
-            $fallbackUsers = User::whereHas('roles', function ($q) use ($defaultRole) {
+            $targetedUserIds = User::whereHas('roles', function ($q) use ($defaultRole) {
                 $q->where('name', $defaultRole);
             })->pluck('id')->toArray();
-
-            if (!empty($fallbackUsers)) {
-                $targetedUserIds = $fallbackUsers;
-            } else {
-                $targetedUserIds = User::pluck('id')->take(20)->toArray();
-            }
         }
 
-        $targetedUserIds = array_unique($targetedUserIds);
+        $targetedUserIds = array_values(array_unique(array_map('intval', $targetedUserIds)));
+
+        // Validate against existing users to prevent FK violations from stale device_tokens.json entries
+        if (!empty($targetedUserIds)) {
+            $targetedUserIds = User::whereIn('id', $targetedUserIds)->pluck('id')->all();
+        }
 
         // Also create in-app notification records for targeted users
         foreach ($targetedUserIds as $uid) {
@@ -240,7 +249,25 @@ class PushNotificationService
             }
         }
 
-        // Persist latest broadcast for instant real-time sync with mobile
+        // Persist broadcast record in database if table exists
+        try {
+            if (Schema::hasTable('notification_broadcasts')) {
+                NotificationBroadcast::create([
+                    'sender_id' => auth()->id(),
+                    'type' => $type,
+                    'title' => $title,
+                    'message' => $message,
+                    'target_role' => $filters['role'] ?? null,
+                    'barangay_id' => $filters['barangay_id'] ?? null,
+                    'extra_data' => $extraData,
+                    'devices_targeted' => count($targetTokens),
+                    'users_notified' => count($targetedUserIds),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Could not record NotificationBroadcast: ' . $e->getMessage());
+        }
+
         $broadcastPayload = [
             'id' => (int)(microtime(true) * 1000),
             'type' => $type,
@@ -251,14 +278,17 @@ class PushNotificationService
             'created_at' => now()->toIso8601String(),
             'extra_data' => $extraData,
         ];
-        try {
-            Storage::disk('local')->put('latest_broadcast.json', json_encode($broadcastPayload, JSON_PRETTY_PRINT));
-        } catch (\Throwable $e) {
-            Log::warning('Could not save latest broadcast file: ' . $e->getMessage());
-        }
 
-        // Send real push notifications
-        $pushResult = self::sendExpoPush($targetTokens, $title, $message, $type, $extraData);
+        // Send real push notifications via queued job and direct delivery
+        $pushResult = ['sent' => 0];
+        if (!empty($targetTokens)) {
+            try {
+                DispatchExpoPushNotification::dispatch($targetTokens, $title, $message, $type, $extraData);
+                $pushResult = ['queued' => true, 'count' => count($targetTokens)];
+            } catch (\Throwable) {
+                $pushResult = self::sendExpoPush($targetTokens, $title, $message, $type, $extraData);
+            }
+        }
 
         ActivityLog::record(
             'notification.broadcast',

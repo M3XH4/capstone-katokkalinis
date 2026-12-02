@@ -3,10 +3,634 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reports - KatokKalinis</title>
+    <title>Reports &amp; Issues - KatokKalinis</title>
     <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* Compact layout & optimized spacing for less vertical scrolling */
+        .reports-page .content {
+            padding: 16px 22px 20px;
+        }
+        .reports-page .exec-command-center {
+            gap: 12px !important;
+        }
+        .reports-page .exec-header-banner {
+            padding: 13px 18px !important;
+            margin-bottom: 0 !important;
+        }
+        .reports-page .exec-stats-grid {
+            gap: 12px !important;
+            margin-bottom: 0 !important;
+        }
+        .reports-page .exec-kpi-card {
+            padding: 13px 16px !important;
+            gap: 8px !important;
+            transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .reports-page .exec-kpi-card:hover {
+            border-color: var(--green-600);
+            transform: translateY(-1px);
+        }
+        .reports-page .exec-kpi-card.kpi-active {
+            border-color: var(--green-600);
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.14);
+        }
+        .reports-page .exec-kpi-mid {
+            flex-wrap: nowrap !important;
+            gap: 8px !important;
+            margin: 2px 0 !important;
+        }
+        .reports-page .exec-kpi-val {
+            font-size: 25px !important;
+            line-height: 1.1 !important;
+            white-space: nowrap;
+        }
+        .reports-page .exec-kpi-card .exec-tag {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .reports-page .exec-kpi-bottom {
+            padding-top: 8px !important;
+            margin-top: 0 !important;
+            gap: 8px !important;
+            font-size: 11.5px !important;
+            white-space: nowrap;
+        }
+        .reports-page .exec-kpi-bottom span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .reports-page .exec-kpi-bottom span:last-child {
+            flex-shrink: 0;
+        }
+
+        /* Compact interactive resolution breakdown strip */
+        .reports-progress-strip {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 15px;
+            margin: 0 !important;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .reports-progress-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .reports-progress-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            white-space: nowrap;
+        }
+        .reports-progress-legend {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+        .reports-progress-legend .legend-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 11.5px;
+            font-family: inherit;
+            line-height: 1.25;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+        }
+        .reports-progress-legend .legend-chip:hover {
+            background: var(--surface-alt, #f8fafc);
+            border-color: var(--border);
+            color: var(--text);
+        }
+        .reports-progress-legend .legend-chip.active {
+            background: rgba(22, 163, 74, 0.1);
+            border-color: rgba(22, 163, 74, 0.35);
+            color: var(--green-800);
+            font-weight: 600;
+        }
+        html[data-theme="dark"] .reports-progress-legend .legend-chip.active {
+            background: rgba(34, 197, 94, 0.16);
+            border-color: rgba(74, 222, 128, 0.35);
+            color: #4ade80;
+        }
+        .reports-progress-legend .legend-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .reports-progress-bar {
+            height: 7px;
+            border-radius: 999px;
+            overflow: hidden;
+            display: flex;
+            background: var(--border);
+        }
+        .reports-progress-seg {
+            width: 0%;
+            height: 100%;
+            cursor: pointer;
+            transition: width 0.25s ease, opacity 0.15s ease;
+        }
+        .reports-progress-seg:hover {
+            opacity: 0.82;
+        }
+
+        /* Main directory card without extra divider lines or dead gaps */
+        .reports-dir-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 15px 18px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .reports-dir-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .reports-dir-title-group {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: wrap;
+        }
+        .reports-dir-title-group h3 {
+            margin: 0;
+            font-size: 15.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        /* View toggle buttons */
+        .view-toggle-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: var(--surface-subtle, #f8fafc);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 3px;
+        }
+        .view-toggle-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.15s ease;
+        }
+        .view-toggle-btn:hover {
+            color: var(--green-700);
+        }
+        .view-toggle-btn.active {
+            background: var(--green-700);
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(21, 128, 61, 0.25);
+        }
+
+        /* Clean single-row filter bar */
+        .reports-filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .reports-search-wrap {
+            position: relative;
+            flex: 1 1 240px;
+            min-width: 210px;
+        }
+        .reports-search-wrap input {
+            width: 100%;
+            height: 36px;
+            padding: 0 12px 0 34px;
+            font-size: 12.5px;
+            border-radius: 8px;
+        }
+        .reports-search-wrap svg {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+        .reports-filter-select {
+            height: 36px;
+            font-size: 12px;
+            border-radius: 8px;
+            padding: 0 28px 0 10px;
+            width: auto;
+            min-width: 132px;
+        }
+        .reports-reset-btn {
+            height: 36px;
+            padding: 0 11px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.15s ease;
+        }
+        .reports-reset-btn:hover {
+            border-color: var(--green-600);
+            color: var(--green-700);
+        }
+
+        /* Compact Table View */
+        .reports-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+        .table-custom {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+        }
+        .table-custom th {
+            background: var(--surface-subtle, #f8fafc);
+            color: var(--text-muted);
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            padding: 9px 12px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            white-space: nowrap;
+        }
+        .table-custom td {
+            padding: 9px 12px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            vertical-align: middle;
+        }
+        .table-custom tbody tr:hover {
+            background: rgba(34, 197, 94, 0.035);
+        }
+        .table-custom tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .report-cell-main {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 220px;
+            max-width: 360px;
+        }
+        .report-mini-thumb {
+            width: 36px;
+            height: 36px;
+            border-radius: 7px;
+            object-fit: cover;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            flex-shrink: 0;
+            background: var(--surface-subtle);
+        }
+        .report-mini-placeholder {
+            width: 36px;
+            height: 36px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--surface-subtle, #f8fafc);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .report-title-line {
+            font-weight: 700;
+            font-size: 12.5px;
+            color: var(--text);
+            line-height: 1.25;
+            display: -webkit-box;
+            -webkit-line-clamp: 1;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .report-desc-line {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            line-height: 1.3;
+            margin-top: 2px;
+            display: -webkit-box;
+            -webkit-line-clamp: 1;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .cell-primary {
+            font-weight: 600;
+            font-size: 12.5px;
+            color: var(--text);
+            line-height: 1.25;
+        }
+        .cell-sub {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 2px;
+            line-height: 1.25;
+        }
+
+        /* Compact 2-column Cards Grid View */
+        .reports-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        @media (max-width: 960px) {
+            .reports-cards-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .report-grid-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+        .report-grid-card:hover {
+            border-color: var(--green-600);
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+        }
+        .report-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .report-card-brgy {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--green-700);
+            background: rgba(22, 163, 74, 0.1);
+            border: 1px solid rgba(22, 163, 74, 0.2);
+            padding: 2px 8px;
+            border-radius: 999px;
+            max-width: 62%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .report-card-body {
+            display: flex;
+            align-items: flex-start;
+            gap: 11px;
+        }
+        .report-grid-thumb {
+            width: 52px;
+            height: 52px;
+            border-radius: 8px;
+            object-fit: cover;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            background: var(--surface-subtle);
+            flex-shrink: 0;
+        }
+        .report-placeholder-thumb {
+            width: 52px;
+            height: 52px;
+            border-radius: 8px;
+            background: var(--surface-subtle, #f8fafc);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+        .report-card-content {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .report-card-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 1;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .report-card-desc {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .report-card-loc {
+            font-size: 11px;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .report-card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border);
+        }
+        .report-card-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+        .report-card-reporter {
+            font-weight: 600;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 120px;
+        }
+
+        /* Compact Pagination */
+        .pagination-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-top: 6px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .pagination-btns {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .page-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.15s;
+        }
+        .page-btn:hover:not(:disabled) {
+            border-color: var(--green-600);
+            color: var(--green-700);
+        }
+        .page-btn.active {
+            background: var(--green-700);
+            border-color: var(--green-700);
+            color: #fff;
+        }
+        .page-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* Compact Modals */
+        .reports-modal-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        @media (max-width: 600px) {
+            .reports-modal-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .reports-detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 16px;
+            margin: 0;
+        }
+        .reports-detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .reports-detail-item.full {
+            grid-column: 1 / -1;
+        }
+        .reports-detail-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--text-muted);
+        }
+        .reports-detail-value {
+            font-size: 13px;
+            color: var(--text);
+            line-height: 1.45;
+            word-break: break-word;
+        }
+
+        /* Searchable Barangay Combobox inside New Report Modal */
+        .brgy-combo-wrap {
+            position: relative;
+        }
+        .brgy-combo-list {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            max-height: 185px;
+            overflow-y: auto;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+            z-index: 1200;
+            display: none;
+        }
+        .brgy-combo-list.open {
+            display: block;
+        }
+        .brgy-combo-option {
+            padding: 7px 11px;
+            font-size: 12.5px;
+            color: var(--text);
+            cursor: pointer;
+            transition: background 0.12s;
+        }
+        .brgy-combo-option:hover,
+        .brgy-combo-option.selected {
+            background: rgba(22, 163, 74, 0.12);
+            color: var(--green-700);
+            font-weight: 600;
+        }
+        .reports-detail-notes {
+            color: var(--green-700);
+            font-weight: 600;
+        }
+        html[data-theme="dark"] .report-card-brgy {
+            color: #4ade80;
+            background: rgba(34, 197, 94, 0.16);
+            border-color: rgba(74, 222, 128, 0.28);
+        }
+        html[data-theme="dark"] .reports-detail-notes {
+            color: #4ade80;
+        }
+    </style>
 </head>
-<body>
+<body class="reports-page">
 
     <div class="dashboard-layout">
         <!-- Sidebar -->
@@ -14,41 +638,227 @@
             <div class="sidebar-header">KatokKalinis</div>
             <div class="sidebar-role" id="sidebar-role"></div>
             <nav class="sidebar-nav" id="sidebar-nav"></nav>
-            <div class="sidebar-footer">
-                
-            </div>
+            <div class="sidebar-footer"></div>
         </aside>
 
         <!-- Main Content -->
         <main class="main-content">
             <header class="topbar">
-                <h2>Reports</h2>
+                <h2>Reports &amp; Issues</h2>
                 <div id="topbar-user"></div>
             </header>
-            
+
             <section class="content">
-                <div class="stats-grid report-stats">
-                    <div class="stat-card"><h3>Reports This Month</h3><div class="value" id="stat-total">...</div></div>
-                    <div class="stat-card"><h3>Pending Review</h3><div class="value" id="stat-pending">...</div></div>
-                    <div class="stat-card"><h3>Completed</h3><div class="value" id="stat-completed">...</div></div>
-                    <div class="stat-card"><h3>Avg Response Time</h3><div class="value" id="stat-response">...</div></div>
-                </div>
+                <div class="exec-command-center">
 
-                <!-- CLENRO Decision Support Callout Banner -->
-                <div class="card" style="background: linear-gradient(135deg, #1b5e20 0%, #388e3c 100%); color: #fff; margin-bottom: 20px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-radius: 10px;">
-                    <div>
-                        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.85;">CLENRO Department · Cagayan de Oro City</div>
-                        <h3 style="color: #fff; margin: 4px 0 2px; font-size: 17px;">Historical Garbage Pile-Up Reports &amp; Decision Directives</h3>
-                        <p style="margin: 0; font-size: 13px; opacity: 0.95;">Decision support system covering Barangay 1 to 40, Cogon Market, and Carmen Market.</p>
-                    </div>
-                    <a href="clenro-reports.html" class="btn" style="background: #fff; color: #1b5e20; font-weight: 700; text-decoration: none; border: none; padding: 9px 18px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">Open CLENRO Analytics &rarr;</a>
-                </div>
+                    <!-- Compact Executive Header Banner -->
+                    <div class="exec-header-banner">
+                        <div class="exec-header-left">
+                            <div class="exec-shield-icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                                </svg>
+                            </div>
+                            <div class="exec-header-title-wrap">
+                                <div class="exec-header-title-row">
+                                    <h2>Reports &amp; Field Issues</h2>
+                                    <span class="exec-clenro-pill">CLENRO MONITORING</span>
+                                </div>
+                                <p class="exec-header-subtitle">Citizen Complaints &amp; Driver Route Issues &bull; Cagayan de Oro City</p>
+                            </div>
+                        </div>
 
-                <div class="card recent-reports-card">
-                    <div class="card-header">
-                        <h3>Recent Reports</h3>
+                        <div class="exec-header-right" style="display:flex; align-items:center; gap:8px;">
+                            <button type="button" class="exec-btn-brief" onclick="exportReportsToCSV()" style="background:var(--surface); border-color:var(--border); color:var(--text);" title="Export filtered reports to CSV">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Export CSV
+                            </button>
+                            <button type="button" class="exec-btn-brief" onclick="openNewReportModal()" style="background:#22c55e; border-color:#4ade80; color:#fff;" title="File a new report">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                Report Incident
+                            </button>
+                            <button type="button" class="exec-btn-brief" onclick="loadData(true)" title="Refresh reports feed">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                                Refresh
+                            </button>
+                        </div>
                     </div>
-                    <div id="table-body" class="report-list"><p>Loading reports...</p></div>
+
+                    <!-- 4 Real-Data KPI Cards (Click to filter by status) -->
+                    <div class="exec-stats-grid">
+                        <div class="exec-kpi-card" id="kpi-card-all" onclick="setStatusFilter('all')" style="cursor:pointer;" title="Show all reports">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">TOTAL REPORTS</span>
+                                <div class="exec-icon-circle blue">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-total">0</span>
+                                <span class="exec-tag blue">Live Feed</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Citizen &amp; driver submissions</span>
+                                <span class="bold-blue" id="stat-barangays">0 Barangays</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" id="kpi-card-pending" onclick="setStatusFilter('pending')" style="cursor:pointer;" title="Filter pending reports">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label danger">PENDING REVIEW</span>
+                                <div class="exec-icon-circle amber">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val danger" id="stat-pending">0</span>
+                                <span class="exec-tag red">Needs Action</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Awaiting CLENRO triage</span>
+                                <span class="bold-red" id="stat-pending-pct">0%</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" id="kpi-card-reviewed" onclick="setStatusFilter('reviewed')" style="cursor:pointer;" title="Filter in-progress reports">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">IN PROGRESS</span>
+                                <div class="exec-icon-circle purple">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-reviewed">0</span>
+                                <span class="exec-tag subtle">Dispatched</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Reviewed &amp; active follow-up</span>
+                                <span class="bold-dark" id="stat-reviewed-pct">0%</span>
+                            </div>
+                        </div>
+
+                        <div class="exec-kpi-card" id="kpi-card-resolved" onclick="setStatusFilter('resolved')" style="cursor:pointer;" title="Filter resolved reports">
+                            <div class="exec-kpi-top">
+                                <span class="exec-kpi-label">RESOLVED</span>
+                                <div class="exec-icon-circle green">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                </div>
+                            </div>
+                            <div class="exec-kpi-mid">
+                                <span class="exec-kpi-val" id="stat-resolved">0</span>
+                                <span class="exec-tag green" id="stat-resolution-rate">0% Cleared</span>
+                            </div>
+                            <div class="exec-kpi-bottom">
+                                <span>Verified &amp; closed issues</span>
+                                <span class="bold-green" id="stat-rejected-note">0 Rejected</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Compact Single-Strip Status Breakdown -->
+                    <div class="reports-progress-strip">
+                        <div class="reports-progress-top">
+                            <div class="reports-progress-title">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--green-700)" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                <span>Resolution Progress</span>
+                                <span class="exec-tag blue" id="rep-resolution-badge">0% Resolved</span>
+                            </div>
+                            <div class="reports-progress-legend">
+                                <button type="button" class="legend-chip" id="rep-chip-resolved" onclick="toggleStatusChip('resolved')" title="Filter resolved reports"><span class="legend-dot" style="background:#16a34a;"></span>Resolved: <strong id="rep-leg-resolved" style="color:var(--text);">0</strong></button>
+                                <button type="button" class="legend-chip" id="rep-chip-reviewed" onclick="toggleStatusChip('reviewed')" title="Filter in-progress reports"><span class="legend-dot" style="background:#3b82f6;"></span>In Progress: <strong id="rep-leg-reviewed" style="color:var(--text);">0</strong></button>
+                                <button type="button" class="legend-chip" id="rep-chip-pending" onclick="toggleStatusChip('pending')" title="Filter pending reports"><span class="legend-dot" style="background:#f59e0b;"></span>Pending: <strong id="rep-leg-pending" style="color:var(--text);">0</strong></button>
+                                <button type="button" class="legend-chip" id="rep-chip-rejected" onclick="toggleStatusChip('rejected')" title="Filter rejected reports"><span class="legend-dot" style="background:#94a3b8;"></span>Rejected: <strong id="rep-leg-rejected" style="color:var(--text);">0</strong></button>
+                            </div>
+                        </div>
+                        <div class="reports-progress-bar">
+                            <div id="rep-seg-resolved" class="reports-progress-seg" style="background:#16a34a;" onclick="toggleStatusChip('resolved')" title="Resolved"></div>
+                            <div id="rep-seg-reviewed" class="reports-progress-seg" style="background:#3b82f6;" onclick="toggleStatusChip('reviewed')" title="In Progress"></div>
+                            <div id="rep-seg-pending" class="reports-progress-seg" style="background:#f59e0b;" onclick="toggleStatusChip('pending')" title="Pending"></div>
+                            <div id="rep-seg-rejected" class="reports-progress-seg" style="background:#94a3b8;" onclick="toggleStatusChip('rejected')" title="Rejected"></div>
+                        </div>
+                    </div>
+
+                    <!-- Main Reports Directory Card -->
+                    <div class="reports-dir-card">
+                        <div class="reports-dir-head">
+                            <div class="reports-dir-title-group">
+                                <h3>Incident Reports Log</h3>
+                                <span class="pill pill-green" id="reports-results-counter" style="font-size:11px; font-weight:600;">0 Reports</span>
+                            </div>
+                            <div class="view-toggle-group" role="tablist" aria-label="View mode">
+                                <button type="button" class="view-toggle-btn active" id="btn-view-table" onclick="setViewMode('table')" title="Compact Table View">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                                    Table
+                                </button>
+                                <button type="button" class="view-toggle-btn" id="btn-view-cards" onclick="setViewMode('cards')" title="Compact 2-Column Card Grid">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                    Cards
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Clean Single-Row Filter Bar -->
+                        <div class="reports-filter-bar">
+                            <div class="reports-search-wrap">
+                                <input type="text" id="search-reports" class="form-control" placeholder="Search title, barangay, location, or reporter..." oninput="onFilterChange()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            </div>
+
+                            <select id="filter-status" class="form-control reports-filter-select" onchange="onFilterChange()" aria-label="Filter by status">
+                                <option value="all">All Statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="reviewed">In Progress</option>
+                                <option value="resolved">Resolved</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+
+                            <select id="filter-barangay" class="form-control reports-filter-select" onchange="onFilterChange()" aria-label="Filter by barangay">
+                                <option value="all">All Barangays</option>
+                            </select>
+
+                            <select id="filter-pagesize" class="form-control reports-filter-select" onchange="onPageSizeChange()" style="min-width:96px;" title="Rows per page" aria-label="Rows per page">
+                                <option value="8" selected>8 / page</option>
+                                <option value="15">15 / page</option>
+                                <option value="30">30 / page</option>
+                                <option value="all">Show All</option>
+                            </select>
+
+                            <button type="button" id="btn-reset-filters" class="reports-reset-btn" onclick="resetAllFilters()" style="display:none;" title="Clear active filters">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                Reset
+                            </button>
+                        </div>
+
+                        <!-- Compact Table View (Default) -->
+                        <div id="reports-table-container" class="reports-table-wrap">
+                            <table class="table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Incident Report</th>
+                                        <th>Barangay &amp; Location</th>
+                                        <th>Reporter</th>
+                                        <th>Date</th>
+                                        <th>Status</th>
+                                        <th style="text-align:right;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reports-table-body"></tbody>
+                            </table>
+                        </div>
+
+                        <!-- Compact 2-Column Cards View -->
+                        <div id="reports-grid-container" class="reports-cards-grid" style="display:none;"></div>
+
+                        <!-- Pagination Controls -->
+                        <div class="pagination-bar" id="pagination-controls" style="display:none;">
+                            <span id="pagination-info">Showing 0 records</span>
+                            <div class="pagination-btns" id="pagination-btns"></div>
+                        </div>
+                    </div>
+
                 </div>
             </section>
         </main>
@@ -56,45 +866,98 @@
 
     <!-- Update Status Modal -->
     <div id="status-modal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content" style="max-width:440px;">
             <div class="modal-header">
                 <h3>Update Report Status</h3>
-                <span class="close-btn" onclick="closeModal()">&times;</span>
+                <span class="close-btn" onclick="closeStatusModal()">&times;</span>
             </div>
             <form id="status-form">
-                <input type="hidden" id="report-id">
+                <input type="hidden" id="status-report-id">
+                <div class="form-group">
+                    <label>Report</label>
+                    <input type="text" id="status-report-title" class="form-control" readonly style="background:var(--surface-subtle); font-weight:600;">
+                </div>
                 <div class="form-group">
                     <label>Status</label>
-                    <select id="status-select" class="form-control">
-                        <option value="pending">Pending</option>
-                        <option value="reviewed">Reviewed</option>
+                    <select id="status-select" class="form-control" required>
+                        <option value="pending">Pending Review</option>
+                        <option value="reviewed">In Progress (Reviewed)</option>
                         <option value="resolved">Resolved</option>
                         <option value="rejected">Rejected</option>
                     </select>
                 </div>
-                <button type="submit" class="btn">Update Status</button>
+                <div class="form-group">
+                    <label>CLENRO Action / Resolution Notes</label>
+                    <textarea id="status-notes" class="form-control" rows="3" placeholder="Add action taken, dispatch update, or resolution remarks..."></textarea>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+                    <button type="button" class="btn report-outline" onclick="closeStatusModal()">Cancel</button>
+                    <button type="submit" id="status-save-btn" class="btn" style="background:var(--green-700); color:#fff;">Save Status</button>
+                </div>
             </form>
         </div>
     </div>
 
+    <!-- Report Details Modal -->
     <div id="details-modal" class="modal">
-        <div class="modal-content report-details-modal">
+        <div class="modal-content report-details-modal" style="max-width:580px;">
             <div class="modal-header">
-                <h3 id="details-title">Report Details</h3>
+                <h3 id="details-title">Incident Report Details</h3>
                 <span class="close-btn" onclick="closeDetailsModal()">&times;</span>
             </div>
-            <div id="report-details" class="report-details"></div>
+            <div id="report-details" style="padding-top:8px;"></div>
         </div>
     </div>
 
-    <!-- Full-Screen Lightbox Modal for Photo Evidence Preview -->
+    <!-- Compact Report Incident Modal (Matches Real POST /api/reports Schema) -->
+    <div id="new-report-modal" class="modal">
+        <div class="modal-content" style="max-width:520px;">
+            <div class="modal-header">
+                <h3>File Incident Report</h3>
+                <span class="close-btn" onclick="closeNewReportModal()">&times;</span>
+            </div>
+            <form id="new-report-form" onsubmit="handleNewReportSubmit(event)">
+                <div class="form-group">
+                    <label>Incident Title *</label>
+                    <input type="text" id="new-rep-title" class="form-control" placeholder="e.g. Uncollected waste pileup near market entrance" required maxlength="255">
+                </div>
+
+                <div class="reports-modal-grid">
+                    <div class="form-group">
+                        <label>Barangay *</label>
+                        <div class="brgy-combo-wrap">
+                            <input type="text" id="new-rep-barangay-search" class="form-control" placeholder="Search or select barangay..." autocomplete="off" required>
+                            <input type="hidden" id="new-rep-barangay-id">
+                            <div id="new-rep-barangay-list" class="brgy-combo-list"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Specific Location / Landmark</label>
+                        <input type="text" id="new-rep-location" class="form-control" placeholder="e.g. Yacapin St. corner Osmeña" maxlength="255">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Incident Description *</label>
+                    <textarea id="new-rep-desc" class="form-control" rows="3" placeholder="Describe the issue, obstruction, or waste concern..." required></textarea>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+                    <button type="button" class="btn report-outline" onclick="closeNewReportModal()">Cancel</button>
+                    <button type="submit" id="new-report-submit-btn" class="btn" style="background:#22c55e; border-color:#4ade80; color:#fff;">Submit Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Full-Screen Lightbox Modal for Photo Evidence -->
     <div id="image-lightbox-modal" class="image-lightbox-modal" onclick="closeLightbox(event)">
         <div class="lightbox-dialog" onclick="event.stopPropagation()">
             <div class="lightbox-header">
                 <h4 id="lightbox-title">Photo Attachment</h4>
                 <div style="display:flex;align-items:center;gap:10px;">
                     <a id="lightbox-open-link" href="#" target="_blank" rel="noopener noreferrer" class="btn report-outline" style="font-size:11px;padding:4px 10px;text-decoration:none;">Open Original ↗</a>
-                    <button class="lightbox-close-btn" onclick="closeLightbox()" title="Close">&times;</button>
+                    <button type="button" class="lightbox-close-btn" onclick="closeLightbox()" title="Close">&times;</button>
                 </div>
             </div>
             <div class="lightbox-body">
@@ -106,123 +969,849 @@
     <script src="js/app.js"></script>
     <script>
         const endpoint = '/reports';
+        let allReports = [];
+        let filteredReports = [];
+        let allBarangays = [];
+        let currentViewMode = 'table';
+        let currentPage = 1;
+        let pageSize = 8;
 
-        async function loadData() {
-            const container = document.getElementById('table-body');
+        function safeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function isSuperAdminUser() {
+            return typeof getUserRole === 'function' ? getUserRole() === 'super_admin' : false;
+        }
+
+        function formatReportDate(isoStr) {
+            if (!isoStr) return { date: 'N/A', time: '' };
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) {
+                return { date: String(isoStr).substring(0, 10), time: '' };
+            }
+            return {
+                date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                time: d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+            };
+        }
+
+        function getReporterRole(userObj) {
+            if (!userObj || !Array.isArray(userObj.roles) || !userObj.roles.length) return 'resident';
+            const names = userObj.roles.map(r => (r.name || '').toLowerCase());
+            if (names.includes('driver')) return 'driver';
+            if (names.includes('inspector')) return 'inspector';
+            if (names.includes('super_admin')) return 'super_admin';
+            if (names.includes('admin')) return 'admin';
+            return names[0] || 'resident';
+        }
+
+        function formatRoleLabel(role) {
+            const map = {
+                driver: 'Driver',
+                inspector: 'Inspector',
+                super_admin: 'CLENRO Admin',
+                admin: 'Barangay Admin',
+                resident: 'Resident'
+            };
+            return map[role] || 'Reporter';
+        }
+
+        function normalizeReport(item) {
+            const barangayName = (item.barangay && item.barangay.name) || item.barangay_name || 'Unassigned';
+            const rawLocation = (item.location || '').trim();
+            const cleanLocation = rawLocation && rawLocation.toLowerCase() !== barangayName.toLowerCase() ? rawLocation : '';
+            const reporterRole = getReporterRole(item.user);
+            const rawStatus = (item.status || 'pending').toLowerCase();
+            const validStatus = ['pending', 'reviewed', 'resolved', 'rejected'].includes(rawStatus) ? rawStatus : 'pending';
+
+            return {
+                id: Number(item.id),
+                title: (item.title || 'Untitled Incident Report').trim(),
+                description: (item.description || '').trim(),
+                barangay_id: item.barangay_id || (item.barangay && item.barangay.id) || null,
+                barangay_name: barangayName,
+                location: cleanLocation,
+                status: validStatus,
+                admin_notes: (item.admin_notes || '').trim(),
+                created_at: item.created_at || null,
+                updated_at: item.updated_at || null,
+                reported_by: (item.user && item.user.name) || 'Citizen Reporter',
+                reporter_role: reporterRole,
+                reporter_user: item.user || null,
+                image_url: item.image_url || item.image || null
+            };
+        }
+
+        async function loadData(forceFresh = false) {
+            const tbody = document.getElementById('reports-table-body');
+            if (tbody && !allReports.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Loading reports...</td></tr>';
+            }
+
             try {
-                const res = await apiRequest(endpoint);
-                const data = res.reports || [];
-                const pending = data.filter(item => item.status === 'pending' || item.status === 'reviewed').length;
-                const completed = data.filter(item => item.status === 'resolved').length;
-                const responseTimes = data.map(item => (item.created_at && item.updated_at) ? (new Date(item.updated_at) - new Date(item.created_at)) / 3600000 : null).filter(value => value !== null && value >= 0);
-                const avgResponse = responseTimes.length ? `${(responseTimes.reduce((sum, value) => sum + value, 0) / responseTimes.length).toFixed(1)} hrs` : 'N/A';
-                document.getElementById('stat-total').textContent = data.length;
-                document.getElementById('stat-pending').textContent = pending;
-                document.getElementById('stat-completed').textContent = completed;
-                document.getElementById('stat-response').textContent = avgResponse;
+                const reqOpts = forceFresh ? { fresh: true } : undefined;
+                const [reportsRes, barangaysRes] = await Promise.all([
+                    apiRequest(endpoint, 'GET', null, reqOpts),
+                    allBarangays.length ? Promise.resolve(null) : apiRequest('/barangays').catch(() => null)
+                ]);
 
-                if (data.length === 0) {
-                    container.innerHTML = '<p class="empty-state">No reports found.</p>';
-                    return;
+                const rawReports = (reportsRes && (reportsRes.reports || (Array.isArray(reportsRes) ? reportsRes : []))) || [];
+                allReports = rawReports.map(normalizeReport);
+
+                if (barangaysRes) {
+                    const brgyList = barangaysRes.barangays || barangaysRes.data || (Array.isArray(barangaysRes) ? barangaysRes : []);
+                    allBarangays = brgyList
+                        .filter(b => b && b.id && b.name)
+                        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
                 }
-
-                const isSuperAdmin = typeof getUserRole === 'function' ? getUserRole() === 'super_admin' : false;
-
-                container.innerHTML = data.slice(0, 8).map(item => {
-                    const imgUrl = resolveMediaUrl(item.image_url || item.image);
-                    const safeTitle = escapeHtml(item.title || 'Untitled report');
-                    const safeAuthor = (item.user && escapeHtml(item.user.name)) || 'Anonymous';
-                    const safeLocation = item.location ? escapeHtml(item.location) : '';
-                    const safeType = escapeHtml(item.type || 'Daily');
-                    const safeStatus = escapeHtml(item.status || 'pending');
-
-                    return `
-                    <article class="report-card">
-                        <div class="report-card-main">
-                            ${imgUrl ? `
-                                <div class="report-card-thumb-wrap" onclick="openLightbox('${imgUrl}', '${safeTitle}')" title="Click to view photo evidence">
-                                    <img src="${imgUrl}" alt="Photo attachment" class="report-card-thumb" onerror="this.closest('.report-card-thumb-wrap').style.display='none'">
-                                    <div class="report-card-thumb-icon">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                                    </div>
-                                </div>
-                            ` : ''}
-                            <div class="report-card-info">
-                                <strong>${safeTitle}</strong>
-                                <span>${item.created_at ? item.created_at.substring(0, 10) : '-'} · ${safeAuthor}</span>
-                                ${safeLocation ? `<span class="report-loc"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> ${safeLocation}</span>` : ''}
-                            </div>
-                        </div>
-                        <div class="report-card-tags">
-                            ${imgUrl ? `<span class="pill pill-green" style="background:rgba(46,125,50,0.12);color:#2e7d32;display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>Photo Attached</span>` : ''}
-                            <span class="pill pill-green">${safeType}</span>
-                            <span class="pill ${item.status === 'resolved' ? 'pill-green' : 'pill-orange'}">${safeStatus}</span>
-                        </div>
-                        <div class="report-card-actions">
-                            <button class="btn report-outline" onclick="viewReport(${item.id})">View Details</button>
-                            <button class="btn report-outline" onclick="downloadReport(${item.id})">Download</button>
-                            ${isSuperAdmin ? `
-                                <button class="btn" onclick="openStatusModal(${item.id}, '${safeStatus}')">Update Status</button>
-                                <button class="btn report-delete" onclick="deleteItem(${item.id})">Delete</button>
-                            ` : `
-                                <span style="font-size: 11.5px; color: var(--text-muted); font-style: italic; padding: 6px 4px;">Barangay Read-Only</span>
-                            `}
-                        </div>
-                    </article>
-                    `;
-                }).join('');
             } catch (error) {
-                container.innerHTML = `<p class="empty-state">Error loading data: ${error.message}</p>`;
+                if (typeof showToast === 'function') {
+                    showToast('Unable to load reports: ' + (error.message || 'Network error'), 'error');
+                }
+            }
+
+            populateBarangayFilter();
+            updateExecutiveStats();
+            applyFilters();
+        }
+
+        function populateBarangayFilter() {
+            const select = document.getElementById('filter-barangay');
+            if (!select) return;
+            const prevValue = select.value || 'all';
+
+            const uniqueNames = Array.from(
+                new Set(allReports.map(r => r.barangay_name).filter(n => n && n !== 'Unassigned'))
+            ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+            select.innerHTML = '<option value="all">All Barangays</option>' +
+                uniqueNames.map(name => `<option value="${safeHtml(name)}">${safeHtml(name)}</option>`).join('');
+
+            if (prevValue !== 'all' && uniqueNames.includes(prevValue)) {
+                select.value = prevValue;
             }
         }
 
-        async function viewReport(id) {
-            try {
-                const res = await apiRequest(`${endpoint}/${id}`);
-                const report = res.report;
-                const imgUrl = resolveMediaUrl(report.image_url || report.image);
-                const safeTitle = escapeHtml(report.title || 'Report Details');
-                const safeAuthor = escapeHtml(report.user?.name || 'Anonymous');
-                const safeLocation = escapeHtml(report.location || report.barangay?.name || 'Not recorded');
-                const safeDesc = escapeHtml(report.description || 'No description recorded.');
-                const safeNotes = escapeHtml(report.admin_notes || 'No admin notes recorded.');
-                const safeStatus = escapeHtml(report.status || 'Pending');
+        function updateExecutiveStats() {
+            const total = allReports.length;
+            const pending = allReports.filter(r => r.status === 'pending').length;
+            const reviewed = allReports.filter(r => r.status === 'reviewed').length;
+            const resolved = allReports.filter(r => r.status === 'resolved').length;
+            const rejected = allReports.filter(r => r.status === 'rejected').length;
+            const uniqueBarangays = new Set(allReports.map(r => r.barangay_name).filter(Boolean)).size;
 
-                document.getElementById('details-title').textContent = report.title || 'Report Details';
-                document.getElementById('report-details').innerHTML = `
-                    <div class="report-detail-status">
-                        <span class="pill ${report.status === 'resolved' ? 'pill-green' : 'pill-orange'}">${safeStatus}</span>
-                        ${imgUrl ? `<span class="pill pill-green" style="margin-left:8px;background:rgba(46,125,50,0.12);color:#2e7d32;display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg> Photo Attached</span>` : ''}
-                    </div>
-                    <dl>
-                        <dt>Reported by</dt><dd>${safeAuthor}</dd>
-                        <dt>Date submitted</dt><dd>${report.created_at ? report.created_at.substring(0, 10) : 'Not recorded'}</dd>
-                        <dt>Location</dt><dd>${safeLocation}</dd>
-                        <dt>Description</dt><dd>${safeDesc}</dd>
-                        <dt>Admin notes</dt><dd>${safeNotes}</dd>
-                    </dl>
-                    ${imgUrl ? `
-                        <div class="report-evidence-box">
-                            <div class="report-evidence-header">
-                                <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg> Attached Photo Evidence</span>
-                                <a href="${imgUrl}" target="_blank" rel="noopener noreferrer" class="btn report-outline" style="font-size:11px;padding:3px 8px;text-decoration:none;">Open Full Size ↗</a>
-                            </div>
-                            <div class="report-evidence-frame" onclick="openLightbox('${imgUrl}', '${safeTitle}')" title="Click to enlarge image">
-                                <img src="${imgUrl}" alt="Photo Evidence for ${safeTitle}" onerror="this.closest('.report-evidence-box').style.display='none'">
-                                <div class="report-evidence-overlay">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
-                                    Click to Zoom
+            const pct = (n) => total > 0 ? Math.round((n / total) * 100) : 0;
+            const exactPct = (n) => total > 0 && n > 0 ? ((n / total) * 100).toFixed(2) : '0';
+            const pctResolved = pct(resolved);
+            const pctReviewed = pct(reviewed);
+            const pctPending = pct(pending);
+            const pctRejected = pct(rejected);
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-barangays').textContent = `${uniqueBarangays} ${uniqueBarangays === 1 ? 'Barangay' : 'Barangays'}`;
+            document.getElementById('stat-pending').textContent = pending;
+            document.getElementById('stat-pending-pct').textContent = `${pctPending}% of total`;
+            document.getElementById('stat-reviewed').textContent = reviewed;
+            document.getElementById('stat-reviewed-pct').textContent = `${pctReviewed}% active`;
+            document.getElementById('stat-resolved').textContent = resolved;
+            document.getElementById('stat-resolution-rate').textContent = `${pctResolved}% Cleared`;
+            document.getElementById('stat-rejected-note').textContent = `${rejected} Rejected`;
+
+            const badgeEl = document.getElementById('rep-resolution-badge');
+            if (badgeEl) {
+                badgeEl.className = `exec-tag ${pctResolved >= 50 ? 'green' : 'blue'}`;
+                badgeEl.textContent = `${pctResolved}% Resolved`;
+            }
+            document.getElementById('rep-leg-resolved').textContent = resolved;
+            document.getElementById('rep-leg-reviewed').textContent = reviewed;
+            document.getElementById('rep-leg-pending').textContent = pending;
+            document.getElementById('rep-leg-rejected').textContent = rejected;
+
+            const segResolved = document.getElementById('rep-seg-resolved');
+            const segReviewed = document.getElementById('rep-seg-reviewed');
+            const segPending = document.getElementById('rep-seg-pending');
+            const segRejected = document.getElementById('rep-seg-rejected');
+            if (segResolved) { segResolved.style.width = `${exactPct(resolved)}%`; segResolved.title = `Resolved: ${resolved} (${pctResolved}%)`; }
+            if (segReviewed) { segReviewed.style.width = `${exactPct(reviewed)}%`; segReviewed.title = `In Progress: ${reviewed} (${pctReviewed}%)`; }
+            if (segPending) { segPending.style.width = `${exactPct(pending)}%`; segPending.title = `Pending: ${pending} (${pctPending}%)`; }
+            if (segRejected) { segRejected.style.width = `${exactPct(rejected)}%`; segRejected.title = `Rejected: ${rejected} (${pctRejected}%)`; }
+        }
+
+        function setViewMode(mode) {
+            currentViewMode = mode;
+            document.getElementById('btn-view-table').classList.toggle('active', mode === 'table');
+            document.getElementById('btn-view-cards').classList.toggle('active', mode === 'cards');
+            document.getElementById('reports-table-container').style.display = mode === 'table' ? 'block' : 'none';
+            document.getElementById('reports-grid-container').style.display = mode === 'cards' ? 'grid' : 'none';
+            renderCurrentPage();
+        }
+
+        function setStatusFilter(status) {
+            const el = document.getElementById('filter-status');
+            if (el) el.value = status;
+            currentPage = 1;
+            applyFilters();
+        }
+
+        function toggleStatusChip(status) {
+            const el = document.getElementById('filter-status');
+            const nextStatus = el && el.value === status ? 'all' : status;
+            setStatusFilter(nextStatus);
+        }
+
+        function resetAllFilters() {
+            const searchEl = document.getElementById('search-reports');
+            const statusEl = document.getElementById('filter-status');
+            const brgyEl = document.getElementById('filter-barangay');
+            if (searchEl) searchEl.value = '';
+            if (statusEl) statusEl.value = 'all';
+            if (brgyEl) brgyEl.value = 'all';
+            currentPage = 1;
+            applyFilters();
+        }
+
+        function onFilterChange() {
+            currentPage = 1;
+            applyFilters();
+        }
+
+        function onPageSizeChange() {
+            const val = document.getElementById('filter-pagesize')?.value || '8';
+            pageSize = val === 'all' ? 9999 : parseInt(val, 10);
+            currentPage = 1;
+            renderCurrentPage();
+        }
+
+        function applyFilters() {
+            const query = (document.getElementById('search-reports')?.value || '').toLowerCase().trim();
+            const statusVal = document.getElementById('filter-status')?.value || 'all';
+            const brgyVal = document.getElementById('filter-barangay')?.value || 'all';
+
+            filteredReports = allReports.filter(r => {
+                if (statusVal !== 'all' && r.status !== statusVal) return false;
+                if (brgyVal !== 'all' && r.barangay_name !== brgyVal) return false;
+                if (query) {
+                    const haystack = `${r.title} ${r.description} ${r.barangay_name} ${r.location} ${r.reported_by} ${r.status}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            // Highlight matching KPI card & resolution legend chip
+            ['all', 'pending', 'reviewed', 'resolved'].forEach(key => {
+                const card = document.getElementById(`kpi-card-${key}`);
+                if (card) card.classList.toggle('kpi-active', statusVal === key);
+            });
+            ['resolved', 'reviewed', 'pending', 'rejected'].forEach(key => {
+                const chip = document.getElementById(`rep-chip-${key}`);
+                if (chip) chip.classList.toggle('active', statusVal === key);
+            });
+
+            // Show reset button only when filters are active
+            const hasActiveFilter = Boolean(query) || statusVal !== 'all' || brgyVal !== 'all';
+            const resetBtn = document.getElementById('btn-reset-filters');
+            if (resetBtn) resetBtn.style.display = hasActiveFilter ? 'inline-flex' : 'none';
+
+            const countEl = document.getElementById('reports-results-counter');
+            if (countEl) {
+                countEl.textContent = hasActiveFilter
+                    ? `${filteredReports.length} of ${allReports.length} Reports`
+                    : `${allReports.length} ${allReports.length === 1 ? 'Report' : 'Reports'}`;
+            }
+
+            renderCurrentPage();
+        }
+
+        function getStatusPill(status) {
+            const s = (status || 'pending').toLowerCase();
+            if (s === 'resolved') {
+                return `<span class="status-pill status-pill-green"><span class="status-pill-dot"></span>Resolved</span>`;
+            }
+            if (s === 'reviewed') {
+                return `<span class="status-pill status-pill-blue"><span class="status-pill-dot"></span>In Progress</span>`;
+            }
+            if (s === 'rejected') {
+                return `<span class="status-pill status-pill-gray"><span class="status-pill-dot"></span>Rejected</span>`;
+            }
+            return `<span class="status-pill status-pill-orange"><span class="status-pill-dot"></span>Pending</span>`;
+        }
+
+        function renderActionButtons(id) {
+            const superAdmin = isSuperAdminUser();
+            return `
+                <div class="kk-icon-actions">
+                    <button type="button" class="kk-icon-btn kk-icon-btn-view has-tooltip" data-tooltip="View Details" title="View Details" aria-label="View Details" onclick="viewReportDetails(${id})">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
+                    ${superAdmin ? `
+                        <button type="button" class="kk-icon-btn kk-icon-btn-edit has-tooltip" data-tooltip="Update Status" title="Update Status" aria-label="Update Status" onclick="openStatusModal(${id})">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        </button>
+                        <button type="button" class="kk-icon-btn kk-icon-btn-delete has-tooltip" data-tooltip="Delete Report" title="Delete Report" aria-label="Delete Report" onclick="deleteReport(${id})">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function renderCurrentPage() {
+            const total = filteredReports.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, total);
+            const pageItems = filteredReports.slice(startIdx, endIdx);
+
+            if (currentViewMode === 'cards') {
+                renderGridCards(pageItems);
+            } else {
+                renderTableRows(pageItems);
+            }
+
+            renderPagination(total, startIdx, endIdx);
+        }
+
+        function renderTableRows(items) {
+            const tbody = document.getElementById('reports-table-body');
+            if (!tbody) return;
+
+            if (!items.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:26px; color:var(--text-muted);">No incident reports found matching your filters.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = items.map(r => {
+                const safeTitle = safeHtml(r.title);
+                const safeDesc = safeHtml(r.description || 'No description provided.');
+                const safeBrgy = safeHtml(r.barangay_name);
+                const safeLoc = safeHtml(r.location);
+                const safeReporter = safeHtml(r.reported_by);
+                const roleLabel = formatRoleLabel(r.reporter_role);
+                const dt = formatReportDate(r.created_at);
+                const imgUrl = r.image_url ? (typeof resolveMediaUrl === 'function' ? resolveMediaUrl(r.image_url) : r.image_url) : null;
+                const safeImgUrl = imgUrl ? safeHtml(imgUrl) : '';
+                const avatarHtml = r.reporter_user && typeof renderUserAvatarHtml === 'function'
+                    ? renderUserAvatarHtml(r.reporter_user, r.reported_by, { role: r.reporter_role, size: 24 })
+                    : '';
+
+                return `
+                    <tr>
+                        <td>
+                            <div class="report-cell-main">
+                                ${imgUrl ? `
+                                    <img src="${safeImgUrl}" alt="Evidence" class="report-mini-thumb" onclick="openLightboxById(${r.id})" title="View attached photo">
+                                ` : `
+                                    <div class="report-mini-placeholder" title="Text report">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                    </div>
+                                `}
+                                <div style="min-width:0;">
+                                    <div class="report-title-line" title="${safeTitle}">${safeTitle}</div>
+                                    <div class="report-desc-line" title="${safeDesc}">${safeDesc}</div>
                                 </div>
                             </div>
+                        </td>
+                        <td>
+                            <div class="cell-primary">${safeBrgy}</div>
+                            ${safeLoc ? `<div class="cell-sub" title="${safeLoc}" style="max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${safeLoc}</div>` : ''}
+                        </td>
+                        <td>
+                            <div style="display:flex; align-items:center; gap:7px;">
+                                ${avatarHtml}
+                                <div>
+                                    <div class="cell-primary" style="white-space:nowrap;">${safeReporter}</div>
+                                    <div class="cell-sub">${safeHtml(roleLabel)}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="white-space:nowrap;">
+                            <div class="cell-primary">${safeHtml(dt.date)}</div>
+                            ${dt.time ? `<div class="cell-sub">${safeHtml(dt.time)}</div>` : ''}
+                        </td>
+                        <td style="white-space:nowrap;">${getStatusPill(r.status)}</td>
+                        <td style="text-align:right; white-space:nowrap;">${renderActionButtons(r.id)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderGridCards(items) {
+            const container = document.getElementById('reports-grid-container');
+            if (!container) return;
+
+            if (!items.length) {
+                container.innerHTML = '<div style="grid-column:1 / -1; text-align:center; padding:26px; color:var(--text-muted);">No incident reports found matching your filters.</div>';
+                return;
+            }
+
+            container.innerHTML = items.map(r => {
+                const safeTitle = safeHtml(r.title);
+                const safeDesc = safeHtml(r.description || 'No description provided.');
+                const safeBrgy = safeHtml(r.barangay_name);
+                const safeLoc = safeHtml(r.location);
+                const safeReporter = safeHtml(r.reported_by);
+                const dt = formatReportDate(r.created_at);
+                const imgUrl = r.image_url ? (typeof resolveMediaUrl === 'function' ? resolveMediaUrl(r.image_url) : r.image_url) : null;
+                const safeImgUrl = imgUrl ? safeHtml(imgUrl) : '';
+                const avatarHtml = r.reporter_user && typeof renderUserAvatarHtml === 'function'
+                    ? renderUserAvatarHtml(r.reporter_user, r.reported_by, { role: r.reporter_role, size: 20 })
+                    : '';
+
+                return `
+                    <article class="report-grid-card">
+                        <div class="report-card-top">
+                            <span class="report-card-brgy" title="${safeBrgy}">${safeBrgy}</span>
+                            ${getStatusPill(r.status)}
+                        </div>
+
+                        <div class="report-card-body">
+                            ${imgUrl ? `
+                                <img src="${safeImgUrl}" alt="Evidence" class="report-grid-thumb" onclick="openLightboxById(${r.id})" title="View attached photo">
+                            ` : `
+                                <div class="report-placeholder-thumb">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                </div>
+                            `}
+                            <div class="report-card-content">
+                                <div class="report-card-title" title="${safeTitle}">${safeTitle}</div>
+                                <div class="report-card-desc">${safeDesc}</div>
+                                ${safeLoc ? `<div class="report-card-loc" title="${safeLoc}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>${safeLoc}</div>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="report-card-footer">
+                            <div class="report-card-meta">
+                                ${avatarHtml}
+                                <span class="report-card-reporter" title="${safeReporter}">${safeReporter}</span>
+                                <span>&middot;</span>
+                                <span style="white-space:nowrap;">${safeHtml(dt.date)}</span>
+                            </div>
+                            ${renderActionButtons(r.id)}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function renderPagination(total, startIdx, endIdx) {
+            const controls = document.getElementById('pagination-controls');
+            const info = document.getElementById('pagination-info');
+            const btns = document.getElementById('pagination-btns');
+            if (!controls || !info || !btns) return;
+
+            if (total === 0) {
+                controls.style.display = 'none';
+                return;
+            }
+
+            controls.style.display = 'flex';
+            info.textContent = `Showing ${startIdx + 1}–${endIdx} of ${total} reports`;
+
+            const totalPages = Math.ceil(total / pageSize);
+            if (totalPages <= 1) {
+                btns.innerHTML = '';
+                return;
+            }
+
+            let html = `<button type="button" class="page-btn" onclick="goToPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>`;
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<button type="button" class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+            }
+            html += `<button type="button" class="page-btn" onclick="goToPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>`;
+            btns.innerHTML = html;
+        }
+
+        function goToPage(p) {
+            const totalPages = Math.ceil(filteredReports.length / pageSize);
+            if (p < 1 || p > totalPages) return;
+            currentPage = p;
+            renderCurrentPage();
+        }
+
+        function findReportById(id) {
+            return allReports.find(item => Number(item.id) === Number(id)) || null;
+        }
+
+        function viewReportDetails(id) {
+            const r = findReportById(id);
+            if (!r) return;
+
+            const dt = formatReportDate(r.created_at);
+            const imgUrl = r.image_url ? (typeof resolveMediaUrl === 'function' ? resolveMediaUrl(r.image_url) : r.image_url) : null;
+            const safeImgUrl = imgUrl ? safeHtml(imgUrl) : '';
+            const superAdmin = isSuperAdminUser();
+
+            document.getElementById('details-title').textContent = `Incident Report · ${r.barangay_name}`;
+            document.getElementById('report-details').innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border); flex-wrap:wrap;">
+                    <strong style="font-size:14.5px; color:var(--text);">${safeHtml(r.title)}</strong>
+                    ${getStatusPill(r.status)}
+                </div>
+
+                <div class="reports-detail-grid">
+                    <div class="reports-detail-item">
+                        <span class="reports-detail-label">Barangay</span>
+                        <span class="reports-detail-value">${safeHtml(r.barangay_name)}</span>
+                    </div>
+                    <div class="reports-detail-item">
+                        <span class="reports-detail-label">Date Reported</span>
+                        <span class="reports-detail-value">${safeHtml(dt.date)}${dt.time ? ` · ${safeHtml(dt.time)}` : ''}</span>
+                    </div>
+                    <div class="reports-detail-item">
+                        <span class="reports-detail-label">Reported By</span>
+                        <span class="reports-detail-value">${safeHtml(r.reported_by)} (${safeHtml(formatRoleLabel(r.reporter_role))})</span>
+                    </div>
+                    <div class="reports-detail-item">
+                        <span class="reports-detail-label">Specific Location</span>
+                        <span class="reports-detail-value">${safeHtml(r.location || 'Not specified')}</span>
+                    </div>
+                    <div class="reports-detail-item full">
+                        <span class="reports-detail-label">Description</span>
+                        <span class="reports-detail-value">${safeHtml(r.description || 'No description provided.')}</span>
+                    </div>
+                    ${r.admin_notes ? `
+                        <div class="reports-detail-item full">
+                            <span class="reports-detail-label">CLENRO Action / Notes</span>
+                            <span class="reports-detail-value reports-detail-notes">${safeHtml(r.admin_notes)}</span>
                         </div>
                     ` : ''}
-                `;
-                document.getElementById('details-modal').classList.add('active');
-            } catch (error) { alert(`Unable to load report: ${error.message}`); }
+                </div>
+
+                ${imgUrl ? `
+                    <div class="report-evidence-box" style="margin-top:14px;">
+                        <div class="report-evidence-header">
+                            <span>Attached Photo Evidence</span>
+                            <a href="${safeImgUrl}" target="_blank" rel="noopener noreferrer" class="btn report-outline" style="font-size:11px; padding:3px 8px; text-decoration:none;">Open Original ↗</a>
+                        </div>
+                        <div class="report-evidence-frame" onclick="openLightboxById(${r.id})" title="Click to enlarge photo">
+                            <img src="${safeImgUrl}" alt="Evidence" onerror="this.closest('.report-evidence-box').style.display='none'">
+                        </div>
+                    </div>
+                ` : ''}
+
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+                    <button type="button" class="btn report-outline" onclick="closeDetailsModal()">Close</button>
+                    ${superAdmin ? `
+                        <button type="button" class="btn" style="background:var(--green-700); color:#fff;" onclick="closeDetailsModal(); openStatusModal(${r.id})">Update Status</button>
+                    ` : ''}
+                </div>
+            `;
+            document.getElementById('details-modal').classList.add('active');
         }
 
         function closeDetailsModal() {
             document.getElementById('details-modal').classList.remove('active');
+        }
+
+        function openStatusModal(id) {
+            const r = findReportById(id);
+            if (!r) return;
+            document.getElementById('status-report-id').value = r.id;
+            document.getElementById('status-report-title').value = `${r.title} (${r.barangay_name})`;
+            document.getElementById('status-select').value = r.status;
+            document.getElementById('status-notes').value = r.admin_notes || '';
+            document.getElementById('status-modal').classList.add('active');
+        }
+
+        function closeStatusModal() {
+            document.getElementById('status-modal').classList.remove('active');
+        }
+
+        document.getElementById('status-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = Number(document.getElementById('status-report-id').value);
+            const newStatus = document.getElementById('status-select').value;
+            const notes = document.getElementById('status-notes').value.trim();
+            const saveBtn = document.getElementById('status-save-btn');
+
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Saving...';
+            }
+
+            try {
+                await apiRequest(`${endpoint}/${id}/status`, 'PUT', {
+                    status: newStatus,
+                    admin_notes: notes
+                });
+
+                const r = findReportById(id);
+                if (r) {
+                    r.status = newStatus;
+                    r.admin_notes = notes;
+                    r.updated_at = new Date().toISOString();
+                }
+
+                closeStatusModal();
+                updateExecutiveStats();
+                applyFilters();
+                if (typeof showToast === 'function') {
+                    showToast('Report status updated successfully.', 'success');
+                }
+            } catch (err) {
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Failed to update report status.', 'error');
+                }
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Save Status';
+                }
+            }
+        });
+
+        /* Searchable Barangay Combobox for New Report Modal */
+        function renderBarangayComboOptions(filterText = '') {
+            const listEl = document.getElementById('new-rep-barangay-list');
+            const selectedId = document.getElementById('new-rep-barangay-id').value;
+            if (!listEl) return;
+
+            const q = filterText.toLowerCase().trim();
+            const rawFilter = filterText.trim();
+            const matches = allBarangays.filter(b => !q || b.name.toLowerCase().includes(q));
+            const hasExact = q && allBarangays.some(b => b.name.toLowerCase().trim() === q);
+
+            const rowsHtml = matches.map(b => `
+                <div class="brgy-combo-option ${String(b.id) === String(selectedId) ? 'selected' : ''}" data-id="${b.id}" data-name="${safeHtml(b.name)}">${safeHtml(b.name)}</div>
+            `).join('');
+
+            const addRowHtml = !hasExact
+                ? `<div class="brgy-combo-option brgy-combo-add" data-add-name="${safeHtml(rawFilter)}" style="color:var(--green-700); font-weight:700; border-top:1px solid var(--border); background:rgba(22,163,74,0.05);">+ ${rawFilter ? `Add "${safeHtml(rawFilter)}" as New Barangay` : 'Add New Barangay...'}</div>`
+                : '';
+
+            listEl.innerHTML = (rowsHtml || '<div class="brgy-combo-option" style="color:var(--text-muted); cursor:default;">No matching barangay</div>') + addRowHtml;
+        }
+
+        function quickAddBarangayInReport(initialName = '') {
+            if (typeof openQuickAddBarangayModal !== 'function') {
+                window.location.href = 'barangays.html';
+                return;
+            }
+            openQuickAddBarangayModal({
+                initialName,
+                onCreated: async (created) => {
+                    if (!created || !created.id) return;
+                    allBarangays.push(created);
+                    allBarangays.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+                    if (typeof populateBarangayFilter === 'function') populateBarangayFilter();
+                    const hidden = document.getElementById('new-rep-barangay-id');
+                    const input = document.getElementById('new-rep-barangay-search');
+                    const list = document.getElementById('new-rep-barangay-list');
+                    if (hidden) hidden.value = String(created.id);
+                    if (input) input.value = created.name;
+                    if (list) list.classList.remove('open');
+                }
+            });
+        }
+
+        function initBarangayCombobox() {
+            const input = document.getElementById('new-rep-barangay-search');
+            const hidden = document.getElementById('new-rep-barangay-id');
+            const list = document.getElementById('new-rep-barangay-list');
+            if (!input || !hidden || !list) return;
+
+            input.addEventListener('focus', () => {
+                renderBarangayComboOptions(input.value);
+                list.classList.add('open');
+            });
+
+            input.addEventListener('input', () => {
+                hidden.value = '';
+                renderBarangayComboOptions(input.value);
+                list.classList.add('open');
+            });
+
+            list.addEventListener('mousedown', (e) => {
+                const addOpt = e.target.closest('.brgy-combo-add');
+                if (addOpt) {
+                    e.preventDefault();
+                    list.classList.remove('open');
+                    quickAddBarangayInReport(addOpt.dataset.addName || '');
+                    return;
+                }
+                const opt = e.target.closest('.brgy-combo-option[data-id]');
+                if (!opt) return;
+                e.preventDefault();
+                hidden.value = opt.dataset.id;
+                input.value = opt.dataset.name;
+                list.classList.remove('open');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.brgy-combo-wrap')) {
+                    list.classList.remove('open');
+                }
+            });
+        }
+
+        async function openNewReportModal() {
+            if (!allBarangays.length) {
+                try {
+                    const res = await apiRequest('/barangays');
+                    const brgyList = (res && (res.barangays || res.data || (Array.isArray(res) ? res : []))) || [];
+                    allBarangays = brgyList
+                        .filter(b => b && b.id && b.name)
+                        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+                } catch (e) {}
+            }
+            document.getElementById('new-report-form').reset();
+            document.getElementById('new-rep-barangay-id').value = '';
+            document.getElementById('new-report-modal').classList.add('active');
+        }
+
+        function closeNewReportModal() {
+            document.getElementById('new-report-modal').classList.remove('active');
+            const list = document.getElementById('new-rep-barangay-list');
+            if (list) list.classList.remove('open');
+        }
+
+        async function handleNewReportSubmit(e) {
+            e.preventDefault();
+            const title = document.getElementById('new-rep-title').value.trim();
+            const brgyText = document.getElementById('new-rep-barangay-search').value.trim();
+            let barangayId = document.getElementById('new-rep-barangay-id').value;
+            const location = document.getElementById('new-rep-location').value.trim();
+            const description = document.getElementById('new-rep-desc').value.trim();
+            const submitBtn = document.getElementById('new-report-submit-btn');
+
+            if (!barangayId && brgyText) {
+                const exact = allBarangays.find(b => b.name.toLowerCase() === brgyText.toLowerCase());
+                if (exact) barangayId = String(exact.id);
+            }
+
+            if (!barangayId) {
+                if (typeof showToast === 'function') showToast('Please select a valid Barangay from the list.', 'warning');
+                document.getElementById('new-rep-barangay-search').focus();
+                return;
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Submitting...';
+            }
+
+            try {
+                const res = await apiRequest(endpoint, 'POST', {
+                    title,
+                    barangay_id: Number(barangayId),
+                    location: location || null,
+                    description
+                });
+
+                const created = res && (res.report || res.data);
+                if (created) {
+                    allReports.unshift(normalizeReport(created));
+                    populateBarangayFilter();
+                    updateExecutiveStats();
+                    applyFilters();
+                } else {
+                    await loadData(true);
+                }
+
+                closeNewReportModal();
+                if (typeof showToast === 'function') {
+                    showToast('Incident report submitted successfully.', 'success');
+                }
+            } catch (err) {
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Failed to submit report.', 'error');
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Submit Report';
+                }
+            }
+        }
+
+        async function deleteReport(id) {
+            const r = findReportById(id);
+            if (!r) return;
+
+            const confirmed = await showConfirmDialog({
+                badge: 'Reports & Issues',
+                variant: 'danger',
+                title: 'Delete Incident Report',
+                message: 'Are you sure you want to permanently delete this report? This action cannot be undone.',
+                details: [
+                    { label: 'Title', value: r.title },
+                    { label: 'Barangay', value: r.location ? `${r.barangay_name} (${r.location})` : r.barangay_name },
+                    { label: 'Reporter', value: r.reported_by }
+                ],
+                confirmText: 'Delete Report',
+                cancelText: 'Cancel'
+            });
+            if (!confirmed) return;
+
+            try {
+                await apiRequest(`${endpoint}/${r.id}`, 'DELETE');
+                allReports = allReports.filter(item => Number(item.id) !== Number(r.id));
+                populateBarangayFilter();
+                updateExecutiveStats();
+                applyFilters();
+                if (typeof showToast === 'function') {
+                    showToast('Incident report deleted.', 'success');
+                }
+            } catch (err) {
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Failed to delete report.', 'error');
+                }
+            }
+        }
+
+        function exportReportsToCSV() {
+            const data = filteredReports.length ? filteredReports : allReports;
+            if (!data.length) {
+                if (typeof showToast === 'function') showToast('No reports available to export.', 'warning');
+                return;
+            }
+
+            const headers = ['Title', 'Description', 'Barangay', 'Location', 'Reporter', 'Status', 'Date Reported', 'CLENRO Notes'];
+            const rows = data.map(r => [
+                r.title,
+                r.description,
+                r.barangay_name,
+                r.location,
+                r.reported_by,
+                r.status,
+                r.created_at || '',
+                r.admin_notes
+            ]);
+
+            const csvContent = [
+                headers.join(','),
+                ...rows.map(row => row.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','))
+            ].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `KatokKalinis_Reports_${new Date().toISOString().substring(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function openLightboxById(id) {
+            const r = findReportById(id);
+            if (!r || !r.image_url) return;
+            const imgUrl = typeof resolveMediaUrl === 'function' ? resolveMediaUrl(r.image_url) : r.image_url;
+            openLightbox(imgUrl, `${r.title} (${r.barangay_name})`);
         }
 
         function openLightbox(imageUrl, title) {
@@ -249,56 +1838,16 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeLightbox();
+                closeDetailsModal();
+                closeStatusModal();
+                closeNewReportModal();
             }
         });
 
-        async function downloadReport(id) {
-            try {
-                const res = await apiRequest(`${endpoint}/${id}`);
-                const blob = new Blob([JSON.stringify(res.report, null, 2)], { type: 'application/json' });
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = `report-${id}.json`;
-                link.click();
-                URL.revokeObjectURL(link.href);
-            } catch (error) { alert(`Unable to download report: ${error.message}`); }
-        }
-
-        function openStatusModal(id, currentStatus) {
-            document.getElementById('status-modal').classList.add('active');
-            document.getElementById('report-id').value = id;
-            document.getElementById('status-select').value = currentStatus.toLowerCase();
-        }
-
-        function closeModal() {
-            document.getElementById('status-modal').classList.remove('active');
-        }
-
-        async function deleteItem(id) {
-            if(!confirm('Are you sure you want to delete this report?')) return;
-            try {
-                await apiRequest(`${endpoint}/${id}`, 'DELETE');
-                loadData();
-            } catch(e) {
-                alert('Error deleting: ' + e.message);
-            }
-        }
-
-        document.getElementById('status-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const id = document.getElementById('report-id').value;
-            const status = document.getElementById('status-select').value;
-
-            try {
-                await apiRequest(`${endpoint}/${id}/status`, 'PUT', { status });
-                closeModal();
-                loadData();
-            } catch(e) {
-                alert('Error updating: ' + e.message);
-            }
+        document.addEventListener('DOMContentLoaded', () => {
+            initBarangayCombobox();
+            loadData();
         });
-
-        document.addEventListener('DOMContentLoaded', loadData);
     </script>
 </body>
 </html>

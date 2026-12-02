@@ -77,25 +77,25 @@ class OverviewDataSeeder extends Seeder
         $brgy12 = Barangay::where('name', 'Barangay 12')->first() ?: $brgy1;
 
         // 5. Residents
-        $res1 = $this->createOrGetUser('Jane Doe', 'jane.doe@katokkalinis.com', 'Resident@123', $residentRole->id, '09171234561', $brgy1->name);
-        $res2 = $this->createOrGetUser('Pedro Penduko', 'pedro.p@katokkalinis.com', 'Resident@123', $residentRole->id, '09181234562', $brgy2->name);
-        $res3 = $this->createOrGetUser('Liza Soberano', 'liza.s@katokkalinis.com', 'Resident@123', $residentRole->id, '09191234563', $brgy3->name);
-        $res4 = $this->createOrGetUser('Mark Santos', 'mark.s@katokkalinis.com', 'Resident@123', $residentRole->id, '09201234564', $brgy4->name);
-        $res5 = $this->createOrGetUser('Elena Cruz', 'elena.c@katokkalinis.com', 'Resident@123', $residentRole->id, '09211234565', $brgy12->name);
+        $res1 = $this->createOrGetUser('Jane Doe', 'jane.doe@katokkalinis.com', 'Resident@123', $residentRole->id, '09171234561', $brgy1->name, $brgy1->id);
+        $res2 = $this->createOrGetUser('Marco Villanueva', 'pedro.p@katokkalinis.com', 'Resident@123', $residentRole->id, '09181234562', $brgy2->name, $brgy2->id);
+        $res3 = $this->createOrGetUser('Ana Villanueva', 'liza.s@katokkalinis.com', 'Resident@123', $residentRole->id, '09191234563', $brgy3->name, $brgy3->id);
+        $res4 = $this->createOrGetUser('Mark Santos', 'mark.s@katokkalinis.com', 'Resident@123', $residentRole->id, '09201234564', $brgy4->name, $brgy4->id);
+        $res5 = $this->createOrGetUser('Elena Cruz', 'elena.c@katokkalinis.com', 'Resident@123', $residentRole->id, '09211234565', $brgy12->name, $brgy12->id);
 
         // 6. Vendors
-        $vendorUser1 = $this->createOrGetUser('Juan Dela Cruz', 'vendor@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09467802940', $brgy1->name);
-        $vendorUser2 = $this->createOrGetUser('Aling Nena Store', 'aling.nena@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09351234567', $brgy2->name);
-        $vendorUser3 = $this->createOrGetUser('Mang Tomas Meat', 'mang.tomas@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09471234568', $brgy3->name);
-        $vendorUser4 = $this->createOrGetUser('Cogon Dry Goods', 'cogon.goods@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09561234569', $brgy4->name);
-        $vendorUser5 = $this->createOrGetUser('Carmen Fresh Veggies', 'carmen.veg@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09661234570', $brgy12->name);
+        $vendorUser1 = $this->createOrGetUser('Juan Dela Cruz', 'vendor@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09467802940', $brgy1->name, $brgy1->id);
+        $vendorUser2 = $this->createOrGetUser('Aling Nena Store', 'aling.nena@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09351234567', $brgy2->name, $brgy2->id);
+        $vendorUser3 = $this->createOrGetUser('Mang Tomas Meat', 'mang.tomas@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09471234568', $brgy3->name, $brgy3->id);
+        $vendorUser4 = $this->createOrGetUser('Cogon Dry Goods', 'cogon.goods@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09561234569', $brgy4->name, $brgy4->id);
+        $vendorUser5 = $this->createOrGetUser('Carmen Fresh Veggies', 'carmen.veg@katokkalinis.com', 'Vendor@123', $vendorRole->id, '09661234570', $brgy12->name, $brgy12->id);
 
         $v1 = Vendor::updateOrCreate(
             ['vendor_code' => 'VND-COG-001'],
             [
                 'user_id' => $vendorUser1->id,
                 'barangay_id' => $brgy1->id,
-                'business_name' => 'KatokKalimpyo Fruit Stall',
+                'business_name' => 'Cogon Fresh Fruit Stall',
                 'owner_name' => 'Juan Dela Cruz',
                 'market' => 'Cogon Public Market',
                 'stall_number' => 'Stall #12',
@@ -160,7 +160,7 @@ class OverviewDataSeeder extends Seeder
                 'user_id' => $vendorUser5->id,
                 'barangay_id' => $brgy12->id,
                 'business_name' => 'Carmen Fresh Vegetables Hub',
-                'owner_name' => 'Ricardo Dalisay',
+                'owner_name' => 'Nestor Cabunoc',
                 'market' => 'Carmen Public Market',
                 'stall_number' => 'Stall #15',
                 'contact_number' => '09661234570',
@@ -466,7 +466,7 @@ class OverviewDataSeeder extends Seeder
         );
 
         ActivityLog::firstOrCreate(
-            ['action' => 'inspection.created', 'description' => 'Maria Inspector recorded inspection for KatokKalimpyo Fruit Stall (Score: 92%).'],
+            ['action' => 'inspection.created', 'description' => 'Maria Inspector recorded inspection for Cogon Fresh Fruit Stall (Score: 92%).'],
             ['user_id' => $inspector1->id, 'created_at' => now()->subHours(3)]
         );
 
@@ -497,7 +497,8 @@ class OverviewDataSeeder extends Seeder
         string $password,
         int $roleId,
         ?string $phone = null,
-        ?string $address = null
+        ?string $address = null,
+        ?int $barangayId = null
     ): User {
         $user = User::where('email', $email)->first();
 
@@ -508,12 +509,15 @@ class OverviewDataSeeder extends Seeder
                 'password' => Hash::make($password),
                 'phone' => $phone,
                 'address' => $address,
+                'barangay_id' => $barangayId,
                 'joined_at' => now(),
             ]);
         } else {
             $user->update([
+                'name' => $name,
                 'phone' => $phone ?? $user->phone,
                 'address' => $address ?? $user->address,
+                'barangay_id' => $barangayId ?? $user->barangay_id,
             ]);
         }
 

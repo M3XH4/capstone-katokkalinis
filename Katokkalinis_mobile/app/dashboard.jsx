@@ -1,11 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Dimensions,
   Image,
   RefreshControl,
@@ -17,13 +17,26 @@ import {
   View,
 } from "react-native";
 
+import InitialsAvatar from "../components/InitialsAvatar";
 import KatokLogo from "../components/KatokLogo";
+import ResidentHotbar from "../components/ResidentHotbar";
 import TopNotificationBanner from "../components/TopNotificationBanner";
+import { fetchScopedProfile, getCachedScopedProfile } from "../services/profileStorage";
 import { fetchNextSchedule } from "../services/resident";
-import { getDssRoutes } from "../services/dss";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const isSmall = SCREEN_WIDTH < 360;
+
+function safeString(val, fallback = "") {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === "string") return val;
+  if (typeof val === "number" || typeof val === "boolean") return String(val);
+  if (typeof val === "object") {
+    if (typeof val.name === "string") return val.name;
+    if (typeof val.label === "string") return val.label;
+  }
+  return fallback;
+}
 
 function computeCountdown(dateStr, timeStr) {
   if (!dateStr) return "Upcoming";
@@ -32,15 +45,14 @@ function computeCountdown(dateStr, timeStr) {
   let hours = 8;
   let minutes = 0;
   if (timeStr) {
-    const parts = timeStr.split(":");
+    const parts = String(timeStr).split(":");
     if (parts.length >= 2) {
       hours = parseInt(parts[0], 10) || 8;
       minutes = parseInt(parts[1], 10) || 0;
     }
   }
 
-  // target date at pickup time
-  const target = new Date(dateStr);
+  const target = new Date(String(dateStr).slice(0, 10) + "T00:00:00");
   target.setHours(hours, minutes, 0, 0);
 
   const diffMs = target.getTime() - now.getTime();
@@ -66,51 +78,63 @@ function computeCountdown(dateStr, timeStr) {
 }
 
 const QUICK_ACTIONS = [
-  { id: "schedule", label: "Schedule", icon: "calendar-clock-outline", color: "#1976D2", bg: "#E3F2FD", route: "/schedule", keywords: ["schedule", "pickup", "calendar", "time", "date", "trash"] },
-  { id: "post", label: "Submit Report", icon: "camera-plus-outline", color: "#2E7D32", bg: "#E8F8EE", route: "/post", keywords: ["report", "complaint", "issue", "dumping", "spill", "bin", "camera", "photo"] },
-  { id: "notifications", label: "Notifications", icon: "bell-ring-outline", color: "#F57F17", bg: "#FFF8E1", route: "/notifications", keywords: ["notification", "alert", "notice", "truck approaching"] },
-  { id: "feedback", label: "Feedback", icon: "message-text-outline", color: "#7B1FA2", bg: "#F3E5F5", route: "/feedback", keywords: ["feedback", "suggestion", "support", "community", "message"] },
-  { id: "reports_list", label: "All Reports", icon: "file-document-outline", color: "#455A64", bg: "#ECEFF1", route: "/report", keywords: ["view reports", "history", "resolved", "my reports"] },
-  { id: "profile", label: "Profile", icon: "account-outline", color: "#00796B", bg: "#E0F2F1", route: "/profile", keywords: ["profile", "account", "barangay", "contact", "settings"] },
-];
-
-const COLLECTION_ROUTES = [
-  { id: 1, label: "Route 1", truck: "KAL-101", sector: "Poblacion North", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 1}`) },
-  { id: 2, label: "Route 2", truck: "KAL-102", sector: "Central Poblacion", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 11}`) },
-  { id: 3, label: "Route 3", truck: "KAL-103", sector: "East Poblacion", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 21}`) },
-  { id: 4, label: "Route 4", truck: "KAL-104", sector: "South Poblacion", barangays: Array.from({ length: 10 }, (_, i) => `Barangay ${i + 31}`) },
+  {
+    id: "schedule",
+    label: "Schedule",
+    icon: "calendar-clock-outline",
+    color: "#1976D2",
+    bg: "#E3F2FD",
+    route: "/schedule",
+    keywords: ["schedule", "pickup", "calendar", "time", "date", "trash", "route"],
+  },
+  {
+    id: "compliance",
+    label: "Compliance",
+    icon: "leaf-circle-outline",
+    color: "#2E7D32",
+    bg: "#E8F8EE",
+    route: "/compliance",
+    keywords: ["compliance", "segregation", "guidelines", "biodegradable", "recyclable", "residual", "ordinance", "ra 9003"],
+  },
+  {
+    id: "post",
+    label: "Submit Report",
+    icon: "camera-plus-outline",
+    color: "#00796B",
+    bg: "#E0F2F1",
+    route: "/post",
+    keywords: ["report", "complaint", "issue", "dumping", "missed", "uncollected", "camera", "photo"],
+  },
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: "bell-ring-outline",
+    color: "#F57F17",
+    bg: "#FFF8E1",
+    route: "/notifications",
+    keywords: ["notification", "alert", "notice", "reminder", "advisory"],
+  },
+  {
+    id: "feedback",
+    label: "Feedback",
+    icon: "message-text-outline",
+    color: "#7B1FA2",
+    bg: "#F3E5F5",
+    route: "/feedback",
+    keywords: ["feedback", "suggestion", "support", "community", "message", "timing", "quality"],
+  },
 ];
 
 export default function Dashboard() {
   const router = useRouter();
-  const [userName, setUserName] = useState("Jane Doe");
-  const [userLocation, setUserLocation] = useState("Barangay 12, Cagayan de Oro");
-  const [barangayId, setBarangayId] = useState(12);
+  const [userName, setUserName] = useState("");
+  const [avatarUri, setAvatarUri] = useState(null);
+  const [userLocation, setUserLocation] = useState("");
+  const [barangayId, setBarangayId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [routesList, setRoutesList] = useState(COLLECTION_ROUTES);
-  const [selectedRouteId, setSelectedRouteId] = useState(1);
-
-  useEffect(() => {
-    getDssRoutes().then((routes) => {
-      if (routes && routes.length > 0) {
-        setRoutesList(
-          routes.map((r) => ({
-            id: r.route_number || r.id,
-            label: r.name || `Route ${r.route_number}`,
-            truck: r.default_truck_code || r.route_code,
-            sector: r.sector || "CDO Collection Sector",
-            barangays:
-              r.barangays && r.barangays.length > 0
-                ? r.barangays.map((b) => b.name)
-                : COLLECTION_ROUTES.find((d) => d.id === r.route_number)?.barangays || [],
-          }))
-        );
-      }
-    });
-  }, []);
 
   const [nextSchedule, setNextSchedule] = useState(null);
-  const [countdownText, setCountdownText] = useState("in 2 days");
+  const [countdownText, setCountdownText] = useState("Upcoming");
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [topBanner, setTopBanner] = useState({
@@ -120,79 +144,136 @@ export default function Dashboard() {
     type: "truck",
   });
 
-  const loadUserData = async () => {
+  const applyLocationString = useCallback((loc) => {
+    if (!loc) return;
+    let locStr = loc;
     try {
-      const name = await AsyncStorage.getItem("userName");
-      const loc = await AsyncStorage.getItem("userBarangay");
-      if (name) setUserName(name);
-      if (loc) {
-        setUserLocation(loc.includes("Cagayan") ? loc : `${loc}, Cagayan de Oro`);
-        const match = loc.match(/(\d+)/);
-        if (match) {
-          setBarangayId(match[1]);
+      const parsed = JSON.parse(loc);
+      if (parsed && typeof parsed === "object") {
+        locStr = safeString(parsed.name || parsed.id, loc);
+      }
+    } catch {}
+    const cleanLoc = safeString(locStr, "");
+    if (!cleanLoc) return;
+    setUserLocation(
+      cleanLoc.includes("Cagayan") ? cleanLoc : `${cleanLoc}, Cagayan de Oro`
+    );
+    const match = cleanLoc.match(/(\d+)/);
+    if (match) {
+      const parsedId = parseInt(match[1], 10);
+      if (parsedId > 0) setBarangayId(parsedId);
+    }
+  }, []);
+
+  const loadUserData = useCallback(async () => {
+    try {
+      const cached = await getCachedScopedProfile("resident");
+      if (cached) {
+        if (cached.name) setUserName(safeString(cached.name, ""));
+        setAvatarUri(cached.avatarUri ?? null);
+        if (cached.barangayId) setBarangayId(cached.barangayId);
+        if (cached.barangayName || cached.address) {
+          applyLocationString(cached.barangayName || cached.address);
+        }
+      } else {
+        const name = await AsyncStorage.getItem("userName");
+        const loc = await AsyncStorage.getItem("userBarangay");
+        if (name) setUserName(safeString(name, ""));
+        if (loc) applyLocationString(loc);
+        setAvatarUri(null);
+      }
+
+      const live = await fetchScopedProfile("resident");
+      if (live.success && live.snapshot) {
+        if (live.snapshot.name) setUserName(safeString(live.snapshot.name, ""));
+        setAvatarUri(live.snapshot.avatarUri ?? null);
+        if (live.snapshot.barangayId) {
+          setBarangayId(live.snapshot.barangayId);
+        }
+        if (live.snapshot.barangayName || live.snapshot.address) {
+          applyLocationString(live.snapshot.barangayName || live.snapshot.address);
         }
       }
     } catch (e) {
       console.error("Failed to load user info:", e);
     }
-  };
+  }, [applyLocationString]);
 
-  const loadScheduleData = useCallback(async (isSilent = false) => {
-    try {
-      if (!isSilent) setLoadingSchedule(true);
-      const res = await fetchNextSchedule(barangayId, userLocation);
-      if (res && res.success && res.schedule) {
-        setNextSchedule(res.schedule);
-        const cd = computeCountdown(res.schedule.date, res.schedule.pickup_time);
-        setCountdownText(cd);
-      } else {
+  const loadScheduleData = useCallback(
+    async (isSilent = false) => {
+      try {
+        if (!isSilent) setLoadingSchedule(true);
+        const res = await fetchNextSchedule(barangayId, userLocation);
+        if (res && res.success && res.schedule) {
+          setNextSchedule(res.schedule);
+          const dateVal = res.schedule.collection_date || res.schedule.date;
+          const timeVal = res.schedule.start_time || res.schedule.pickup_time;
+          setCountdownText(computeCountdown(dateVal, timeVal));
+        } else {
+          setNextSchedule(null);
+          setCountdownText("No schedule set");
+        }
+      } catch (e) {
+        console.warn("Could not fetch remote schedule:", e);
         setNextSchedule(null);
         setCountdownText("No schedule set");
+      } finally {
+        if (!isSilent) setLoadingSchedule(false);
+        setRefreshing(false);
       }
-    } catch (e) {
-      console.warn("Could not fetch remote schedule:", e);
-      setNextSchedule(null);
-      setCountdownText("No schedule set");
-    } finally {
-      if (!isSilent) setLoadingSchedule(false);
-      setRefreshing(false);
-    }
-  }, [barangayId, userLocation]);
+    },
+    [barangayId, userLocation]
+  );
 
-  useEffect(() => {
-    loadUserData();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadUserData();
+    }, [loadUserData])
+  );
 
   useEffect(() => {
     loadScheduleData();
   }, [loadScheduleData]);
 
-  // Periodic background check so web schedule changes update on mobile dashboard
-  useEffect(() => {
-    const timer = setInterval(() => {
-      loadScheduleData(true);
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [loadScheduleData]);
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setInterval(() => {
+        if (AppState.currentState === "active") {
+          loadScheduleData(true);
+        }
+      }, 45000);
+      return () => clearInterval(timer);
+    }, [loadScheduleData])
+  );
 
   useEffect(() => {
-    if (!nextSchedule?.date) return;
-    setCountdownText(computeCountdown(nextSchedule.date, nextSchedule.pickup_time));
+    const dateVal = nextSchedule?.collection_date || nextSchedule?.date;
+    const timeVal = nextSchedule?.start_time || nextSchedule?.pickup_time;
+    if (!dateVal) return;
+    setCountdownText(computeCountdown(dateVal, timeVal));
     const interval = setInterval(() => {
-      setCountdownText(computeCountdown(nextSchedule.date, nextSchedule.pickup_time));
+      setCountdownText(computeCountdown(dateVal, timeVal));
     }, 60000);
 
     return () => clearInterval(interval);
-  }, [nextSchedule?.date, nextSchedule?.pickup_time]);
+  }, [nextSchedule?.collection_date, nextSchedule?.date, nextSchedule?.start_time, nextSchedule?.pickup_time]);
 
   const onRefresh = () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {
-      // Haptics fallback
-    }
+    } catch {}
     setRefreshing(true);
     loadScheduleData();
+  };
+
+  const handlePressQuickAction = (actionItem) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+
+    if (actionItem.route) {
+      router.push(actionItem.route);
+    }
   };
 
   const displayedActions = searchQuery.trim()
@@ -205,18 +286,17 @@ export default function Dashboard() {
 
   const handleSearchSubmit = () => {
     if (displayedActions.length > 0) {
-      try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch {
-        // Haptics fallback
-      }
-      router.push(displayedActions[0].route);
+      handlePressQuickAction(displayedActions[0]);
     }
   };
 
-  // Format date display (e.g. "Friday, May 2, 2026")
-  const formattedCollectionDate = nextSchedule?.date
-    ? new Date(String(nextSchedule.date).slice(0, 10) + "T00:00:00").toLocaleDateString("en-US", {
+  const scheduleDateRaw = safeString(
+    nextSchedule?.collection_date || nextSchedule?.date,
+    ""
+  ).slice(0, 10);
+
+  const formattedCollectionDate = scheduleDateRaw
+    ? new Date(scheduleDateRaw + "T00:00:00").toLocaleDateString("en-US", {
         weekday: "long",
         month: "long",
         day: "numeric",
@@ -224,13 +304,41 @@ export default function Dashboard() {
       })
     : "No Upcoming Schedule";
 
-  const pickupTimeDisplay = nextSchedule?.pickup_time
-    ? nextSchedule.pickup_time.slice(0, 5)
+  const pickupTimeDisplay = nextSchedule?.start_time
+    ? safeString(nextSchedule.start_time).slice(0, 5)
+    : nextSchedule?.pickup_time
+    ? safeString(nextSchedule.pickup_time).slice(0, 5)
     : "Not Set";
 
+  const endTimeDisplay = nextSchedule?.end_time
+    ? safeString(nextSchedule.end_time).slice(0, 5)
+    : "";
+
+  const routeNameDisplay = safeString(
+    nextSchedule?.route_name || nextSchedule?.route?.name || nextSchedule?.route,
+    ""
+  );
+
+  const assignedTruckDisplay = nextSchedule?.assigned_truck
+    ? `${safeString(nextSchedule.assigned_truck.truck_number)} (${safeString(
+        nextSchedule.assigned_truck.plate_number
+      )})`
+    : "";
+
+  const scheduleStatusRaw = safeString(
+    nextSchedule?.collection_status || nextSchedule?.status,
+    "scheduled"
+  ).toLowerCase();
+
+  const scheduleStatusLabel =
+    scheduleStatusRaw === "in_progress"
+      ? "IN PROGRESS"
+      : scheduleStatusRaw === "completed"
+      ? "COMPLETED"
+      : "SCHEDULED";
+
   useEffect(() => {
-    // Only pop up the collection alert on the actual SET DATE
-    if (!nextSchedule?.date) {
+    if (!scheduleDateRaw) {
       setTopBanner((prev) => ({ ...prev, visible: false }));
       return;
     }
@@ -241,33 +349,30 @@ export default function Dashboard() {
     const day = String(now.getDate()).padStart(2, "0");
     const todayStr = `${year}-${month}-${day}`;
 
-    const scheduleDateStr = String(nextSchedule.date).slice(0, 10);
-    const isSetDate = scheduleDateStr === todayStr;
-
-    if (isSetDate) {
+    if (scheduleDateRaw === todayStr) {
       const timer = setTimeout(() => {
         setTopBanner({
           visible: true,
           title: "Garbage Collection Today",
-          message: `Scheduled pickup today at ${pickupTimeDisplay} for ${userLocation}. Please have your bins ready.`,
+          message: `Scheduled pickup today at ${pickupTimeDisplay} for ${userLocation}. Please have your segregated bins ready.`,
           type: "truck",
         });
 
-        // Also fire native system push notification into notification tray
-        import("../services/pushNotification").then(({ triggerLocalNotification }) => {
-          triggerLocalNotification(
-            "Garbage Collection Today",
-            `Scheduled pickup today at ${pickupTimeDisplay} for ${userLocation}. Please have your bins ready.`
-          );
-        }).catch(() => {});
+        import("../services/pushNotification")
+          .then(({ triggerLocalNotification }) => {
+            triggerLocalNotification(
+              "Garbage Collection Today",
+              `Scheduled pickup today at ${pickupTimeDisplay} for ${userLocation}. Please have your segregated bins ready.`
+            );
+          })
+          .catch(() => {});
       }, 1200);
 
       return () => clearTimeout(timer);
     } else {
-      // Do not pop up if today is not the set date
       setTopBanner((prev) => ({ ...prev, visible: false }));
     }
-  }, [nextSchedule?.date, pickupTimeDisplay, userLocation]);
+  }, [scheduleDateRaw, pickupTimeDisplay, userLocation]);
 
   return (
     <View style={styles.container}>
@@ -282,10 +387,8 @@ export default function Dashboard() {
 
       {/* 1. TOP BRAND & GREETING HEADER */}
       <View style={styles.topHeader}>
-        {/* Left: Brand Logo Lockup */}
         <KatokLogo variant="header" showTagline={false} />
 
-        {/* Right: Notifications & Profile Trigger */}
         <View style={styles.headerRightActions}>
           <TouchableOpacity
             style={styles.bellButton}
@@ -301,7 +404,12 @@ export default function Dashboard() {
             activeOpacity={0.8}
             onPress={() => router.push("/profile")}
           >
-            <MaterialCommunityIcons name="account" size={22} color="#2E7D32" />
+            <InitialsAvatar
+              name={userName}
+              avatarUri={avatarUri}
+              size={38}
+              style={{ borderRadius: 19 }}
+            />
           </TouchableOpacity>
         </View>
       </View>
@@ -327,7 +435,7 @@ export default function Dashboard() {
           <MaterialCommunityIcons name="magnify" size={20} color="#7A8D78" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search schedules, guides, or alerts..."
+            placeholder="Search schedules, reports, notifications, or feedback..."
             placeholderTextColor="#9AA998"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -344,66 +452,90 @@ export default function Dashboard() {
           )}
         </View>
 
-        {/* 4. MAIN HERO CARD: NEXT COLLECTION WITH LIVE DB COUNTDOWN */}
+        {/* 4. MAIN HERO CARD: NEXT COLLECTION WITH SCHEDULED WINDOW */}
         <TouchableOpacity
-          style={styles.heroCardContainer}
-          activeOpacity={0.92}
+          style={styles.heroCard}
+          activeOpacity={0.9}
           onPress={() => router.push("/schedule")}
         >
-          <LinearGradient
-            colors={["#1B431D", "#235B26", "#2E7D32"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroGradient}
-          >
-            {/* Top Status Pill Bar */}
-            <View style={styles.heroTopRow}>
-              <View style={styles.heroLivePill}>
-                <View style={styles.livePulseDot} />
-                <Text style={styles.heroLiveText}>CLENRO DISPATCH</Text>
-              </View>
-              <View style={styles.countdownBadge}>
-                <MaterialCommunityIcons name="clock-outline" size={12} color="#1B5E20" />
-                <Text style={styles.countdownText}>{countdownText}</Text>
-              </View>
-            </View>
-
-            {/* Mid Main Content */}
-            <View style={styles.heroMiddleRow}>
-              <View style={styles.heroTextContent}>
-                <Text style={styles.heroScheduleHeader}>Next Scheduled Run</Text>
-                <Text style={styles.heroMainDate}>{formattedCollectionDate}</Text>
-                <View style={styles.pickupTimeRow}>
-                  <MaterialCommunityIcons name="truck-clock" size={15} color="#A5D6A7" />
-                  <Text style={styles.pickupTimeText}>
-                    {nextSchedule?.pickup_time
-                      ? `Starts at ${pickupTimeDisplay} • Curbside placement`
-                      : "Tap to view city collection calendar"}
-                  </Text>
+          <View style={styles.heroCardLeft}>
+            <View style={styles.heroCardHeaderRow}>
+              <Text style={styles.heroTitle}>Next Collection</Text>
+              {loadingSchedule && <ActivityIndicator size="small" color="#2E7D32" />}
+              {nextSchedule && (
+                <View style={styles.statusPill}>
+                  <View style={styles.statusDot} />
+                  <Text style={styles.statusPillText}>{scheduleStatusLabel}</Text>
                 </View>
-              </View>
-
-              <View style={styles.heroTruckBox}>
-                <Image
-                  source={require("../assets/images/compactor_truck.png")}
-                  style={styles.heroTruckImage}
-                  resizeMode="contain"
-                />
-              </View>
+              )}
             </View>
 
-            {/* Hero Footer Action Bar */}
-            <View style={styles.heroFooterBar}>
-              <Text style={styles.heroFooterActionText}>View Pickup Timetable &amp; Reminders</Text>
-              <MaterialCommunityIcons name="arrow-right-circle" size={18} color="#C8E6C9" />
+            <Text style={styles.heroMainDate}>{formattedCollectionDate}</Text>
+
+            <View style={styles.countdownBadge}>
+              <MaterialCommunityIcons name="clock-outline" size={13} color="#1E5E22" />
+              <Text style={styles.countdownText}>{countdownText}</Text>
             </View>
-          </LinearGradient>
+
+            <Text style={styles.heroSubDetail}>
+              {nextSchedule?.start_time_formatted || nextSchedule?.pickup_time || nextSchedule?.start_time
+                ? `Start: ${safeString(nextSchedule?.start_time_formatted || pickupTimeDisplay)} • Est. Arrival: ${safeString(
+                    nextSchedule?.estimated_arrival_formatted || endTimeDisplay || "12:00 PM"
+                  )}`
+                : "Tap to view barangay collection calendar"}
+            </Text>
+
+            {(routeNameDisplay || assignedTruckDisplay) ? (
+              <View style={styles.heroRouteMeta}>
+                {nextSchedule?.start_location && nextSchedule?.end_location ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="routes" size={13} color="#2E7D32" />
+                    <Text style={styles.heroRouteText} numberOfLines={1}>
+                      {`${safeString(nextSchedule.start_location)} → ${safeString(nextSchedule.end_location)}`}
+                    </Text>
+                  </View>
+                ) : null}
+                {nextSchedule?.estimated_duration ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="timer-outline" size={13} color="#E65100" />
+                    <Text style={styles.heroRouteText} numberOfLines={1}>
+                      Est. Travel Time: {safeString(nextSchedule.estimated_duration)}
+                    </Text>
+                  </View>
+                ) : null}
+                {routeNameDisplay ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="map-marker-path" size={13} color="#2E7D32" />
+                    <Text style={styles.heroRouteText} numberOfLines={1}>
+                      {routeNameDisplay}
+                    </Text>
+                  </View>
+                ) : null}
+                {assignedTruckDisplay ? (
+                  <View style={styles.heroRouteRow}>
+                    <MaterialCommunityIcons name="truck-check-outline" size={13} color="#1976D2" />
+                    <Text style={styles.heroTruckText} numberOfLines={1}>
+                      Assigned Unit: {assignedTruckDisplay}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.heroCardRight}>
+            <Image
+              source={require("../assets/images/compactor_truck.png")}
+              style={styles.heroTruckImage}
+              resizeMode="contain"
+            />
+          </View>
         </TouchableOpacity>
 
-        {/* 5. QUICK ACTIONS GRID (Resident Services) */}
+        {/* 5. QUICK ACTIONS GRID (Schedule, Submit Report, Notifications, Feedback) */}
         <View style={styles.quickActionsHeaderRow}>
           <Text style={styles.sectionTitle}>
-            {searchQuery.trim() ? `Search Results (${displayedActions.length})` : "Resident Services"}
+            {searchQuery.trim() ? `Search Results (${displayedActions.length})` : "Quick Actions"}
           </Text>
           {searchQuery.trim().length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery("")}>
@@ -418,147 +550,21 @@ export default function Dashboard() {
               key={action.id}
               style={styles.actionGridCard}
               activeOpacity={0.85}
-              onPress={() => router.push(action.route)}
+              onPress={() => handlePressQuickAction(action)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: action.bg }]}>
-                <MaterialCommunityIcons name={action.icon} size={26} color={action.color} />
+                <MaterialCommunityIcons name={action.icon} size={25} color={action.color} />
               </View>
-              <Text style={styles.actionLabel}>{action.label}</Text>
+              <Text style={styles.actionLabel} numberOfLines={2}>
+                {action.label}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
-
-        {/* 5b. COLLECTION ROUTES (ROUTES 1, 2, 3, 4 & BARANGAYS) */}
-        <View style={styles.ecoGuideCard}>
-          <View style={styles.ecoGuideHeader}>
-            <MaterialCommunityIcons name="routes" size={18} color="#2E7D32" />
-            <Text style={styles.ecoGuideTitle}>Collection Routes (Routes 1, 2, 3)</Text>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeTabsRow}>
-            {routesList.map((r) => {
-              const active = selectedRouteId === r.id;
-              return (
-                <TouchableOpacity
-                  key={r.id}
-                  style={[styles.routePill, active && styles.routePillActive]}
-                  onPress={() => setSelectedRouteId(r.id)}
-                >
-                  <Text style={[styles.routePillText, active && styles.routePillTextActive]}>
-                    {r.label} ({r.truck})
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-          {(() => {
-            const activeRoute = routesList.find((r) => r.id === selectedRouteId) || routesList[0];
-            return (
-              <View style={styles.routeBrgyWrap}>
-                <Text style={styles.routeSectorLabel}>
-                  {activeRoute.label} • {activeRoute.sector}
-                </Text>
-                <View style={styles.routeBrgyChips}>
-                  {activeRoute.barangays.map((bName) => (
-                    <View key={bName} style={styles.routeBrgyChip}>
-                      <Text style={styles.routeBrgyChipText}>{bName}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            );
-          })()}
-        </View>
-
-        {/* 6. DAILY SEGREGATION AT SOURCE GUIDE */}
-        <View style={styles.ecoGuideCard}>
-          <View style={styles.ecoGuideHeader}>
-            <MaterialCommunityIcons name="leaf" size={18} color="#2E7D32" />
-            <Text style={styles.ecoGuideTitle}>Segregation at Source Guide</Text>
-          </View>
-          <View style={styles.ecoColumnsRow}>
-            {/* Column 1: Biodegradable */}
-            <View style={[styles.ecoColumn, { backgroundColor: "#E8F8EE", borderColor: "#C8E6C9" }]}>
-              <View style={styles.ecoColHeader}>
-                <MaterialCommunityIcons name="sprout" size={16} color="#2E7D32" />
-                <Text style={[styles.ecoColTitle, { color: "#2E7D32" }]}>Biodegradable</Text>
-              </View>
-              <Text style={styles.ecoColItems}>• Food scraps &amp; peels{"\n"}• Leaves &amp; yard clippings{"\n"}• Organic coffee grounds</Text>
-            </View>
-
-            {/* Column 2: Residual / Dry */}
-            <View style={[styles.ecoColumn, { backgroundColor: "#E3F2FD", borderColor: "#BBDEFB" }]}>
-              <View style={styles.ecoColHeader}>
-                <MaterialCommunityIcons name="recycle" size={16} color="#1976D2" />
-                <Text style={[styles.ecoColTitle, { color: "#1976D2" }]}>Residual / Dry</Text>
-              </View>
-              <Text style={styles.ecoColItems}>• Clean plastics &amp; cartons{"\n"}• Cans &amp; bottles{"\n"}• Dry packaging bags</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 7. NEIGHBORHOOD CLEANLINESS STATUS */}
-        <View style={styles.cleanlinessCard}>
-          <View style={styles.cleanlinessHeader}>
-            <MaterialCommunityIcons name="shield-check" size={20} color="#2E7D32" />
-            <Text style={styles.cleanlinessTitle}>Sector Cleanliness Overview</Text>
-          </View>
-          <View style={styles.statsSummaryRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statVal}>96%</Text>
-              <Text style={styles.statLabel}>Clean Rating</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={[styles.statVal, { color: "#1976D2" }]}>Active</Text>
-              <Text style={styles.statLabel}>Fleet Operations</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={[styles.statVal, { color: "#F57F17" }]}>&lt; 24h</Text>
-              <Text style={styles.statLabel}>Response Avg</Text>
-            </View>
-          </View>
-        </View>
       </ScrollView>
 
-      {/* 6. BOTTOM NAVIGATION BAR */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => {}}
-        >
-          <MaterialCommunityIcons name="home" size={24} color="#2E7D32" />
-          <Text style={[styles.navItemText, styles.navItemTextActive]}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/report")}
-        >
-          <MaterialCommunityIcons name="file-document-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Reports</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/schedule")}
-        >
-          <MaterialCommunityIcons name="calendar-month-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Schedule</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/profile")}
-        >
-          <MaterialCommunityIcons name="account-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Profile</Text>
-        </TouchableOpacity>
-      </View>
+      {/* 6. 4-TAB RESIDENT BOTTOM HOTBAR (Home, Schedule, Reports, Profile) */}
+      <ResidentHotbar activeTab="home" />
     </View>
   );
 }
@@ -573,7 +579,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#EEF5ED",
@@ -603,9 +609,9 @@ const styles = StyleSheet.create({
     borderColor: "#C5E6CE",
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingTop: 16,
-    paddingBottom: 30,
+    paddingBottom: 95,
   },
   greetingBar: {
     marginBottom: 14,
@@ -640,141 +646,139 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     marginLeft: 8,
-    fontSize: 14,
+    fontSize: 13.5,
     color: "#1E331B",
   },
 
-  // HERO CARD: NEXT COLLECTION (LUSH GRADIENT)
-  heroCardContainer: {
-    borderRadius: 22,
-    overflow: "hidden",
-    shadowColor: "#1B431D",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    elevation: 6,
-    marginBottom: 22,
-  },
-  heroGradient: {
+  // HERO CARD: NEXT COLLECTION
+  heroCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
     paddingVertical: 18,
     paddingHorizontal: 18,
-    borderRadius: 22,
-  },
-  heroTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  heroLivePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 6,
-  },
-  livePulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: "#69F0AE",
-  },
-  heroLiveText: {
-    fontSize: 9.5,
-    fontWeight: "900",
-    color: "#E8F5E9",
-    letterSpacing: 0.6,
-  },
-  countdownBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#E8F8EE",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
-  },
-  countdownText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#1B5E20",
-  },
-  heroMiddleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    borderWidth: 1.5,
+    borderColor: "#D3EBD0",
+    shadowColor: "#2E7D32",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+    marginBottom: 20,
   },
-  heroTextContent: {
+  heroCardLeft: {
     flex: 1,
-    paddingRight: 8,
+    marginRight: 10,
   },
-  heroScheduleHeader: {
-    fontSize: 11,
+  heroCardHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  heroTitle: {
+    fontSize: 12.5,
     fontWeight: "700",
-    color: "#C8E6C9",
+    color: "#5C7858",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   heroMainDate: {
     fontSize: isSmall ? 17 : 19,
     fontWeight: "900",
-    color: "#FFFFFF",
-    marginTop: 3,
-    marginBottom: 4,
+    color: "#1E331B",
+    marginBottom: 8,
   },
-  pickupTimeRow: {
+  countdownBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: "#E4F7E3",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginBottom: 6,
+  },
+  countdownText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#1E5E22",
+    marginLeft: 4,
+  },
+  heroSubDetail: {
+    fontSize: 12,
+    color: "#728F6E",
+    fontWeight: "600",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#E8F8EE",
+    borderColor: "#B7DFB9",
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    gap: 4,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#2E7D32",
+  },
+  statusPillText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: "#1E5E22",
+    letterSpacing: 0.4,
+  },
+  heroRouteMeta: {
+    marginTop: 6,
+    gap: 3,
+  },
+  heroRouteRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    marginTop: 2,
   },
-  pickupTimeText: {
+  heroRouteText: {
     fontSize: 11.5,
-    color: "#E8F5E9",
-    fontWeight: "500",
+    fontWeight: "700",
+    color: "#1E5E22",
     flex: 1,
   },
-  heroTruckBox: {
-    width: 95,
-    height: 65,
+  heroTruckText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#1565C0",
+    flex: 1,
+  },
+  heroCardRight: {
     justifyContent: "center",
     alignItems: "center",
   },
   heroTruckImage: {
-    width: 95,
-    height: 62,
-  },
-  heroFooterBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.18)",
-  },
-  heroFooterActionText: {
-    fontSize: 11.5,
-    fontWeight: "700",
-    color: "#E8F5E9",
+    width: 88,
+    height: 58,
   },
 
-  // SECTION & ACTIONS GRID (3x2 RESPONSIVE CARDS)
+  // QUICK ACTIONS GRID (3x2 SYMMETRICAL)
   quickActionsHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 14,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "800",
     color: "#1E331B",
   },
   clearSearchLink: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: "700",
     color: "#2E7D32",
   },
@@ -782,218 +786,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    marginBottom: 10,
+    rowGap: 14,
+    marginBottom: 20,
   },
   actionGridCard: {
-    width: (SCREEN_WIDTH - 60) / 3,
+    width: "31%",
+    minWidth: 88,
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    paddingVertical: 14,
-    paddingHorizontal: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#EEF4EC",
-    marginBottom: 12,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
   },
   actionIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: "#F0F5EE",
   },
   actionLabel: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     fontWeight: "700",
-    color: "#1E331B",
+    color: "#2C3E2A",
     textAlign: "center",
-  },
-
-  // 6. DAILY ECO SEGREGATION GUIDE
-  ecoGuideCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#EDF4EC",
-    marginBottom: 16,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-  },
-  ecoGuideHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 12,
-  },
-  ecoGuideTitle: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#1E331B",
-  },
-  ecoColumnsRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  ecoColumn: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  ecoColHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginBottom: 6,
-  },
-  ecoColTitle: {
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  ecoColItems: {
-    fontSize: 10.5,
-    color: "#3F563E",
-    lineHeight: 16,
-    fontWeight: "500",
-  },
-
-  // 7. NEIGHBORHOOD CLEANLINESS STATUS
-  cleanlinessCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#EDF4EC",
-    marginBottom: 20,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-  },
-  cleanlinessHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 12,
-  },
-  cleanlinessTitle: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#1E331B",
-  },
-  statsSummaryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-  },
-  statBox: {
-    alignItems: "center",
-  },
-  statVal: {
-    fontSize: 15,
-    fontWeight: "900",
-    color: "#2E7D32",
-  },
-  statLabel: {
-    fontSize: 10.5,
-    color: "#7A8D78",
-    marginTop: 2,
-    fontWeight: "600",
-  },
-  statDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: "#EEF5ED",
-  },
-
-  // BOTTOM NAVIGATION
-  bottomNav: {
-    height: 62,
-    backgroundColor: "#FFFFFF",
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    borderTopWidth: 1,
-    borderTopColor: "#EEF5ED",
-    paddingBottom: 4,
-  },
-  navItem: {
-    alignItems: "center",
-    justifyContent: "center",
-    flex: 1,
-  },
-  navItemText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#7A8D78",
-    marginTop: 2,
-  },
-  navItemTextActive: {
-    color: "#2E7D32",
-    fontWeight: "800",
-  },
-  routeTabsRow: {
-    gap: 8,
-    marginBottom: 10,
-  },
-  routePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: "#F1F7F0",
-    borderWidth: 1,
-    borderColor: "#D8E5D7",
-  },
-  routePillActive: {
-    backgroundColor: "#2E7D32",
-    borderColor: "#2E7D32",
-  },
-  routePillText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#2E7D32",
-  },
-  routePillTextActive: {
-    color: "#FFFFFF",
-  },
-  routeBrgyWrap: {
-    backgroundColor: "#F8FBF7",
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: "#E5ECE4",
-  },
-  routeSectorLabel: {
-    fontSize: 11.5,
-    fontWeight: "800",
-    color: "#1E331B",
-    marginBottom: 8,
-  },
-  routeBrgyChips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  routeBrgyChip: {
-    backgroundColor: "#E8F5E9",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  routeBrgyChipText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#1E5E22",
+    lineHeight: 13.5,
   },
 });

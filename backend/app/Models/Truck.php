@@ -18,71 +18,153 @@ class Truck extends Model
         'driver_id',
         'contractor_id',
         'truck_type',
-        'size',
+        'capacity',
         'capacity_tons',
+        'current_load_tons',
+        'breakdown_count_90d',
+        'last_maintenance_date',
+        'crew_size',
+        'operating_zone',
+        'current_location',
+        'current_location_source',
+        'location_updated_at',
+        'last_collection_total_tons',
+        'last_collection_completed_at',
         'status',
-        'maintenance_status',
-        'is_clenro_owned',
-        'is_active',
-        'breakdown_count',
-        'notes',
     ];
 
     protected $casts = [
-        'capacity_tons' => 'decimal:2',
-        'is_clenro_owned' => 'boolean',
-        'is_active' => 'boolean',
-        'breakdown_count' => 'integer',
+        'location_updated_at' => 'datetime',
+        'last_collection_completed_at' => 'datetime',
+        'last_maintenance_date' => 'date:Y-m-d',
+        'last_collection_total_tons' => 'float',
+        'capacity_tons' => 'float',
+        'current_load_tons' => 'float',
+        'breakdown_count_90d' => 'integer',
+        'crew_size' => 'integer',
     ];
 
-    public static function generateQrCode(string $truckNumber, string $plateNumber): string
+    public static function resolveVehicleTypeMaxCapacity(?string $truckType, ?string $capacityText = null, mixed $explicitTons = null): float
     {
-        $cleanPlate = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $plateNumber));
-        return 'TRUCK-' . $cleanPlate . '-' . strtoupper(substr(md5($truckNumber . '|' . $plateNumber . '|' . uniqid('', true)), 0, 6));
+        $type = strtolower(trim((string) ($truckType ?? '')));
+        if ($type !== '') {
+            if (str_contains($type, '16t') || str_contains($type, '16 tons') || str_contains($type, '10–12') || str_contains($type, '10-12')) {
+                return 16.00;
+            }
+            if (str_contains($type, 'rear-loader') || str_contains($type, 'rear loader')) {
+                return 6.50;
+            }
+            if (str_contains($type, 'mini dump') || str_contains($type, 'mini-dump')) {
+                return 3.00;
+            }
+            if (str_contains($type, 'dump truck') && !str_contains($type, 'open dump')) {
+                return 5.00;
+            }
+            if (str_contains($type, 'compactor')) {
+                return 6.50;
+            }
+        }
+        return self::parseCapacityTons($capacityText, $truckType, $explicitTons);
     }
 
+    public static function parseCapacityTons(?string $capacityText, ?string $truckType = null, mixed $explicitTons = null): float
+    {
+        if ($explicitTons !== null && $explicitTons !== '' && is_numeric($explicitTons) && (float) $explicitTons > 0) {
+            return round((float) $explicitTons, 2);
+        }
+        $text = strtolower((string) ($capacityText ?? ''));
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(?:mt|tons?|t\b)/i', $text, $m)) {
+            return round((float) $m[1], 2);
+        }
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(?:m3|m³|cu\.?m)/i', $text, $m)) {
+            return round(((float) $m[1]) * 0.5, 2);
+        }
+        $type = strtolower((string) ($truckType ?? ''));
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(?:mt|tons?|t\b)/i', $type, $m)) {
+            return round((float) $m[1], 2);
+        }
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(?:m3|m³|cu\.?m)/i', $type, $m)) {
+            return round(((float) $m[1]) * 0.5, 2);
+        }
+        if (str_contains($type, 'tricycle') || str_contains($type, 'trike') || str_contains($type, 'pedicab')) {
+            return 0.80;
+        }
+        if (str_contains($type, 'mini')) {
+            return 3.00;
+        }
+        if (str_contains($type, 'open dump')) {
+            return 20.00;
+        }
+        if (str_contains($type, 'arm-roll')) {
+            return 7.50;
+        }
+        if (str_contains($type, 'dump')) {
+            return 5.00;
+        }
+        return 6.50;
+    }
+
+    /**
+     * Truck driver.
+     *
+     * trucks.driver_id -> users.id
+     */
     public function driver(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'driver_id', 'id');
+        return $this->belongsTo(
+            User::class,
+            'driver_id',
+            'id'
+        );
     }
 
+    /**
+     * Truck contractor.
+     *
+     * trucks.contractor_id -> contractors.id
+     */
     public function contractor(): BelongsTo
     {
-        return $this->belongsTo(Contractor::class, 'contractor_id', 'id');
+        return $this->belongsTo(
+            Contractor::class,
+            'contractor_id',
+            'id'
+        );
     }
 
+    /**
+     * GPS/location history for this truck.
+     */
     public function locations(): HasMany
     {
-        return $this->hasMany(TruckLocation::class, 'truck_id', 'id');
+        return $this->hasMany(
+            TruckLocation::class,
+            'truck_id',
+            'id'
+        );
     }
 
+    /**
+     * Collection routes assigned to this truck.
+     */
     public function collectionRoutes(): HasMany
     {
-        return $this->hasMany(CollectionRoute::class, 'truck_id', 'id');
+        return $this->hasMany(
+            CollectionRoute::class,
+            'truck_id',
+            'id'
+        );
     }
 
-    public function maintenanceRecords(): HasMany
+    /**
+     * Disposal / waste collection logs recorded by this truck.
+     */
+    public function collectionLogs(): HasMany
     {
-        return $this->hasMany(VehicleMaintenanceRecord::class, 'truck_id', 'id');
-    }
-
-    public function trips(): HasMany
-    {
-        return $this->hasMany(CollectionTrip::class, 'truck_id', 'id');
-    }
-
-    public function incidents(): HasMany
-    {
-        return $this->hasMany(TripIncident::class, 'truck_id', 'id');
-    }
-
-    public function capacityLogs(): HasMany
-    {
-        return $this->hasMany(TripCapacityLog::class, 'truck_id', 'id');
-    }
-
-    public function disposalRecords(): HasMany
-    {
-        return $this->hasMany(DisposalRecord::class, 'truck_id', 'id');
+        return $this->hasMany(
+            CollectionLog::class,
+            'truck_id',
+            'id'
+        );
     }
 }

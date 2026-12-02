@@ -15,47 +15,14 @@ import {
 import InitialsAvatar from "../components/InitialsAvatar";
 import KatokLogo from "../components/KatokLogo";
 import ReportEvidenceImage from "../components/ReportEvidenceImage";
+import ResidentHotbar from "../components/ResidentHotbar";
 import { resolveMediaUrl } from "../services/api";
 import { fetchReports } from "../services/resident";
-
-const fallbackReports = [
-  {
-    id: "1",
-    name: "Jane Doe",
-    location: "Barangay 4 Public Market",
-    time: "1 hour ago",
-    status: "In Progress",
-    text: "Uncollected commercial waste pile accumulating near vendor fruit stalls. Needs immediate compactor pickup.",
-    imageUrl: "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80",
-    avatar: null,
-    category: "Uncollected Waste",
-  },
-  {
-    id: "2",
-    name: "John Doe",
-    location: "Zone 2 Residential Area",
-    time: "2 days ago",
-    status: "Resolved",
-    text: "Missed scheduled garbage collection on Wednesday morning. Driver arrived and completed clearing yesterday.",
-    avatar: null,
-    category: "Missed Pickup",
-  },
-  {
-    id: "3",
-    name: "Maria Santos",
-    location: "Barangay 1 Poblacion",
-    time: "4 days ago",
-    status: "Resolved",
-    text: "Damaged municipal waste bin replaced with a new segregated container.",
-    avatar: null,
-    category: "Damaged Bin",
-  },
-];
 
 export default function Report() {
   const router = useRouter();
   const [filter, setFilter] = useState("all");
-  const [reports, setReports] = useState(fallbackReports);
+  const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedReport, setSelectedReport] = useState(null);
@@ -63,35 +30,36 @@ export default function Report() {
 
   const loadReports = useCallback(async () => {
     try {
-      const res = await fetchReports({ status: filter === "all" ? undefined : filter });
+      const res = await fetchReports();
       if (res && res.success && Array.isArray(res.reports)) {
-        if (res.reports.length > 0) {
-          const formatted = res.reports.map((r) => ({
-            id: String(r.id),
-            name: r.user?.name || "Resident",
-            location: r.barangay?.name || r.location || "Cagayan de Oro",
-            time: r.created_at ? new Date(r.created_at).toLocaleDateString() : "Recent",
-            status: r.status === "completed" || r.status === "resolved" ? "Resolved" : "In Progress",
-            text: r.description || r.title || "Waste issue reported",
-            imageUrl: resolveMediaUrl(r.image_url || r.image),
-            avatar: resolveMediaUrl(r.user?.avatar_url || r.user?.avatar || null),
-            category: r.category || "Waste Report",
-          }));
-          setReports(formatted);
-        } else {
-          setReports([]);
-        }
+        const formatted = res.reports.map((r) => ({
+          id: String(r.id),
+          name: r.user?.name || "Resident",
+          location: r.barangay?.name || r.location || "Unspecified Barangay",
+          time: r.created_at ? new Date(r.created_at).toLocaleDateString() : "",
+          status:
+            r.status === "completed" || r.status === "resolved"
+              ? "Resolved"
+              : r.status === "rejected"
+              ? "Rejected"
+              : "In Progress",
+          text: r.description || r.title || "",
+          imageUrl: resolveMediaUrl(r.image_url || r.image),
+          avatar: resolveMediaUrl(r.user?.avatar_url || r.user?.avatar || null),
+          category: r.category || "Waste Report",
+        }));
+        setReports(formatted);
       } else {
-        setReports(fallbackReports);
+        setReports([]);
       }
     } catch (e) {
-      console.warn("Could not load backend reports, showing fallbacks:", e);
-      setReports(fallbackReports);
+      console.warn("Could not load backend reports:", e);
+      setReports([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filter]);
+  }, []);
 
   useEffect(() => {
     loadReports();
@@ -212,7 +180,7 @@ export default function Report() {
             </Text>
             <TouchableOpacity
               style={styles.emptyActionButton}
-              onPress={() => router.push("/add-report")}
+              onPress={() => router.push("/post")}
               activeOpacity={0.85}
             >
               <MaterialCommunityIcons name="plus-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
@@ -245,13 +213,21 @@ export default function Report() {
                 <View
                   style={[
                     styles.statusBadge,
-                    report.status === "Resolved" ? styles.resolvedBadge : styles.inProgressBadge,
+                    report.status === "Resolved"
+                      ? styles.resolvedBadge
+                      : report.status === "Rejected"
+                      ? styles.rejectedBadge
+                      : styles.inProgressBadge,
                   ]}
                 >
                   <Text
                     style={[
                       styles.statusBadgeText,
-                      report.status === "Resolved" ? styles.resolvedBadgeText : styles.inProgressBadgeText,
+                      report.status === "Resolved"
+                        ? styles.resolvedBadgeText
+                        : report.status === "Rejected"
+                        ? styles.rejectedBadgeText
+                        : styles.inProgressBadgeText,
                     ]}
                   >
                     {report.status}
@@ -326,13 +302,21 @@ export default function Report() {
                 <View
                   style={[
                     styles.statusBadge,
-                    selectedReport?.status === "Resolved" ? styles.resolvedBadge : styles.inProgressBadge,
+                    selectedReport?.status === "Resolved"
+                      ? styles.resolvedBadge
+                      : selectedReport?.status === "Rejected"
+                      ? styles.rejectedBadge
+                      : styles.inProgressBadge,
                   ]}
                 >
                   <Text
                     style={[
                       styles.statusBadgeText,
-                      selectedReport?.status === "Resolved" ? styles.resolvedBadgeText : styles.inProgressBadgeText,
+                      selectedReport?.status === "Resolved"
+                        ? styles.resolvedBadgeText
+                        : selectedReport?.status === "Rejected"
+                        ? styles.rejectedBadgeText
+                        : styles.inProgressBadgeText,
                     ]}
                   >
                     {selectedReport?.status}
@@ -398,43 +382,7 @@ export default function Report() {
       </Modal>
 
       {/* 8. BOTTOM NAVIGATION BAR */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/dashboard")}
-        >
-          <MaterialCommunityIcons name="home-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => {}}
-        >
-          <MaterialCommunityIcons name="file-document" size={24} color="#2E7D32" />
-          <Text style={[styles.navItemText, styles.navItemTextActive]}>Reports</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/schedule")}
-        >
-          <MaterialCommunityIcons name="calendar-month-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Schedule</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.8}
-          onPress={() => router.push("/profile")}
-        >
-          <MaterialCommunityIcons name="account-outline" size={24} color="#7A8D78" />
-          <Text style={styles.navItemText}>Profile</Text>
-        </TouchableOpacity>
-      </View>
+      <ResidentHotbar activeTab="reports" />
     </View>
   );
 }
@@ -677,6 +625,14 @@ const styles = StyleSheet.create({
   },
   resolvedBadgeText: {
     color: "#2E7D32",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  rejectedBadge: {
+    backgroundColor: "#FFEBEE",
+  },
+  rejectedBadgeText: {
+    color: "#C62828",
     fontSize: 11,
     fontWeight: "800",
   },

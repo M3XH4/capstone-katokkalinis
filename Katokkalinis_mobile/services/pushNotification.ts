@@ -1,10 +1,29 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { isRunningInExpoGo } from "expo";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Haptics from "expo-haptics";
-import { Platform } from "react-native";
-import { apiRequest } from "./api";
+import { AppState, Platform } from "react-native";
+import { apiRequest, getStoredAuthToken } from "./api";
 
 const PUSH_TOKEN_KEY = "@device_push_token";
 const LAST_SEEN_BROADCAST_KEY = "@last_seen_broadcast_id";
+
+/**
+ * Returns true when running inside Expo Go, where `expo-notifications` remote
+ * Android push functionality was removed in SDK 53+ and importing the module
+ * emits an ERROR and WARN banner on startup.
+ */
+function isExpoGoRuntime(): boolean {
+  try {
+    if (typeof isRunningInExpoGo === "function" && isRunningInExpoGo()) {
+      return true;
+    }
+  } catch {}
+  return (
+    Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+    Constants.appOwnership === "expo"
+  );
+}
 
 type NotificationCallback = (notification: {
   id: string | number;
@@ -21,29 +40,37 @@ let activeListeners: Set<NotificationCallback> = new Set();
  */
 export async function registerDevicePushToken(
   role?: string,
-  barangayId?: number | null
+  barangayId?: number | null,
+  explicitAuthToken?: string | null
 ): Promise<string | null> {
   try {
+    const authToken = explicitAuthToken?.trim() || (await getStoredAuthToken());
+    if (!authToken) {
+      return null;
+    }
+
     let token: string | null = null;
 
-    // Optional dynamic check for native notification permissions/token without static bundling crash
-    try {
-      // @ts-ignore
-      const Notifications = await import("expo-notifications").catch(() => null);
-      if (Notifications && typeof Notifications.getPermissionsAsync === "function") {
-        const { status: existingStatus } = await Notifications.getPermissionsAsync();
-        let finalStatus = existingStatus;
-        if (existingStatus !== "granted" && typeof Notifications.requestPermissionsAsync === "function") {
-          const { status } = await Notifications.requestPermissionsAsync();
-          finalStatus = status;
+    // Only load expo-notifications in native development/production builds.
+    // Importing expo-notifications inside Expo Go (SDK 53+) logs an Android push ERROR & WARN.
+    if (Platform.OS !== "web" && !isExpoGoRuntime()) {
+      try {
+        const Notifications = await import("expo-notifications").catch(() => null);
+        if (Notifications && typeof Notifications.getPermissionsAsync === "function") {
+          const { status: existingStatus } = await Notifications.getPermissionsAsync();
+          let finalStatus = existingStatus;
+          if (existingStatus !== "granted" && typeof Notifications.requestPermissionsAsync === "function") {
+            const { status } = await Notifications.requestPermissionsAsync();
+            finalStatus = status;
+          }
+          if (finalStatus === "granted" && typeof Notifications.getExpoPushTokenAsync === "function") {
+            const expoTokenData = await Notifications.getExpoPushTokenAsync();
+            token = expoTokenData?.data || null;
+          }
         }
-        if (finalStatus === "granted" && typeof Notifications.getExpoPushTokenAsync === "function") {
-          const expoTokenData = await Notifications.getExpoPushTokenAsync();
-          token = expoTokenData?.data || null;
-        }
+      } catch {
+        // Fall back to persistent client token if native push registration is unavailable
       }
-    } catch {
-      // Expo Go SDK 53+ does not support native push module; use persistent client token
     }
 
     if (!token) {
@@ -55,9 +82,12 @@ export async function registerDevicePushToken(
       token = cached;
     }
 
-    // Register token with backend central registry
+    // Register token with backend central registry (authenticated)
     await apiRequest("/notifications/device-token", {
       method: "POST",
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+      },
       body: JSON.stringify({
         token,
         role: role || "resident",
@@ -78,12 +108,18 @@ export async function registerDevicePushToken(
  */
 export async function unregisterDevicePushToken(): Promise<void> {
   try {
-    const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY);
+    const [token, authToken] = await Promise.all([
+      AsyncStorage.getItem(PUSH_TOKEN_KEY),
+      getStoredAuthToken(),
+    ]);
     if (token) {
-      await apiRequest("/notifications/device-token", {
-        method: "DELETE",
-        body: JSON.stringify({ token }),
-      }).catch(() => {});
+      if (authToken) {
+        await apiRequest("/notifications/device-token", {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify({ token }),
+        }).catch(() => {});
+      }
       await AsyncStorage.removeItem(PUSH_TOKEN_KEY);
     }
   } catch (e) {
@@ -126,12 +162,16 @@ export async function triggerLocalNotification(
  */
 export async function fetchLatestBroadcast(): Promise<any> {
   try {
+    const authToken = await getStoredAuthToken();
+    if (!authToken) {
+      return null;
+    }
     const res = await apiRequest("/notifications/latest", { method: "GET" });
     if (res && res.success) {
       return res.latest_broadcast || res.latest_notification || null;
     }
   } catch {
-    // offline or network unavailable
+    // offline or unauthenticated
   }
   return null;
 }
@@ -145,8 +185,6 @@ export function getRouteForNotificationType(type: string): string {
       return "/schedule";
     case "advisory":
       return "/notifications";
-    case "inspection":
-      return "/inspector/scan";
     case "announcement":
       return "/notifications";
     case "report_update":
@@ -166,24 +204,54 @@ export function startPushNotificationListener(
   onNotificationReceived: NotificationCallback
 ): () => void {
   let isMounted = true;
+  let lastRegisteredAuthToken: string | null = null;
   activeListeners.add(onNotificationReceived);
 
-  // Initialize registration
-  AsyncStorage.getItem("userRole").then((role) => {
-    AsyncStorage.getItem("userBarangay").then((brgy) => {
+  const ensureDeviceRegisteredForSession = async (authToken: string) => {
+    if (lastRegisteredAuthToken === authToken) return;
+    lastRegisteredAuthToken = authToken;
+    try {
+      const [role, brgy] = await Promise.all([
+        AsyncStorage.getItem("userRole"),
+        AsyncStorage.getItem("userBarangay"),
+      ]);
       let bId: number | null = null;
       if (brgy) {
         const m = brgy.match(/(\d+)/);
         if (m) bId = parseInt(m[1], 10);
       }
-      registerDevicePushToken(role || "resident", bId).catch(() => {});
-    });
-  });
+      await registerDevicePushToken(role || "resident", bId, authToken);
+    } catch {
+      lastRegisteredAuthToken = null;
+    }
+  };
 
-  // Background/Foreground poll for broadcasts dispatched from web
+  // Foreground-only non-overlapping poll for broadcasts dispatched from web (authenticated sessions only)
+  let pollInFlight = false;
+  let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const scheduleNextPoll = () => {
+    if (!isMounted) return;
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollBroadcasts, 20000);
+  };
+
   const pollBroadcasts = async () => {
     if (!isMounted) return;
+    if (pollInFlight || AppState.currentState !== "active") {
+      scheduleNextPoll();
+      return;
+    }
+    pollInFlight = true;
     try {
+      const authToken = await getStoredAuthToken();
+      if (!authToken) {
+        lastRegisteredAuthToken = null;
+        return;
+      }
+
+      await ensureDeviceRegisteredForSession(authToken);
+
       const latest = await fetchLatestBroadcast();
       if (!latest || !latest.id) return;
 
@@ -210,18 +278,18 @@ export function startPushNotificationListener(
       }
     } catch {
       // Polling network fallback
+    } finally {
+      pollInFlight = false;
+      scheduleNextPoll();
     }
   };
 
-  // Run poll check on start
-  pollBroadcasts();
-
-  // Poll every 5 seconds for real-time delivery when admin pushes from web
-  const interval = setInterval(pollBroadcasts, 5000);
+  // Run initial poll check after primary screen mounts, then non-overlapping every 20s
+  pollTimer = setTimeout(pollBroadcasts, 1200);
 
   return () => {
     isMounted = false;
     activeListeners.delete(onNotificationReceived);
-    clearInterval(interval);
+    if (pollTimer) clearTimeout(pollTimer);
   };
 }

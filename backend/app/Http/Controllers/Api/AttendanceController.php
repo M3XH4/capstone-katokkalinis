@@ -18,7 +18,7 @@ class AttendanceController extends Controller
 
     public function index(Request $request)
     {
-        $query = Attendance::with('user');
+        $query = Attendance::with('user.roles');
 
         /*
         |--------------------------------------------------------------------------
@@ -100,13 +100,21 @@ class AttendanceController extends Controller
 
             'date' => 'required|date',
 
-            'time_in' => 'nullable|date_format:H:i',
-            'time_out' => 'nullable|date_format:H:i',
+            'time_in' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
+            'time_out' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
 
             'status' => 'required|in:present,late,absent,on_leave',
 
             'remarks' => 'nullable|string',
         ]);
+
+        $validator->after(function ($v) use ($request) {
+            if ($request->filled('time_in') && $request->filled('time_out')) {
+                if (substr((string) $request->time_out, 0, 5) < substr((string) $request->time_in, 0, 5)) {
+                    $v->errors()->add('time_out', 'Time out must be equal to or later than time in.');
+                }
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json([
@@ -160,7 +168,7 @@ class AttendanceController extends Controller
 
     public function show($id)
     {
-        $attendance = Attendance::with('user')->find($id);
+        $attendance = Attendance::with('user.roles')->find($id);
 
         if (!$attendance) {
             return response()->json([
@@ -199,13 +207,21 @@ class AttendanceController extends Controller
 
             'date' => 'sometimes|required|date',
 
-            'time_in' => 'nullable|date_format:H:i',
-            'time_out' => 'nullable|date_format:H:i',
+            'time_in' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
+            'time_out' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
 
             'status' => 'sometimes|required|in:present,late,absent,on_leave',
 
             'remarks' => 'nullable|string',
         ]);
+
+        $validator->after(function ($v) use ($request, $attendance) {
+            $tIn = $request->has('time_in') ? $request->time_in : $attendance->time_in;
+            $tOut = $request->has('time_out') ? $request->time_out : $attendance->time_out;
+            if (!empty($tIn) && !empty($tOut) && substr((string) $tOut, 0, 5) < substr((string) $tIn, 0, 5)) {
+                $v->errors()->add('time_out', 'Time out must be equal to or later than time in.');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json([
@@ -348,6 +364,9 @@ class AttendanceController extends Controller
         if (!$user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
         }
+        if (!$user->roles()->whereIn('name', ['driver', 'employee', 'inspector', 'contractor', 'admin', 'barangay_admin', 'super_admin'])->exists()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized. Attendance check-in is restricted to operational staff.'], 403);
+        }
 
         $today = now()->toDateString();
         $nowTime = now()->format('H:i:s');
@@ -382,6 +401,9 @@ class AttendanceController extends Controller
         $user = $request->user();
         if (!$user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+        if (!$user->roles()->whereIn('name', ['driver', 'employee', 'inspector', 'contractor', 'admin', 'barangay_admin', 'super_admin'])->exists()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized. Attendance check-in is restricted to operational staff.'], 403);
         }
 
         $today = now()->toDateString();
@@ -429,7 +451,7 @@ class AttendanceController extends Controller
 
     public function archive(Request $request, $id)
     {
-        $attendance = Attendance::with('user')->find($id);
+        $attendance = Attendance::with('user.roles')->find($id);
 
         if (!$attendance) {
             return response()->json([
@@ -463,7 +485,7 @@ class AttendanceController extends Controller
 
     public function restore(Request $request, $id)
     {
-        $attendance = Attendance::with('user')->find($id);
+        $attendance = Attendance::with('user.roles')->find($id);
 
         if (!$attendance) {
             return response()->json([

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Barangay;
+use App\Models\CollectionLog;
 use App\Models\CollectionRoute;
+use App\Services\CollectionDssSyncService;
 use App\Models\CollectionSchedule;
 use App\Models\Inspection;
 use App\Models\Report;
@@ -24,6 +26,15 @@ class OverviewController extends Controller
     public function summary(Request $request)
     {
         $barangayId = $request->filled('barangay_id') ? (int) $request->barangay_id : null;
+        $caller = $request->user();
+        if (!$barangayId && $caller && $caller->barangay_id) {
+            $caller->loadMissing('roles:id,name');
+            $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
+            $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
+            if ($isBarangayAdmin && !$isSuperAdmin) {
+                $barangayId = (int) $caller->barangay_id;
+            }
+        }
         $barangay = $barangayId ? Barangay::find($barangayId) : null;
         $barangayName = $barangay ? $barangay->name : null;
 
@@ -33,7 +44,8 @@ class OverviewController extends Controller
         $residentQuery = User::whereHas('roles', fn ($q) => $q->where('name', 'resident'));
         if ($barangay) {
             $residentQuery->where(function ($q) use ($barangay) {
-                $q->where('address', 'like', "%{$barangay->name}%")
+                $q->where('barangay_id', $barangay->id)
+                  ->orWhere('address', 'like', "%{$barangay->name}%")
                   ->orWhere('address', 'like', "%{$barangay->code}%");
             });
         }
@@ -150,11 +162,16 @@ class OverviewController extends Controller
             $reportBaseQuery->where('barangay_id', $barangayId);
         }
 
+        $reportStatusCounts = (clone $reportBaseQuery)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         // Unresolved reports needing review (strictly pending)
-        $pendingReportsCount = (clone $reportBaseQuery)->where('status', 'pending')->count();
+        $pendingReportsCount = (int) ($reportStatusCounts['pending'] ?? 0);
 
         // Active issues (pending + reviewed, awaiting final resolution)
-        $activeIssuesCount = (clone $reportBaseQuery)->whereIn('status', ['pending', 'reviewed'])->count();
+        $activeIssuesCount = $pendingReportsCount + (int) ($reportStatusCounts['reviewed'] ?? 0);
 
         // ---------------------------------------------------------------------
         // 7. Vendor Compliance Summary (Inspector evaluations)
@@ -184,9 +201,9 @@ class OverviewController extends Controller
 
         foreach ($latestByVendor as $ins) {
             $score = (int) $ins->total_score;
-            if ($score >= 80) {
+            if ($score >= 85) {
                 $excellentCount++;
-            } elseif ($score >= InspectionController::COMPLIANCE_FLAG_THRESHOLD) {
+            } elseif ($score >= 70) {
                 $needsAttentionCount++;
             } else {
                 $nonCompliantCount++;
@@ -253,6 +270,11 @@ class OverviewController extends Controller
         // ---------------------------------------------------------------------
         $recentActivities = $this->getRecentActivityFeed($barangayId);
 
+        $truckStatusCounts = Truck::selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $totalTrucksCount = (int) $truckStatusCounts->sum();
+
         // ---------------------------------------------------------------------
         // Build & return structured response
         // ---------------------------------------------------------------------
@@ -293,6 +315,19 @@ class OverviewController extends Controller
                     'non_compliant' => $nonCompliantCount,
                     'compliance_rate' => $complianceRate,
                     'flag_threshold' => InspectionController::COMPLIANCE_FLAG_THRESHOLD,
+                ],
+                'fleet_summary' => [
+                    'total_trucks' => $totalTrucksCount,
+                    'on_route' => (int) ($truckStatusCounts['on_route'] ?? 0),
+                    'available' => (int) ($truckStatusCounts['available'] ?? 0),
+                    'maintenance' => (int) ($truckStatusCounts['maintenance'] ?? 0),
+                    'total_tons_collected' => round(
+                        CollectionLog::all(['amount_collected', 'unit'])->reduce(
+                            fn (float $c, CollectionLog $l) => $c + CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit),
+                            0.0
+                        ),
+                        2
+                    ),
                 ],
             ],
             'recent_collections' => $recentCollections,

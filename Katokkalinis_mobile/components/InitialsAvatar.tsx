@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   StyleProp,
@@ -48,6 +48,10 @@ export default function InitialsAvatar({
 
   const resolvedUri = resolveMediaUrl(avatarUri);
   const initials = getInitials(name);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [resolvedUri]);
 
   // Compute color based on name hash
   let charCodeSum = 0;

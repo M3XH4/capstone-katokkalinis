@@ -23,10 +23,6 @@ class RoleSeeder extends Seeder
                 'description' => 'Garbage truck driver',
             ],
             [
-                'name' => 'mrf_staff',
-                'description' => 'MRF / Sanitary Landfill Staff',
-            ],
-            [
                 'name' => 'inspector',
                 'description' => 'Sanitation inspector',
             ],

@@ -12,6 +12,7 @@ class ClenroPileupReport extends Model
     protected $table = 'clenro_pileup_reports';
 
     protected $fillable = [
+        'collection_log_id',
         'incident_code',
         'location_zone',
         'barangay_number',
@@ -34,6 +35,11 @@ class ClenroPileupReport extends Model
         'decision_recommendation',
         'reported_by',
     ];
+
+    public function collectionLog()
+    {
+        return $this->belongsTo(CollectionLog::class, 'collection_log_id');
+    }
 
     protected $casts = [
         'incident_date' => 'datetime',

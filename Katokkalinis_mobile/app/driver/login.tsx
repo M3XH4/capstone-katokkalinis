@@ -18,6 +18,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { getBaseApiUrl } from "../../services/api";
 import { loginUser } from "../../services/auth";
+import { normalizeModuleRole, persistSessionUser } from "../../services/profileStorage";
 import { registerDevicePushToken } from "../../services/pushNotification";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -60,15 +61,18 @@ export default function DriverLogin() {
         return;
       }
 
-      await AsyncStorage.setItem("userRole", result.user.role);
-      await AsyncStorage.setItem("userId", String(result.user.id));
-      await AsyncStorage.setItem("userName", result.user.name);
-      await AsyncStorage.setItem("userEmail", result.user.email);
-
-      if (result.token) {
-        await AsyncStorage.setItem("katokkalinis_token", result.token);
-        await AsyncStorage.setItem("authToken", result.token);
+      if (result.user.role !== "driver") {
+        Alert.alert(
+          "Driver Portal Only",
+          result.user.role === "resident"
+            ? "This account is a Resident account. Please sign in through the Resident login screen."
+            : "This mobile portal is for authorized Driver accounts only."
+        );
+        return;
       }
+
+      const effectiveRole = normalizeModuleRole("driver");
+      await persistSessionUser(result.user, result.token || null, effectiveRole);
 
       if (rememberMe) {
         await AsyncStorage.setItem("rememberMe", "true");
@@ -77,20 +81,9 @@ export default function DriverLogin() {
       }
 
       // Register device push token for driver
-      registerDevicePushToken("driver", result.user.barangay_id || null).catch(() => {});
+      registerDevicePushToken(effectiveRole, result.user.barangay_id || null).catch(() => {});
 
-      if (result.user.role === "driver") {
-        router.replace("/driver/dashboard");
-      } else if (result.user.role === "inspector") {
-        Alert.alert("Account Notice", "You logged in with an Inspector account. Redirecting...");
-        router.replace("/inspector/dashboard" as any);
-      } else if (result.user.role === "vendor") {
-        Alert.alert("Account Notice", "You logged in with a Vendor account. Redirecting...");
-        router.replace("/vendor" as any);
-      } else {
-        Alert.alert("Account Notice", `Logged in with role: ${result.user.role}. Redirecting...`);
-        router.replace("/dashboard" as any);
-      }
+      router.replace("/driver/dashboard");
     } catch (error: any) {
       console.error("DRIVER LOGIN ERROR:", error);
       const targetUrl = getBaseApiUrl();
@@ -249,26 +242,26 @@ export default function DriverLogin() {
                 )}
               </TouchableOpacity>
             </View>
-          </ScrollView>
 
-          {/* Title Screen Scenic Landscape & Compactor Truck - Pinned at the very bottom */}
-          <View style={styles.bottomLandscape} pointerEvents="none">
+        {/* Title Screen Scenic Landscape & Compactor Truck */}
+        <View style={styles.bottomLandscape} pointerEvents="none">
+          <Image
+            source={require("../../assets/images/forest_hills.png")}
+            style={styles.forestGraphic}
+            resizeMode="cover"
+          />
+          <View style={styles.truckWrapper}>
             <Image
-              source={require("../../assets/images/forest_hills.png")}
-              style={styles.forestGraphic}
-              resizeMode="cover"
+              source={require("../../assets/images/compactor_truck.png")}
+              style={styles.truckGraphic}
+              resizeMode="contain"
             />
-            <View style={styles.truckWrapper}>
-              <Image
-                source={require("../../assets/images/compactor_truck.png")}
-                style={styles.truckGraphic}
-                resizeMode="contain"
-              />
-            </View>
           </View>
         </View>
-      );
-    }
+      </ScrollView>
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   container: {
@@ -305,32 +298,29 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 22,
-    paddingBottom: Math.min(SCREEN_HEIGHT * 0.25, 200),
+    paddingBottom: 20,
   },
   bottomLandscape: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    width: SCREEN_WIDTH,
+    width: "100%",
+    position: "relative",
     justifyContent: "flex-end",
     alignItems: "center",
-    zIndex: 1,
+    marginTop: 20,
   },
   forestGraphic: {
     width: SCREEN_WIDTH,
-    height: Math.min(SCREEN_HEIGHT * 0.24, 190),
+    height: Math.min(SCREEN_HEIGHT * 0.20, 170),
     opacity: 0.95,
   },
   truckWrapper: {
     position: "absolute",
     left: SCREEN_WIDTH * 0.08,
-    bottom: 22,
+    bottom: 20,
     zIndex: 5,
   },
   truckGraphic: {
-    width: 125,
-    height: 62,
+    width: 110,
+    height: 55,
   },
   header: {
     alignItems: "center",

@@ -22,13 +22,15 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement("
-            ALTER TABLE reports
-            MODIFY status ENUM(
-                'reviewed',
-                'resolved',
-                'rejected'
-            ) NOT NULL DEFAULT 'reviewed'
-        ");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("
+                ALTER TABLE reports
+                MODIFY status ENUM(
+                    'reviewed',
+                    'resolved',
+                    'rejected'
+                ) NOT NULL DEFAULT 'reviewed'
+            ");
+        }
     }
 };

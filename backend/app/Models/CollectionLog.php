@@ -17,10 +17,13 @@ class CollectionLog extends Model
         'truck_id',
         'barangay_id',
         'barangay_name',
+        'purok',
         'amount_collected',
         'unit',
         'waste_type',
+        'destination_type',
         'notes',
+        'photo_url',
         'idempotency_key',
         'is_finalized',
         'finalized_at',
@@ -92,5 +95,13 @@ class CollectionLog extends Model
     public function audits(): HasMany
     {
         return $this->hasMany(CollectionLogAudit::class, 'collection_log_id')->orderBy('id', 'asc');
+    }
+
+    /**
+     * Calibrated historical DSS entry synchronized from this log.
+     */
+    public function pileupReport()
+    {
+        return $this->hasOne(ClenroPileupReport::class, 'collection_log_id');
     }
 }
