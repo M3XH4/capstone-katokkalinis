@@ -13,7 +13,6 @@ use App\Http\Controllers\Api\BarangayController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\InspectionController;
-use App\Http\Controllers\Api\LandfillDeliveryController;
 use App\Http\Controllers\Api\TruckController;
 use App\Http\Controllers\Api\TruckLocationController;
 use App\Http\Controllers\Api\CollectionRouteController;
@@ -118,11 +117,16 @@ Route::middleware(['auth:sanctum', SuperAdminMiddleware::class])->group(function
 
 Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     // User Management (Super Admin hierarchy enforced in UserController)
-    Route::match(['PATCH', 'POST'], '/users/bulk-archive', [UserController::class, 'bulkArchive']);
-    Route::match(['PATCH', 'POST'], '/users/bulk-restore', [UserController::class, 'bulkRestore']);
-    Route::match(['PATCH', 'POST'], '/users/bulk-role', [UserController::class, 'bulkUpdateRole']);
-    Route::match(['PATCH', 'POST'], '/users/{id}/archive', [UserController::class, 'archive']);
-    Route::match(['PATCH', 'POST'], '/users/{id}/restore', [UserController::class, 'restore']);
+    Route::patch('/users/bulk-archive', [UserController::class, 'bulkArchive']);
+    Route::post('/users/bulk-archive', [UserController::class, 'bulkArchive']);
+    Route::patch('/users/bulk-restore', [UserController::class, 'bulkRestore']);
+    Route::post('/users/bulk-restore', [UserController::class, 'bulkRestore']);
+    Route::patch('/users/bulk-role', [UserController::class, 'bulkUpdateRole']);
+    Route::post('/users/bulk-role', [UserController::class, 'bulkUpdateRole']);
+    Route::patch('/users/{id}/archive', [UserController::class, 'archive']);
+    Route::post('/users/{id}/archive', [UserController::class, 'archive']);
+    Route::patch('/users/{id}/restore', [UserController::class, 'restore']);
+    Route::post('/users/{id}/restore', [UserController::class, 'restore']);
     Route::get('/users', [UserController::class, 'index']);
     Route::post('/users', [UserController::class, 'store']);
     Route::get('/users/{id}', [UserController::class, 'show']);
@@ -133,7 +137,8 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     // Barangay Administration (Add / Edit / Activate-Deactivate)
     Route::post('/barangays', [BarangayController::class, 'store']);
     Route::put('/barangays/{id}', [BarangayController::class, 'update']);
-    Route::match(['PATCH', 'POST'], '/barangays/{id}/toggle-active', [BarangayController::class, 'toggleActive']);
+    Route::patch('/barangays/{id}/toggle-active', [BarangayController::class, 'toggleActive']);
+    Route::post('/barangays/{id}/toggle-active', [BarangayController::class, 'toggleActive']);
 
     // Vendor Administration
     Route::post('/vendors', [VendorController::class, 'store']);
@@ -143,10 +148,14 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
 
     // Attendance Administration
     Route::get('/attendance', [AttendanceController::class, 'index']);
-    Route::match(['PATCH', 'POST'], '/attendance/bulk-archive', [AttendanceController::class, 'bulkArchive']);
-    Route::match(['PATCH', 'POST'], '/attendance/bulk-restore', [AttendanceController::class, 'bulkRestore']);
-    Route::match(['PATCH', 'POST'], '/attendance/{id}/archive', [AttendanceController::class, 'archive']);
-    Route::match(['PATCH', 'POST'], '/attendance/{id}/restore', [AttendanceController::class, 'restore']);
+    Route::patch('/attendance/bulk-archive', [AttendanceController::class, 'bulkArchive']);
+    Route::post('/attendance/bulk-archive', [AttendanceController::class, 'bulkArchive']);
+    Route::patch('/attendance/bulk-restore', [AttendanceController::class, 'bulkRestore']);
+    Route::post('/attendance/bulk-restore', [AttendanceController::class, 'bulkRestore']);
+    Route::patch('/attendance/{id}/archive', [AttendanceController::class, 'archive']);
+    Route::post('/attendance/{id}/archive', [AttendanceController::class, 'archive']);
+    Route::patch('/attendance/{id}/restore', [AttendanceController::class, 'restore']);
+    Route::post('/attendance/{id}/restore', [AttendanceController::class, 'restore']);
     Route::post('/attendance', [AttendanceController::class, 'store']);
     Route::get('/attendance/{id}', [AttendanceController::class, 'show']);
     Route::put('/attendance/{id}', [AttendanceController::class, 'update']);
@@ -188,14 +197,6 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     Route::post('/collection-routes/{id}/dispatch-next-cycle', [CollectionRouteController::class, 'dispatchNextCycle']);
     Route::delete('/collection-routes/{id}', [CollectionRouteController::class, 'destroy']);
     Route::get('/admin/collection-logs', [CollectionLogController::class, 'index']);
-    Route::put('/admin/collection-logs/{id}/verify', [CollectionLogController::class, 'verify']);
-
-    // Landfill Delivery Monitoring & Reconciliation
-    Route::get('/landfill-deliveries/reconciliation', [LandfillDeliveryController::class, 'reconciliation']);
-    Route::get('/landfill-deliveries', [LandfillDeliveryController::class, 'index']);
-    Route::post('/landfill-deliveries', [LandfillDeliveryController::class, 'store']);
-    Route::put('/landfill-deliveries/{id}', [LandfillDeliveryController::class, 'update']);
-    Route::delete('/landfill-deliveries/{id}', [LandfillDeliveryController::class, 'destroy']);
 
     // Administrative Broadcasts & Scheduled Pickup Triggers
     Route::post('/notifications/broadcast', [NotificationController::class, 'broadcast']);
@@ -204,7 +205,6 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     // Analytics, Overview & CLENRO Decision Support
     Route::get('/analytics/overview', [AnalyticsController::class, 'overview']);
     Route::get('/analytics/barangay-stats', [AnalyticsController::class, 'barangayAnalytics']);
-    Route::get('/analytics/weight-comparison', [AnalyticsController::class, 'weightComparison']);
     Route::get('/overview/summary', [OverviewController::class, 'summary']);
     Route::get('/clenro/pileup-reports', [ClenroPileupReportController::class, 'index']);
     Route::post('/clenro/pileup-reports', [ClenroPileupReportController::class, 'store']);
@@ -319,9 +319,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/latest', [NotificationController::class, 'latest']);
     Route::get('/notifications/latest-broadcast', [NotificationController::class, 'latest']);
-    Route::match(['PUT', 'POST'], '/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead']);
-    Route::match(['PUT', 'POST'], '/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
-    Route::match(['PUT', 'POST'], '/notifications/{id}/unread', [NotificationController::class, 'markAsUnread']);
+    Route::put('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead']);
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead']);
+    Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+    Route::put('/notifications/{id}/unread', [NotificationController::class, 'markAsUnread']);
+    Route::post('/notifications/{id}/unread', [NotificationController::class, 'markAsUnread']);
     Route::post('/notifications/{id}/toggle-read', [NotificationController::class, 'toggleRead']);
     Route::post('/notifications/device-token', [NotificationController::class, 'registerToken']);
     Route::delete('/notifications/device-token', [NotificationController::class, 'removeToken']);

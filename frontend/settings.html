@@ -747,14 +747,14 @@
             if (!previewEl) return;
 
             if (avatarUrl && avatarUrl !== 'remove' && avatarUrl !== '__REMOVED__' && avatarUrl !== 'null') {
-                previewEl.innerHTML = `<img src="${escapeHtml(avatarUrl)}" class="avatar-img-element" alt="Profile Photo" onerror="var fb=this.nextElementSibling; this.remove(); if(fb) fb.style.display='block';"><span class="avatar-fallback-text" style="display:none;">${escapeHtml(initials || currentInitials)}</span>`;
+                previewEl.innerHTML = `<img src="${escapeHtml(avatarUrl)}" class="avatar-img-element" alt="Profile Photo" onerror="this.remove(); document.getElementById('avatar-fallback-text').style.display='block';"><span class="avatar-fallback-text" id="avatar-fallback-text" style="display:none;">${escapeHtml(initials || currentInitials)}</span>`;
                 if (pillEl) {
                     pillEl.textContent = 'Custom Photo Active';
                     pillEl.className = 'avatar-status-pill active';
                 }
                 if (removeBtn) removeBtn.style.display = 'inline-flex';
             } else {
-                previewEl.innerHTML = `<span class="avatar-fallback-text">${escapeHtml(initials || currentInitials)}</span>`;
+                previewEl.innerHTML = `<span class="avatar-fallback-text" id="avatar-fallback-text">${escapeHtml(initials || currentInitials)}</span>`;
                 if (pillEl) {
                     pillEl.textContent = 'Initials Badge';
                     pillEl.className = 'avatar-status-pill';

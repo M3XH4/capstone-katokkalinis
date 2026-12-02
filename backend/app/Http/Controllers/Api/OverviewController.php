@@ -27,12 +27,11 @@ class OverviewController extends Controller
     {
         $barangayId = $request->filled('barangay_id') ? (int) $request->barangay_id : null;
         $caller = $request->user();
-        if ($caller && $caller->barangay_id) {
+        if (!$barangayId && $caller && $caller->barangay_id) {
             $caller->loadMissing('roles:id,name');
             $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
             $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
             if ($isBarangayAdmin && !$isSuperAdmin) {
-                // Always pin Barangay Admin to their assigned barangay (ignore query override)
                 $barangayId = (int) $caller->barangay_id;
             }
         }
@@ -64,20 +63,8 @@ class OverviewController extends Controller
         // ---------------------------------------------------------------------
         // 3. Personnel Breakdown (Drivers & Inspectors)
         // ---------------------------------------------------------------------
-        $driverQuery = User::whereHas('roles', fn ($q) => $q->where('name', 'driver'));
-        $inspectorQuery = User::whereHas('roles', fn ($q) => $q->where('name', 'inspector'));
-        if ($barangay) {
-            $driverQuery->where(function ($q) use ($barangay) {
-                $q->where('barangay_id', $barangay->id)
-                  ->orWhere('assigned_zone', 'like', "%{$barangay->name}%");
-            });
-            $inspectorQuery->where(function ($q) use ($barangay) {
-                $q->where('barangay_id', $barangay->id)
-                  ->orWhere('assigned_zone', 'like', "%{$barangay->name}%");
-            });
-        }
-        $driversCount = $driverQuery->count();
-        $inspectorsCount = $inspectorQuery->count();
+        $driversCount = User::whereHas('roles', fn ($q) => $q->where('name', 'driver'))->count();
+        $inspectorsCount = User::whereHas('roles', fn ($q) => $q->where('name', 'inspector'))->count();
         $totalPersonnel = $driversCount + $inspectorsCount;
 
         // ---------------------------------------------------------------------
@@ -335,12 +322,10 @@ class OverviewController extends Controller
                     'available' => (int) ($truckStatusCounts['available'] ?? 0),
                     'maintenance' => (int) ($truckStatusCounts['maintenance'] ?? 0),
                     'total_tons_collected' => round(
-                        CollectionLog::when($barangayId, fn ($q) => $q->where('barangay_id', $barangayId))
-                            ->get(['amount_collected', 'unit'])
-                            ->reduce(
-                                fn (float $c, CollectionLog $l) => $c + CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit),
-                                0.0
-                            ),
+                        CollectionLog::all(['amount_collected', 'unit'])->reduce(
+                            fn (float $c, CollectionLog $l) => $c + CollectionDssSyncService::toMetricTons((float) $l->amount_collected, $l->unit),
+                            0.0
+                        ),
                         2
                     ),
                 ],
@@ -438,16 +423,7 @@ class OverviewController extends Controller
      */
     private function getRecentActivityFeed(?int $barangayId)
     {
-        $logQuery = ActivityLog::with(['user:id,name,email,barangay_id'])->latest();
-        if ($barangayId) {
-            $brgyName = Barangay::where('id', $barangayId)->value('name');
-            $logQuery->where(function ($q) use ($barangayId, $brgyName) {
-                $q->whereHas('user', fn ($uq) => $uq->where('barangay_id', $barangayId));
-                if ($brgyName) {
-                    $q->orWhere('description', 'like', "%{$brgyName}%");
-                }
-            });
-        }
+        $logQuery = ActivityLog::with(['user:id,name,email'])->latest();
 
         $logs = $logQuery->limit(10)->get()->map(function ($log) {
             $actor = $log->user ? $log->user->name : 'System';

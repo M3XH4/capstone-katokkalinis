@@ -89,321 +89,6 @@ function escapeHtml(str) {
 }
 window.escapeHtml = escapeHtml;
 
-function escapeJsAttr(str) {
-    if (str === null || str === undefined) return '';
-    const jsEscaped = String(str)
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'")
-        .replace(/\r/g, '\\r')
-        .replace(/\n/g, '\\n');
-    return escapeHtml(jsEscaped);
-}
-window.escapeJsAttr = escapeJsAttr;
-
-/*
-|--------------------------------------------------------------------------
-| ROLE & ACCOUNT SCOPED STORAGE ENGINE (SUPER ADMIN vs BARANGAY ADMIN)
-|--------------------------------------------------------------------------
-| Ensures profile pictures, officer identity edits, preferences, and actions
-| performed on the Super Admin side stay strictly in Super Admin without
-| touching Barangay Admin, and vice versa.
-*/
-
-function extractUserRoleFromObj(u) {
-    if (!u || typeof u !== 'object') return null;
-    if (Array.isArray(u.roles) && u.roles.length > 0) {
-        const first = u.roles[0];
-        return (typeof first === 'string' ? first : (first && first.name)) || null;
-    }
-    return u.role || null;
-}
-
-function getCurrentStoredUser() {
-    try {
-        const raw = localStorage.getItem('user');
-        return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-        return null;
-    }
-}
-
-// Returns 'super_admin' or 'barangay_admin' (or specific role slug for other roles), or '' if unknown
-function getUserSideKey(u) {
-    const target = u || getCurrentStoredUser() || {};
-    const rawRole = String(extractUserRoleFromObj(target) || '').trim().toLowerCase();
-    if (!rawRole) return '';
-    if (rawRole === 'super_admin') return 'super_admin';
-    if (rawRole === 'admin' || rawRole === 'barangay_admin') return 'barangay_admin';
-    return rawRole;
-}
-window.getUserSideKey = getUserSideKey;
-
-// Returns a deterministic per-account + per-role storage key, e.g.
-// "super_admin__superadmin@katokkalinis.com" vs "barangay_admin__admin@katokkalinis.com"
-function getUserAccountScopeKey(u) {
-    const target = u || getCurrentStoredUser() || {};
-    const side = getUserSideKey(target);
-    const email = String(target.email || '').trim().toLowerCase();
-    const id = target.id !== undefined && target.id !== null ? String(target.id).trim() : '';
-    if (email) return `${side}__${email}`;
-    if (id) return `${side}__id_${id}`;
-    return side;
-}
-window.getUserAccountScopeKey = getUserAccountScopeKey;
-
-function getScopedStorageKey(baseKey, u) {
-    return `${baseKey}__${getUserAccountScopeKey(u)}`;
-}
-window.getScopedStorageKey = getScopedStorageKey;
-
-function getSideStorageKey(baseKey, u) {
-    return `${baseKey}__${getUserSideKey(u)}`;
-}
-window.getSideStorageKey = getSideStorageKey;
-
-// Migrate and purge legacy unscoped 'user_avatar' key so it never bleeds between Super Admin and Barangay Admin
-(function migrateAndCleanLegacyAvatarKey() {
-    try {
-        const saUser = { id: 1, name: 'Super Administrator', email: 'superadmin@katokkalinis.com', role: 'super_admin' };
-        const saAvatarKey = getScopedStorageKey('user_avatar', saUser);
-        const saExplicitKey = getScopedStorageKey('user_avatar_explicit', saUser);
-
-        const legacyAvatar = localStorage.getItem('user_avatar');
-        if (legacyAvatar !== null) {
-            if (legacyAvatar !== 'null' && legacyAvatar !== 'undefined' && legacyAvatar !== '__REMOVED__') {
-                if (!localStorage.getItem(saAvatarKey)) {
-                    localStorage.setItem(saAvatarKey, legacyAvatar);
-                    localStorage.setItem(saExplicitKey, '1');
-                }
-            }
-            localStorage.removeItem('user_avatar');
-        }
-
-        // One-time cleanup of any avatar that accidentally bled into Barangay Admin before role-isolation was enabled
-        if (!localStorage.getItem('katok_role_avatar_isolation_v2')) {
-            const baEmails = ['admin@katokkalinis.com', 'brgy1.admin@katokkalinis.com', 'brgy2.admin@katokkalinis.com'];
-            const saStored = localStorage.getItem(saAvatarKey);
-            baEmails.forEach(email => {
-                const baObj = { email, role: 'admin' };
-                const baAvKey = getScopedStorageKey('user_avatar', baObj);
-                const baExpKey = getScopedStorageKey('user_avatar_explicit', baObj);
-                const baOvrKey = getScopedStorageKey('clenro_profile_overrides_v1', baObj);
-                const baVal = localStorage.getItem(baAvKey);
-                // If Barangay Admin doesn't have an explicit independent upload (or if it matched Super Admin's leaked avatar), clean it
-                if (!localStorage.getItem(baExpKey) || (saStored && baVal === saStored)) {
-                    if (baVal && !localStorage.getItem(saAvatarKey)) {
-                        // Rescue the photo to Super Admin where it was originally uploaded
-                        localStorage.setItem(saAvatarKey, baVal);
-                        localStorage.setItem(saExplicitKey, '1');
-                    }
-                    localStorage.removeItem(baAvKey);
-                    localStorage.removeItem(baOvrKey);
-                }
-            });
-
-            // Also clean current 'user' object if currently logged into Barangay Admin with leaked avatar
-            const cur = getCurrentStoredUser();
-            if (cur && getUserSideKey(cur) === 'barangay_admin') {
-                const curExp = localStorage.getItem(getScopedStorageKey('user_avatar_explicit', cur));
-                if (!curExp) {
-                    if ((cur.avatar || cur.avatar_url) && !localStorage.getItem(saAvatarKey)) {
-                        localStorage.setItem(saAvatarKey, cur.avatar_url || cur.avatar);
-                        localStorage.setItem(saExplicitKey, '1');
-                    }
-                    delete cur.avatar;
-                    delete cur.avatar_url;
-                    localStorage.setItem('user', JSON.stringify(cur));
-                }
-            }
-            localStorage.setItem('katok_role_avatar_isolation_v2', '1');
-        }
-    } catch (e) {}
-})();
-
-function getScopedProfileOverrides(u) {
-    try {
-        const target = u || getCurrentStoredUser();
-        if (!target) return null;
-        const raw = localStorage.getItem(getScopedStorageKey('clenro_profile_overrides_v1', target));
-        return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-        return null;
-    }
-}
-window.getScopedProfileOverrides = getScopedProfileOverrides;
-
-function setScopedProfileOverrides(overrides, u) {
-    try {
-        const target = u || getCurrentStoredUser();
-        if (!target) return;
-        const key = getScopedStorageKey('clenro_profile_overrides_v1', target);
-        const existing = getScopedProfileOverrides(target) || {};
-        const merged = Object.assign({}, existing, overrides || {});
-        localStorage.setItem(key, JSON.stringify(merged));
-    } catch (e) {}
-}
-window.setScopedProfileOverrides = setScopedProfileOverrides;
-
-// Helper to retrieve effective user avatar strictly isolated per account & role
-function getEffectiveUserAvatar(u, preferredRole) {
-    const isExplicitTarget = Boolean(u && typeof u === 'object');
-    const currentUser = getCurrentStoredUser();
-    const target = isExplicitTarget ? u : (currentUser || {});
-    if (!target || typeof target !== 'object') return null;
-
-    const normalizedPrefRole = preferredRole ? String(preferredRole).trim().toLowerCase() : null;
-
-    // 1. If a specific module role is requested (e.g. 'driver', 'vendor', 'resident', 'inspector'),
-    // strictly inspect role-scoped avatars from the database first so changing a driver's photo
-    // never affects resident or vendor views.
-    if (normalizedPrefRole) {
-        const roleMap =
-            (target.role_avatars_urls && typeof target.role_avatars_urls === 'object' ? target.role_avatars_urls : null) ||
-            (target.role_avatars && typeof target.role_avatars === 'object' ? target.role_avatars : null);
-
-        if (roleMap && Object.prototype.hasOwnProperty.call(roleMap, normalizedPrefRole)) {
-            const scopedVal = roleMap[normalizedPrefRole];
-            if (!scopedVal || scopedVal === 'null' || scopedVal === 'undefined') return null;
-            return resolveMediaUrl(scopedVal) || scopedVal;
-        }
-
-        // If the account explicitly stores role avatars for other roles only, do not leak them across roles
-        if (roleMap && Object.keys(roleMap).length > 0) {
-            const targetPrimaryRole = String(extractUserRoleFromObj(target) || '').trim().toLowerCase();
-            if (targetPrimaryRole && targetPrimaryRole !== normalizedPrefRole) {
-                return null;
-            }
-        }
-    }
-
-    // Determine whether we are resolving the currently logged-in web admin's own avatar
-    const isCurrentSessionUser = !isExplicitTarget || Boolean(
-        currentUser &&
-        (
-            (target.id !== undefined && target.id !== null && currentUser.id !== undefined && String(target.id) === String(currentUser.id)) ||
-            (target.email && currentUser.email && String(target.email).toLowerCase() === String(currentUser.email).toLowerCase())
-        ) &&
-        (!normalizedPrefRole || normalizedPrefRole === getUserSideKey(currentUser))
-    );
-
-    if (isCurrentSessionUser) {
-        const scopedKey = getScopedStorageKey('user_avatar', target);
-        const explicitKey = getScopedStorageKey('user_avatar_explicit', target);
-        const stored = localStorage.getItem(scopedKey);
-        if (stored === '__REMOVED__') {
-            return null;
-        }
-        if (stored && stored !== 'null' && stored !== 'undefined') {
-            return resolveMediaUrl(stored) || stored;
-        }
-
-        const overrides = getScopedProfileOverrides(target);
-        if (overrides && overrides.avatar === '__REMOVED__') {
-            return null;
-        }
-        if (overrides && overrides.avatar && overrides.avatar !== 'null' && overrides.avatar !== 'undefined') {
-            return resolveMediaUrl(overrides.avatar) || overrides.avatar;
-        }
-
-        const candidate = (target.avatar_url && target.avatar_url !== 'null' && target.avatar_url !== 'undefined')
-            ? target.avatar_url
-            : ((target.avatar && target.avatar !== 'null' && target.avatar !== 'undefined') ? target.avatar : null);
-
-        if (candidate) {
-            if (getUserSideKey(target) === 'barangay_admin' && !localStorage.getItem(explicitKey)) {
-                const saAv = localStorage.getItem('user_avatar__super_admin__superadmin@katokkalinis.com');
-                if (saAv && candidate === saAv) {
-                    return null;
-                }
-            }
-            return resolveMediaUrl(candidate) || candidate;
-        }
-        return null;
-    }
-
-    // 2. For any other user displayed in web admin modules (Drivers, Inspectors, Vendors, Residents),
-    // always trust the live database avatar returned by the API.
-    const dbCandidate = (target.avatar_url && target.avatar_url !== 'null' && target.avatar_url !== 'undefined')
-        ? target.avatar_url
-        : ((target.avatar && target.avatar !== 'null' && target.avatar !== 'undefined') ? target.avatar : null);
-
-    if (dbCandidate) {
-        return resolveMediaUrl(dbCandidate) || dbCandidate;
-    }
-
-    // Fallback to primary role entry in role_avatars_urls if base avatar column is empty
-    const anyRoleMap = target.role_avatars_urls || target.role_avatars;
-    if (anyRoleMap && typeof anyRoleMap === 'object') {
-        const primaryRole = String(extractUserRoleFromObj(target) || '').trim().toLowerCase();
-        if (primaryRole && anyRoleMap[primaryRole]) {
-            return resolveMediaUrl(anyRoleMap[primaryRole]) || anyRoleMap[primaryRole];
-        }
-        const firstVal = Object.values(anyRoleMap).find(v => v && v !== 'null' && v !== 'undefined');
-        if (firstVal) {
-            return resolveMediaUrl(firstVal) || firstVal;
-        }
-    }
-
-    return null;
-}
-window.getEffectiveUserAvatar = getEffectiveUserAvatar;
-
-// Reusable circular avatar HTML generator for all website modules (synced live with mobile DB uploads)
-function renderUserAvatarHtml(userObj, fallbackName, opts) {
-    const options = opts || {};
-    const size = Number(options.size) || 32;
-    const role = options.role || null;
-    const displayName = String(fallbackName || (userObj && userObj.name) || 'User').trim() || 'User';
-    const initials = displayName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map(p => p[0].toUpperCase())
-        .join('') || 'U';
-
-    const avatarUrl = userObj ? getEffectiveUserAvatar(userObj, role) : null;
-    const palette = {
-        driver: { bg: '#e8f5e9', fg: '#1b5e20', border: '#c8e6c9' },
-        inspector: { bg: '#e3f2fd', fg: '#1565c0', border: '#bbdefb' },
-        vendor: { bg: '#fff3e0', fg: '#e65100', border: '#ffe0b2' },
-        resident: { bg: '#f1f8e9', fg: '#2e7d32', border: '#dcedc8' },
-        super_admin: { bg: '#dcfce7', fg: '#15803d', border: '#bbf7d0' },
-        admin: { bg: '#e0f2fe', fg: '#0369a1', border: '#bae6fd' },
-    };
-    const roleKey = String(role || (userObj ? extractUserRoleFromObj(userObj) : '') || 'resident').toLowerCase();
-    const colors = palette[roleKey] || palette.resident;
-    const fontSize = Math.max(10, Math.round(size * 0.37));
-    const safeName = escapeHtml(displayName);
-    const safeInitials = escapeHtml(initials);
-
-    const inner = avatarUrl
-        ? `<img src="${escapeHtml(avatarUrl)}" alt="${safeName}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${safeInitials}';">`
-        : safeInitials;
-
-    return `<span title="${safeName}" style="width:${size}px;height:${size}px;min-width:${size}px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:${colors.bg};color:${colors.fg};border:1.5px solid ${colors.border};font-size:${fontSize}px;font-weight:800;letter-spacing:0.3px;flex-shrink:0;vertical-align:middle;">${inner}</span>`;
-}
-window.renderUserAvatarHtml = renderUserAvatarHtml;
-
-function setEffectiveUserAvatar(avatarVal, u) {
-    const target = u || getCurrentStoredUser();
-    if (!target) return;
-    const scopedKey = getScopedStorageKey('user_avatar', target);
-    const explicitKey = getScopedStorageKey('user_avatar_explicit', target);
-    // Always ensure the legacy unscoped key is removed
-    try { localStorage.removeItem('user_avatar'); } catch (e) {}
-
-    if (!avatarVal || avatarVal === 'remove' || avatarVal === '__REMOVED__' || avatarVal === 'null') {
-        localStorage.setItem(scopedKey, '__REMOVED__');
-        localStorage.removeItem(explicitKey);
-        setScopedProfileOverrides({ avatar: '__REMOVED__' }, target);
-    } else {
-        localStorage.setItem(scopedKey, avatarVal);
-        localStorage.setItem(explicitKey, '1');
-        setScopedProfileOverrides({ avatar: avatarVal }, target);
-    }
-}
-window.setEffectiveUserAvatar = setEffectiveUserAvatar;
-
 /*
 |--------------------------------------------------------------------------
 | ROLE & ACCOUNT SCOPED STORAGE ENGINE (SUPER ADMIN vs BARANGAY ADMIN)
@@ -773,12 +458,7 @@ function isAuthPage() {
 
 const SUPER_ADMIN_ONLY_PAGES = new Set([
     'analytics',
-    'employees',
-    'contractors',
-    'vendors',
-    'activity-logs',
-    'inspections',
-    'clenro-reports'
+    'activity-logs'
 ]);
 
 function requireRole(allowedRoles) {
@@ -1141,12 +821,6 @@ async function apiRequest(endpoint, method = 'GET', data = null, requestOptions 
     }
 
     const executeRequest = (async () => {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timeoutMs = Number(requestOptions.timeoutMs) > 0 ? Number(requestOptions.timeoutMs) : 20000;
-        const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-        if (controller) {
-            options.signal = controller.signal;
-        }
         try {
             const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
 
@@ -1185,13 +859,9 @@ async function apiRequest(endpoint, method = 'GET', data = null, requestOptions 
 
             return result;
         } catch (error) {
-            if (error && error.name === 'AbortError') {
-                throw new Error('Request timed out. Please check your connection and try again.');
-            }
             console.error('API Error:', error);
             throw error;
         } finally {
-            if (timeoutId) clearTimeout(timeoutId);
             if (isReadMethod && cacheKey) {
                 __apiInFlightGets.delete(cacheKey);
             }
@@ -1316,9 +986,6 @@ function loadSidebar() {
             <a href="trucks.html" class="nav-link" id="nav-trucks">${icon('<rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>')}Monitor Truck</a>
             <a href="schedule.html" class="nav-link" id="nav-schedule">${icon('<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>')}Collection Schedule</a>
             <a href="barangays.html" class="nav-link" id="nav-barangays">${icon('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>')}Barangays &amp; Zones</a>
-            <a href="contractors.html" class="nav-link" id="nav-contractors">${icon('<path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 3H8a2 2 0 0 0-2 2v2h12V5a2 2 0 0 0-2-2z"/>')}Contractor Fleets</a>
-            <a href="vendors.html" class="nav-link" id="nav-vendors">${icon('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>')}Vendors &amp; Stalls</a>
-            <a href="inspections.html" class="nav-link" id="nav-inspections">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>')}Market Compliance</a>
             <a href="reports.html" class="nav-link" id="nav-reports">${icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>')}Reports &amp; Issues</a>
             <a href="clenro-reports.html" class="nav-link" id="nav-clenro">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>')}CLENRO Historical Data</a>
             <a href="users.html" class="nav-link" id="nav-users">${icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')}User Management</a>
@@ -1333,7 +1000,7 @@ function loadSidebar() {
             <a href="barangays.html" class="nav-link" id="nav-barangays">${icon('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>')}Barangays &amp; Zones</a>
             <a href="residents.html" class="nav-link" id="nav-residents">${icon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>')}Resident Accounts</a>
             <a href="reports.html" class="nav-link" id="nav-reports">${icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>')}Reports &amp; Issues</a>
-            <a href="attendance.html" class="nav-link" id="nav-attendance">${icon('<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>')}Attendance Roster</a>
+            <a href="clenro-reports.html" class="nav-link" id="nav-clenro">${icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>')}CLENRO Historical Data</a>
             <a href="users.html" class="nav-link" id="nav-users">${icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')}User Management</a>
             <a href="archives.html" class="nav-link" id="nav-archives">${icon('<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>')}Records &amp; Archives</a>
         `;
@@ -1403,8 +1070,8 @@ function loadSidebar() {
             .join('') || 'CL';
         const effectiveAvatar = getEffectiveUserAvatar(user);
         const avatarImg = effectiveAvatar
-            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="" data-fallback="${escapeHtml(initials)}" onerror="this.onerror=null; var fb=this.getAttribute('data-fallback')||'CL'; this.parentElement.textContent=fb;">`
-            : escapeHtml(initials);
+            ? `<img src="${escapeHtml(effectiveAvatar)}" class="profile-avatar-img" alt="" onerror="this.onerror=null; this.parentElement.textContent='${initials}';">`
+            : initials;
         const isDark = getStoredThemeMode() === 'dark';
 
         userNameEl.innerHTML = `
@@ -2135,24 +1802,6 @@ function initRealtimeClock(elementId) {
     setInterval(tick, 1000);
 }
 window.initRealtimeClock = initRealtimeClock;
-
-// Global capture-phase double-submit guard across all web forms
-document.addEventListener('submit', (e) => {
-    const form = e.target;
-    if (!form || form.tagName !== 'FORM') return;
-    if (form.dataset.submitting === 'true') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        return;
-    }
-    form.dataset.submitting = 'true';
-    const submitBtns = Array.from(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
-    submitBtns.forEach((btn) => { btn.disabled = true; });
-    setTimeout(() => {
-        delete form.dataset.submitting;
-        submitBtns.forEach((btn) => { btn.disabled = false; });
-    }, 2000);
-}, true);
 
 // ==============================================================================
 // GLOBAL TOAST NOTIFICATION COMPONENT & WINDOW.ALERT DEPRECATION

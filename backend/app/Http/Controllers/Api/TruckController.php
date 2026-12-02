@@ -766,25 +766,12 @@ class TruckController extends Controller
                 $effectiveLocation = (string) $latestLog->barangay_name;
             }
 
-            $maxCapTons = ($truck->capacity_tons !== null && (float) $truck->capacity_tons > 0)
-                ? round((float) $truck->capacity_tons, 2)
-                : null;
-            $curLoadTons = $truck->current_load_tons !== null ? round((float) $truck->current_load_tons, 2) : 0.0;
-            $fillPct = ($maxCapTons !== null && $maxCapTons > 0)
-                ? (int) min(100, max(0, round(($curLoadTons / $maxCapTons) * 100)))
-                : null;
-
             return [
                 'truck_id' => $truck->id,
                 'truck_number' => $truck->truck_number,
                 'plate_number' => $truck->plate_number,
                 'truck_type' => $truck->truck_type,
                 'capacity' => $truck->capacity,
-                'capacity_tons' => $maxCapTons,
-                'max_capacity_tons' => $maxCapTons,
-                'current_load_tons' => $curLoadTons,
-                'fill_percentage' => $fillPct,
-                'capacity_missing' => ($maxCapTons === null && empty(trim((string) ($truck->capacity ?? '')))),
                 'operating_zone' => $truck->operating_zone ?: $truck->driver?->assigned_zone,
                 'current_location' => $effectiveLocation !== '' ? $effectiveLocation : null,
                 'current_location_source' => $truck->current_location_source ?: ($effectiveLocation !== '' ? 'driver_input' : null),
@@ -820,6 +807,7 @@ class TruckController extends Controller
             'timestamp' => now()->toIso8601String(),
         ]);
     }
+
 
     /*
     |--------------------------------------------------------------------------
@@ -1059,7 +1047,6 @@ class TruckController extends Controller
             'updated_at' => now()->toIso8601String(),
         ]);
     }
-
 
     /*
     |--------------------------------------------------------------------------

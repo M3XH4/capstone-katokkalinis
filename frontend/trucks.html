@@ -3211,8 +3211,41 @@
     <script>
         const endpoint = '/trucks';
 
-        // Live database-only fleet roster (no hardcoded fallback trucks)
-        const DEFAULT_TRUCKS = [];
+        // Local Resilient CDO CLENRO Trucks Dataset (fallback only if offline)
+        const DEFAULT_TRUCKS = [
+            {
+                id: 1, truck_number: 'TRK-01', plate_number: 'KAL-101',
+                truck_type: 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)',
+                driver_name: 'Danilo Ramos', contractor_name: 'IPM CDO Urban Haulers',
+                operating_zone: 'Cogon Market Commercial Zone', status: 'available',
+                capacity: '12 m³ (6.5 MT)', current_location: 'Cogon Market', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
+            },
+            {
+                id: 2, truck_number: 'TRK-02', plate_number: 'KAL-102',
+                truck_type: 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)',
+                driver_name: 'Nestor Cabunoc', contractor_name: 'IPM CDO Urban Haulers',
+                operating_zone: 'Sector East (Brgy 21–30)', status: 'on_route',
+                capacity: '10 m³ (5.2 MT)', current_location: 'Barangay 24', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
+            },
+            {
+                id: 3, truck_number: 'TRK-03', plate_number: 'KAL-103',
+                truck_type: 'Mini Dump Truck (3–4 cu.m / Narrow Alley Collector)',
+                driver_name: 'City Sweep Team #2', contractor_name: 'CLENRO In-House Fleet',
+                operating_zone: 'Sector North (Brgy 1–10)', status: 'on_route',
+                capacity: '4 m³ (2.0 MT)', current_location: 'Barangay 4', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
+            },
+            {
+                id: 4, truck_number: 'TRK-04', plate_number: 'KAL-104',
+                truck_type: 'Arm-Roll / Hook Lift Truck (Market Bulk Bin Carrier)',
+                driver_name: 'Rodrigo Villanueva', contractor_name: 'IPM CDO Urban Haulers',
+                operating_zone: 'Carmen Market Commercial Zone', status: 'available',
+                capacity: '14 m³ (7.2 MT)', current_location: 'Carmen Market', current_location_source: 'driver_input',
+                location_updated_at: null, total_weight: 0, today_weight: 0, logs_count: 0, pending_logs_count: 0, recent_logs: []
+            }
+        ];
 
         function loadInitialCachedTrucks() {
             try {

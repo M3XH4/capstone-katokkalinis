@@ -127,7 +127,7 @@ class AnalyticsController extends Controller
             $fieldPersonnel = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['driver', 'employee']))
                 ->with('roles:id,name')
                 ->orderBy('name')
-                ->get(['id', 'name', 'employee_code', 'assigned_zone', 'personnel_status']);
+                ->get(['id', 'name', 'employee_code', 'assigned_zone']);
             $driversOnly = $fieldPersonnel->filter(
                 fn ($u) => $u->roles->contains('name', 'driver')
             )->values();
@@ -155,46 +155,11 @@ class AnalyticsController extends Controller
             $vendorInspection = $this->vendorInspectionAnalytics();
             $contractorAnalytics = $this->contractorAnalytics($allTrucks);
 
-            // Single consolidated query for active user & role counts (keeps overview <= 22 queries)
-            $roleCounts = DB::table('users')
-                ->leftJoin('user_roles', 'users.id', '=', 'user_roles.user_id')
-                ->leftJoin('roles', 'user_roles.role_id', '=', 'roles.id')
-                ->where('users.is_archived', false)
-                ->selectRaw("
-                    COUNT(DISTINCT users.id) as total_users,
-                    COUNT(DISTINCT CASE WHEN roles.name = 'resident' THEN users.id END) as total_residents,
-                    COUNT(DISTINCT CASE WHEN roles.name IN ('admin', 'barangay_admin') THEN users.id END) as total_barangay_admins,
-                    COUNT(DISTINCT CASE WHEN roles.name = 'inspector' THEN users.id END) as total_inspectors
-                ")
-                ->first();
-
-            $totalUsers = (int) ($roleCounts->total_users ?? 0);
-            $totalResidents = (int) ($roleCounts->total_residents ?? 0);
-            $totalBarangayAdmins = (int) ($roleCounts->total_barangay_admins ?? 0);
-            $totalInspectors = (int) ($roleCounts->total_inspectors ?? 0);
-
-            $totalCapacityTons = (float) $allTrucks->sum('capacity_tons');
-            $activeCapacityTons = (float) $allTrucks->whereIn('status', ['available', 'on_route'])->sum('capacity_tons');
-            $deployedCapacityTons = (float) $allTrucks->where('status', 'on_route')->sum('capacity_tons');
-            $availableDriversCount = $driversOnly->filter(
-                fn ($d) => !in_array(strtolower((string) ($d->personnel_status ?? 'active')), ['on_leave', 'inactive', 'suspended'], true)
-            )->count();
-
-            $todayTripsAgg = CollectionRoute::whereDate('collection_date', $todayStr)
-                ->selectRaw("COUNT(*) as total, COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed")
-                ->first();
-            $todayTripsScheduled = (int) ($todayTripsAgg->total ?? 0);
-            $todayTripsCompleted = (int) ($todayTripsAgg->completed ?? 0);
-
             return [
                 'success' => true,
                 'message' => 'Analytics retrieved successfully.',
 
                 'totals' => [
-                    'users'           => $totalUsers,
-                    'residents'       => $totalResidents,
-                    'barangay_admins' => $totalBarangayAdmins,
-                    'inspectors'      => $totalInspectors,
                     'employees'     => $driversOnly->count(),
                     'contractors'   => $contractorAnalytics['total_contractors'],
                     'vendors'       => $vendorInspection['total_vendors'],
@@ -213,21 +178,6 @@ class AnalyticsController extends Controller
                     'total_crew_headcount' => $totalCrewCount,
                 ],
 
-                'dispatch_readiness' => [
-                    'total_fleet_capacity_tons' => round($totalCapacityTons, 2),
-                    'active_fleet_capacity_tons' => round($activeCapacityTons, 2),
-                    'deployed_capacity_tons' => round($deployedCapacityTons, 2),
-                    'fleet_utilization_percent' => $activeCapacityTons > 0
-                        ? round(($deployedCapacityTons / $activeCapacityTons) * 100, 1)
-                        : 0.0,
-                    'total_drivers' => $driversOnly->count(),
-                    'ready_drivers' => $availableDriversCount,
-                    'driver_readiness_percent' => $driversOnly->count() > 0
-                        ? round(($availableDriversCount / $driversOnly->count()) * 100, 1)
-                        : 0.0,
-                    'today_trips_dispatched' => $todayTripsScheduled,
-                    'today_trips_completed' => $todayTripsCompleted,
-                ],
                 'collection_summary' => [
                     'total_logs' => $logsTotal,
                     'total_tons_collected' => round($logsTons, 2),
@@ -1134,79 +1084,5 @@ class AnalyticsController extends Controller
             'contractor_trucks' => $contractorTrucks,
             'partners' => $partners,
         ];
-    }
-    /*
-    |--------------------------------------------------------------------------
-    | EXPECTED HISTORICAL AVERAGE VS ACTUAL RECORDED WEIGHT COMPARISON
-    |--------------------------------------------------------------------------
-    */
-
-    public function weightComparison(Request $request)
-    {
-        $days = max(1, min(90, (int) $request->query('days', 7)));
-        $since = Carbon::now('Asia/Manila')->subDays($days)->startOfDay();
-
-        $barangays = Barangay::where('is_active', true)->orderBy('id')->get(['id', 'name', 'code']);
-
-        // Historical baseline per barangay from clenro_pileup_reports (grouped by location_zone)
-        $historicalByZone = ClenroPileupReport::selectRaw('LOWER(location_zone) as zone_key, AVG(estimated_tonnage) as avg_tons, COUNT(*) as sample_count')
-            ->whereNotNull('location_zone')
-            ->groupByRaw('LOWER(location_zone)')
-            ->get()
-            ->keyBy('zone_key');
-
-        // Actual logs in the selected window
-        $recentLogs = CollectionLog::where('created_at', '>=', $since)
-            ->get(['barangay_id', 'barangay_name', 'amount_collected', 'unit']);
-
-        $actualByBrgyId = [];
-        foreach ($recentLogs as $log) {
-            $bId = $log->barangay_id;
-            if (!$bId && $log->barangay_name) {
-                $matched = $barangays->first(fn ($b) => strcasecmp($b->name, $log->barangay_name) === 0);
-                $bId = $matched?->id;
-            }
-            if ($bId) {
-                $tons = CollectionDssSyncService::toMetricTons((float) $log->amount_collected, $log->unit);
-                $actualByBrgyId[$bId] = ($actualByBrgyId[$bId] ?? 0.0) + $tons;
-            }
-        }
-
-        $rows = $barangays->map(function ($b) use ($historicalByZone, $actualByBrgyId) {
-            $hist = $historicalByZone->get(strtolower(trim($b->name)));
-            $expectedAvg = $hist ? round((float) $hist->avg_tons, 2) : 0.0;
-            $actualTons = round((float) ($actualByBrgyId[$b->id] ?? 0.0), 2);
-            $varianceTons = round($actualTons - $expectedAvg, 2);
-            $variancePct = $expectedAvg > 0 ? round(($varianceTons / $expectedAvg) * 100, 1) : 0.0;
-
-            $anomaly = 'normal';
-            if ($expectedAvg > 0 && $actualTons <= 0) {
-                $anomaly = 'missed_or_zero';
-            } elseif ($expectedAvg > 0 && $variancePct <= -25) {
-                $anomaly = 'under_collected';
-            } elseif ($expectedAvg > 0 && $variancePct >= 25) {
-                $anomaly = 'over_collected';
-            }
-
-            return [
-                'barangay_id' => $b->id,
-                'barangay_name' => $b->name,
-                'code' => $b->code,
-                'expected_avg_tons' => $expectedAvg,
-                'actual_recorded_tons' => $actualTons,
-                'variance_tons' => $varianceTons,
-                'variance_percent' => $variancePct,
-                'sample_count' => $hist ? (int) $hist->sample_count : 0,
-                'anomaly_flag' => $anomaly,
-                'needs_verification' => $anomaly !== 'normal',
-            ];
-        })->values();
-
-        return response()->json([
-            'success' => true,
-            'window_days' => $days,
-            'anomalies_count' => $rows->where('needs_verification', true)->count(),
-            'data' => $rows,
-        ]);
     }
 }

@@ -93,48 +93,21 @@ class Barangay1to40Seeder extends Seeder
             }
         }
 
-        // Seed 4 garbage trucks for Cagayan de Oro routes (respecting unique driver_id per truck)
-        $driverUserIds = DB::table('users')
-            ->join('user_roles', 'users.id', '=', 'user_roles.user_id')
-            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('roles.name', 'driver')
-            ->orderBy('users.id')
-            ->pluck('users.id')
-            ->values()
-            ->all();
-
-        $truckSpecs = [
-            1 => ['type' => 'Rear-Loader Compactor', 'cap' => '12 m³ (6.5 MT)', 'tons' => 6.50],
-            2 => ['type' => 'Compactor (6.5T)', 'cap' => '12 m³ (6.5 MT)', 'tons' => 6.50],
-            3 => ['type' => 'Dump Truck', 'cap' => '10 m³ (5.0 MT)', 'tons' => 5.00],
-            4 => ['type' => 'Mini Dump Truck', 'cap' => '4 m³ (3.0 MT)', 'tons' => 3.00],
-        ];
+        // Seed 4 garbage trucks for Cagayan de Oro routes
+        $driverUser = DB::table('users')->where('email', 'driver@katokkalinis.com')->first();
+        $driverId = $driverUser ? $driverUser->id : null;
 
         for ($t = 1; $t <= 4; $t++) {
             $plate = sprintf("KAL-%03d", 100 + $t);
             $num = "TRK-0" . $t;
-            $spec = $truckSpecs[$t];
-            $assignedDriverId = $driverUserIds[$t - 1] ?? null;
-
-            // Avoid unique driver_id conflict if already assigned to another truck
-            if ($assignedDriverId !== null) {
-                $takenByOther = DB::table('trucks')
-                    ->where('driver_id', $assignedDriverId)
-                    ->where('plate_number', '!=', $plate)
-                    ->exists();
-                if ($takenByOther) {
-                    $assignedDriverId = null;
-                }
-            }
+            $type = $t % 2 === 0 ? "Compactor Truck" : "Rear-Loader Compactor";
 
             DB::table('trucks')->updateOrInsert(
                 ['plate_number' => $plate],
                 [
                     'truck_number' => $num,
-                    'driver_id' => $assignedDriverId,
-                    'truck_type' => $spec['type'],
-                    'capacity' => $spec['cap'],
-                    'capacity_tons' => $spec['tons'],
+                    'driver_id' => $driverId,
+                    'truck_type' => $type,
                     'status' => 'available',
                     'created_at' => now(),
                     'updated_at' => now(),

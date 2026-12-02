@@ -396,34 +396,6 @@
         </div>
     </div>
 
-    <!-- Generated Barangay Admin Account Credentials Modal -->
-    <div id="generated-account-modal" class="modal">
-        <div class="modal-content" style="max-width: 480px;">
-            <div class="modal-header">
-                <h3 style="margin:0; color:var(--green-800);">Barangay Admin Account Created</h3>
-                <span class="close-btn" onclick="document.getElementById('generated-account-modal').classList.remove('active')">&times;</span>
-            </div>
-            <div style="padding: 6px 0 12px;">
-                <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">
-                    A Barangay Administrator account has been automatically generated for <strong id="gen-acc-brgy"></strong>. Share these credentials securely; the administrator can change their password anytime in <strong>Account Settings</strong>.
-                </p>
-                <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:10px;">
-                    <div>
-                        <div style="font-size:11px; font-weight:700; color:#64748B; text-transform:uppercase;">Account Email</div>
-                        <div id="gen-acc-email" style="font-size:14px; font-weight:700; color:#0F172A; font-family:monospace; word-break:break-all;"></div>
-                    </div>
-                    <div>
-                        <div style="font-size:11px; font-weight:700; color:#64748B; text-transform:uppercase;">Default Password</div>
-                        <div id="gen-acc-password" style="font-size:15px; font-weight:800; color:#15803D; font-family:monospace; letter-spacing:0.5px;"></div>
-                    </div>
-                </div>
-            </div>
-            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
-                <button type="button" class="btn" onclick="copyGeneratedCredentials()" style="width:auto; background:var(--surface-alt); color:var(--text); border:1px solid var(--border); padding:8px 16px;">Copy Credentials</button>
-                <button type="button" class="btn" onclick="document.getElementById('generated-account-modal').classList.remove('active')" style="width:auto; padding:8px 18px;">Done</button>
-            </div>
-        </div>
-    </div>
     <script src="js/app.js"></script>
     <script>
         let allBarangays = [];
@@ -652,9 +624,6 @@
                 if (typeof invalidateBarangaysCache === 'function') invalidateBarangaysCache();
                 closeBarangayModal();
                 if (typeof showToast === 'function') showToast((res && res.message) || 'Barangay saved.', 'success');
-                if (!id && res && res.generated_account) {
-                    showGeneratedAccountModal(res.barangay?.name || payload.name, res.generated_account);
-                }
                 await loadBarangays(true);
             } catch (err) {
                 showErr(err.message || 'Failed to save barangay.');
@@ -690,23 +659,6 @@
             }
         }
 
-        function showGeneratedAccountModal(barangayName, acc) {
-            document.getElementById('gen-acc-brgy').textContent = barangayName || 'this barangay';
-            document.getElementById('gen-acc-email').textContent = acc.email || '';
-            document.getElementById('gen-acc-password').textContent = acc.default_password || '';
-            document.getElementById('generated-account-modal').classList.add('active');
-        }
-
-        function copyGeneratedCredentials() {
-            const email = document.getElementById('gen-acc-email')?.textContent || '';
-            const pass = document.getElementById('gen-acc-password')?.textContent || '';
-            const text = `Barangay Admin Email: ${email}\nDefault Password: ${pass}`;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(() => {
-                    if (typeof showToast === 'function') showToast('Credentials copied to clipboard.', 'success');
-                }).catch(() => {});
-            }
-        }
         document.addEventListener('DOMContentLoaded', () => {
             loadBarangays(true);
         });
