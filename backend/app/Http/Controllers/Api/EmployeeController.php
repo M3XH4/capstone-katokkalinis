@@ -41,8 +41,24 @@ class EmployeeController extends Controller
             ->map(fn (User $u) => $this->formatEmployee($u))
             ->values();
 
-        $trucks = Truck::orderBy('truck_number', 'asc')
-            ->get(['id', 'truck_number', 'plate_number', 'truck_type', 'driver_id', 'status']);
+        $trucks = Truck::with('driver:id,name,employee_code')
+            ->orderBy('truck_number', 'asc')
+            ->get(['id', 'truck_number', 'plate_number', 'truck_type', 'capacity', 'capacity_tons', 'crew_size', 'driver_id', 'status'])
+            ->map(function (Truck $t) {
+                return [
+                    'id' => $t->id,
+                    'truck_number' => $t->truck_number,
+                    'plate_number' => $t->plate_number,
+                    'truck_type' => $t->truck_type,
+                    'capacity' => $t->capacity,
+                    'capacity_tons' => $t->capacity_tons,
+                    'crew_size' => $t->crew_size ?? 3,
+                    'driver_id' => $t->driver_id,
+                    'driver_name' => $t->driver?->name,
+                    'status' => $t->status,
+                ];
+            })
+            ->values();
 
         return response()->json([
             'success' => true,
@@ -56,7 +72,20 @@ class EmployeeController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
+        $input = $request->all();
+        if (isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = strtolower(trim($input['email']));
+        }
+        if (isset($input['employee_code']) && is_string($input['employee_code'])) {
+            $trimmedCode = strtoupper(trim($input['employee_code']));
+            $input['employee_code'] = $trimmedCode !== '' ? $trimmedCode : null;
+        }
+        if (isset($input['license_no']) && is_string($input['license_no'])) {
+            $trimmedLic = strtoupper(trim($input['license_no']));
+            $input['license_no'] = $trimmedLic !== '' ? $trimmedLic : null;
+        }
+
+        $validator = Validator::make($input, [
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string|max:30',
@@ -69,7 +98,7 @@ class EmployeeController extends Controller
             'partner' => 'nullable|string|max:120',
             'zone' => 'nullable|string|max:160',
             'shift' => 'nullable|string|max:160',
-            'employee_code' => 'nullable|string|max:60',
+            'employee_code' => 'nullable|string|max:60|unique:users,employee_code',
             'license_no' => 'nullable|string|max:80',
             'license_expiry' => 'nullable|string|max:40',
             'assigned_truck_id' => 'nullable|integer|exists:trucks,id',
@@ -82,6 +111,10 @@ class EmployeeController extends Controller
                 'message' => $validator->errors()->first() ?: 'Validation failed.',
                 'errors' => $validator->errors(),
             ], 422);
+        }
+
+        if ($dupErr = $this->validateEmployeeDuplicatesAndTruck($input, null)) {
+            return $dupErr;
         }
 
         $avatarPath = null;
@@ -195,7 +228,20 @@ class EmployeeController extends Controller
             ], 404);
         }
 
-        $validator = Validator::make($request->all(), [
+        $input = $request->all();
+        if (isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = strtolower(trim($input['email']));
+        }
+        if (isset($input['employee_code']) && is_string($input['employee_code'])) {
+            $trimmedCode = strtoupper(trim($input['employee_code']));
+            $input['employee_code'] = $trimmedCode !== '' ? $trimmedCode : null;
+        }
+        if (isset($input['license_no']) && is_string($input['license_no'])) {
+            $trimmedLic = strtoupper(trim($input['license_no']));
+            $input['license_no'] = $trimmedLic !== '' ? $trimmedLic : null;
+        }
+
+        $validator = Validator::make($input, [
             'name' => 'sometimes|required|string|max:255',
             'email' => 'sometimes|required|email|unique:users,email,' . $id,
             'phone' => 'nullable|string|max:30',
@@ -208,7 +254,7 @@ class EmployeeController extends Controller
             'partner' => 'nullable|string|max:120',
             'zone' => 'nullable|string|max:160',
             'shift' => 'nullable|string|max:160',
-            'employee_code' => 'nullable|string|max:60',
+            'employee_code' => 'nullable|string|max:60|unique:users,employee_code,' . $id,
             'license_no' => 'nullable|string|max:80',
             'license_expiry' => 'nullable|string|max:40',
             'assigned_truck_id' => 'nullable|integer|exists:trucks,id',
@@ -221,6 +267,10 @@ class EmployeeController extends Controller
                 'message' => $validator->errors()->first() ?: 'Validation failed.',
                 'errors' => $validator->errors(),
             ], 422);
+        }
+
+        if ($dupErr = $this->validateEmployeeDuplicatesAndTruck($input, (int) $employee->id)) {
+            return $dupErr;
         }
 
         $avatarUpdated = false;
@@ -533,6 +583,66 @@ class EmployeeController extends Controller
         }
     }
 
+    private function validateEmployeeDuplicatesAndTruck(array $input, ?int $ignoreUserId)
+    {
+        // 1. Unique Driver License Number (normalized uppercase, ignore blank/null)
+        if (!empty($input['license_no'])) {
+            $normLic = strtoupper(trim((string) $input['license_no']));
+            $dupDriver = Driver::whereRaw('UPPER(TRIM(license_number)) = ?', [$normLic])
+                ->when($ignoreUserId, fn ($q) => $q->where('user_id', '!=', $ignoreUserId))
+                ->with('user:id,name')
+                ->first();
+            if ($dupDriver) {
+                $owner = $dupDriver->user?->name ? " ({$dupDriver->user->name})" : '';
+                $msg = "Driver license number \"{$normLic}\" is already registered to another driver{$owner}.";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['license_no' => [$msg]],
+                ], 422);
+            }
+        }
+
+        // 2. Duplicate active driver full-name check (case-insensitive trimmed)
+        if (!empty($input['name'])) {
+            $normName = mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $input['name'])));
+            $dupName = User::where('is_archived', false)
+                ->whereHas('roles', fn ($q) => $q->whereIn('name', self::FIELD_ROLES))
+                ->when($ignoreUserId, fn ($q) => $q->where('id', '!=', $ignoreUserId))
+                ->whereRaw('LOWER(TRIM(name)) = ?', [$normName])
+                ->first();
+            if ($dupName) {
+                $msg = "An active field employee named \"{$dupName->name}\" already exists ({$dupName->email}).";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['name' => [$msg]],
+                ], 422);
+            }
+        }
+
+        // 3. Strict 1-Truck = 1-Driver: block stealing a truck already assigned to another driver
+        if (!empty($input['assigned_truck_id'])) {
+            $truckId = (int) $input['assigned_truck_id'];
+            $existingTruck = Truck::with('driver:id,name')
+                ->where('id', $truckId)
+                ->whereNotNull('driver_id')
+                ->when($ignoreUserId, fn ($q) => $q->where('driver_id', '!=', $ignoreUserId))
+                ->first();
+            if ($existingTruck) {
+                $holder = $existingTruck->driver?->name ?: "Driver #{$existingTruck->driver_id}";
+                $msg = "Truck {$existingTruck->truck_number} ({$existingTruck->plate_number}) is already assigned to {$holder}. Unassign it first before reassigning.";
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors' => ['assigned_truck_id' => [$msg]],
+                ], 422);
+            }
+        }
+
+        return null;
+    }
+
     private function syncTruckAssignment(User $user, mixed $truckId, bool $fieldPresent): void
     {
         if (!$fieldPresent) {
@@ -546,7 +656,11 @@ class EmployeeController extends Controller
             ->update(['driver_id' => null]);
 
         if ($parsedId) {
-            Truck::where('id', $parsedId)->update(['driver_id' => $user->id]);
+            Truck::where('id', $parsedId)
+                ->where(function ($q) use ($user) {
+                    $q->whereNull('driver_id')->orWhere('driver_id', $user->id);
+                })
+                ->update(['driver_id' => $user->id]);
         }
     }
 

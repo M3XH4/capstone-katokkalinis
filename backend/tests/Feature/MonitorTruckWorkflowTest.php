@@ -365,17 +365,21 @@ class MonitorTruckWorkflowTest extends TestCase
         $preflight->assertStatus(204);
         $this->assertEquals('86400', $preflight->headers->get('Access-Control-Max-Age'));
 
-        // Seed 6 trucks with logs so any N+1 loop would explode SQL query counts
+        // Seed 6 trucks with distinct drivers and logs so any N+1 loop would explode SQL query counts
         for ($i = 2; $i <= 6; $i++) {
+            $loopDriver = User::factory()->create([
+                'name' => "Perf Driver {$i}",
+                'email' => "perf.driver{$i}@katokkalinis.com",
+            ]);
             $t = Truck::create([
                 'truck_number' => "TRK-0{$i}",
                 'plate_number' => "KAL-10{$i}",
-                'driver_id' => $this->driverUser->id,
+                'driver_id' => $loopDriver->id,
                 'status' => $i % 2 === 0 ? 'on_route' : 'available',
                 'current_location' => "Barangay {$i}",
             ]);
             CollectionLog::create([
-                'driver_id' => $this->driverUser->id,
+                'driver_id' => $loopDriver->id,
                 'truck_id' => $t->id,
                 'barangay_name' => "Barangay {$i}",
                 'amount_collected' => 1.5,

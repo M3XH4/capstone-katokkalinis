@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\Violation;
 use App\Services\CollectionDssSyncService;
+use App\Services\VendorComplianceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -69,14 +70,58 @@ class AnalyticsController extends Controller
             )->first();
 
             // Single query for trucks reused by totals, status breakdown & contractor fleet split
-            $allTrucks = Truck::get(['id', 'status', 'contractor_id', 'operating_zone']);
-            $trucksByStatus = $allTrucks->groupBy('status')->map->count();
-            $activeTruckZones = $allTrucks
-                ->where('status', 'on_route')
-                ->pluck('operating_zone')
-                ->filter()
-                ->values()
-                ->all();
+            $allTrucks = Truck::get(['id', 'status', 'contractor_id', 'operating_zone', 'truck_type', 'capacity', 'capacity_tons', 'crew_size']);
+            $activeRoutesToday = CollectionRoute::where(function ($q) use ($todayStr) {
+                $q->whereDate('collection_date', '>=', $todayStr)
+                    ->whereIn('status', ['scheduled', 'pending', 'ongoing', 'in_progress', 'delayed']);
+            })->orWhereIn('status', ['ongoing', 'in_progress', 'delayed'])
+                ->get(['id', 'truck_id', 'status', 'route_name'])
+                ->groupBy('truck_id');
+
+            $effectiveCounts = ['available' => 0, 'to_dispatch' => 0, 'on_route' => 0, 'delayed' => 0, 'maintenance' => 0, 'inactive' => 0];
+            $totalCapTons = 0.0;
+            $operationalCapTons = 0.0;
+            $activeCrewCount = 0;
+            $totalCrewCount = 0;
+            $activeTruckZones = [];
+
+            foreach ($allTrucks as $tr) {
+                $rawSt = strtolower((string) ($tr->status ?: 'available'));
+                $trRoute = $activeRoutesToday->get($tr->id)?->first();
+                $rtSt = $trRoute ? strtolower((string) $trRoute->status) : null;
+                $capT = $tr->capacity_tons !== null && (float) $tr->capacity_tons > 0
+                    ? (float) $tr->capacity_tons
+                    : Truck::parseCapacityTons($tr->capacity, $tr->truck_type);
+                $crewN = (int) ($tr->crew_size ?: 3);
+                $totalCapTons += $capT;
+                $totalCrewCount += $crewN;
+
+                if (in_array($rawSt, ['maintenance', 'inactive'], true)) {
+                    $eff = $rawSt;
+                } elseif ($rtSt === 'delayed') {
+                    $eff = 'delayed';
+                } elseif ($rawSt === 'on_route' || in_array($rtSt, ['ongoing', 'in_progress'], true)) {
+                    $eff = 'on_route';
+                } elseif (in_array($rtSt, ['scheduled', 'pending'], true)) {
+                    $eff = 'to_dispatch';
+                } else {
+                    $eff = 'available';
+                }
+
+                $effectiveCounts[$eff] = ($effectiveCounts[$eff] ?? 0) + 1;
+                if (!in_array($eff, ['maintenance', 'inactive'], true)) {
+                    $operationalCapTons += $capT;
+                    $activeCrewCount += $crewN;
+                }
+                if (in_array($eff, ['on_route', 'to_dispatch', 'delayed'], true)) {
+                    $zoneLbl = $tr->operating_zone ?: $trRoute?->route_name;
+                    if (!empty($zoneLbl)) {
+                        $activeTruckZones[] = $zoneLbl;
+                    }
+                }
+            }
+            $trucksByStatus = collect($effectiveCounts);
+            $fleetCapOperationalPct = $totalCapTons > 0 ? round(($operationalCapTons / $totalCapTons) * 100, 1) : 0.0;
 
             // Single query for personnel & attendance reused by both employee_attendance and attendance_analytics (eliminates N+1)
             $fieldPersonnel = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['driver', 'employee']))
@@ -104,7 +149,7 @@ class AnalyticsController extends Controller
 
             // Single query for reports reused by totals, reports_by_status & reports_analytics
             $allReports = Report::with('barangay:id,name')
-                ->get(['id', 'barangay_id', 'title', 'location', 'status', 'created_at']);
+                ->get(['id', 'barangay_id', 'title', 'location', 'status', 'created_at', 'updated_at']);
             $reportsByStatus = $allReports->groupBy('status')->map->count();
 
             $vendorInspection = $this->vendorInspectionAnalytics();
@@ -120,7 +165,17 @@ class AnalyticsController extends Controller
                     'vendors'       => $vendorInspection['total_vendors'],
                     'reports'       => $allReports->count(),
                     'trucks'        => $allTrucks->count(),
-                    'active_trucks' => (int) ($trucksByStatus['on_route'] ?? 0),
+                    'active_trucks' => (int) (($effectiveCounts['on_route'] ?? 0) + ($effectiveCounts['delayed'] ?? 0)),
+                    'to_dispatch_trucks' => (int) ($effectiveCounts['to_dispatch'] ?? 0),
+                    'ready_trucks'  => (int) ($effectiveCounts['available'] ?? 0),
+                    'maintenance_trucks' => (int) ($effectiveCounts['maintenance'] ?? 0),
+                    'inactive_trucks' => (int) ($effectiveCounts['inactive'] ?? 0),
+                    'operational_trucks' => max(0, $allTrucks->count() - (int) ($effectiveCounts['maintenance'] ?? 0) - (int) ($effectiveCounts['inactive'] ?? 0)),
+                    'total_fleet_capacity_tons' => round($totalCapTons, 2),
+                    'operational_capacity_tons' => round($operationalCapTons, 2),
+                    'operational_capacity_pct' => $fleetCapOperationalPct,
+                    'active_crew_headcount' => $activeCrewCount,
+                    'total_crew_headcount' => $totalCrewCount,
                 ],
 
                 'collection_summary' => [
@@ -151,6 +206,7 @@ class AnalyticsController extends Controller
                 // Expanded Cross-Module Analytics
                 'waste_analytics' => $this->wasteAnalytics($allLogs),
                 'route_schedule_analytics' => $this->routeScheduleAnalytics(),
+                'barangay_overcapacity' => $this->barangayOvercapacityAnalytics(),
                 'vendor_inspection_analytics' => $vendorInspection,
                 'reports_analytics' => $this->reportsAnalytics($allReports),
                 'attendance_analytics' => $this->attendanceAnalytics($fieldPersonnel, $allAttendance, $attendanceByUser),
@@ -161,7 +217,7 @@ class AnalyticsController extends Controller
         $bypassCache = $request->boolean('fresh') || app()->runningUnitTests();
         $payload = $bypassCache
             ? $buildPayload()
-            : Cache::remember('analytics_overview_payload_v2', 10, $buildPayload);
+            : Cache::remember('analytics_overview_payload_v3', 10, $buildPayload);
 
         return response()->json($payload);
     }
@@ -466,6 +522,7 @@ class AnalyticsController extends Controller
         }, $locationMap)), 0, 5);
 
         return [
+            'total_logs' => $finalizedLogs + $pendingLogs,
             'total_tons' => round($totalTons, 2),
             'finalized_tons' => round($finalizedTons, 2),
             'pending_tons' => round($pendingTons, 2),
@@ -485,8 +542,13 @@ class AnalyticsController extends Controller
 
     private function routeScheduleAnalytics(): array
     {
-        $routes = CollectionRoute::get([
+        $routes = CollectionRoute::with([
+            'truck:id,truck_number,plate_number,status',
+            'stops:id,collection_route_id,stop_order',
+        ])->get([
             'id',
+            'route_name',
+            'truck_id',
             'collection_stops',
             'collection_date',
             'status',
@@ -501,6 +563,8 @@ class AnalyticsController extends Controller
         $todayRoutes = 0;
         $totalStops = 0;
         $completedStops = 0;
+        $routeTruckConflicts = [];
+        $routeDates = [];
 
         foreach ($routes as $rt) {
             $st = strtolower((string) ($rt->status ?? 'scheduled'));
@@ -508,6 +572,18 @@ class AnalyticsController extends Controller
                 $completed++;
             } elseif ($st === 'ongoing' || $st === 'in_progress') {
                 $ongoing++;
+                if ($rt->truck && strtolower((string) ($rt->truck->status ?? '')) !== 'on_route') {
+                    $routeTruckConflicts[] = [
+                        'route_id' => $rt->id,
+                        'route_name' => $rt->route_name ?: "Route #{$rt->id}",
+                        'route_status' => $st,
+                        'collection_date' => $rt->collection_date ? Carbon::parse($rt->collection_date)->toDateString() : null,
+                        'truck_id' => $rt->truck->id,
+                        'truck_number' => $rt->truck->truck_number,
+                        'plate_number' => $rt->truck->plate_number,
+                        'truck_status' => $rt->truck->status ?? 'available',
+                    ];
+                }
             } elseif ($st === 'delayed') {
                 $delayed++;
             } elseif ($st === 'cancelled') {
@@ -517,23 +593,43 @@ class AnalyticsController extends Controller
             }
 
             $rtDate = $rt->collection_date ? Carbon::parse($rt->collection_date)->toDateString() : null;
-            if ($rtDate === $todayStr) {
-                $todayRoutes++;
+            if ($rtDate) {
+                $routeDates[] = $rtDate;
+                if ($rtDate === $todayStr) {
+                    $todayRoutes++;
+                }
             }
 
-            $stops = is_array($rt->collection_stops) ? $rt->collection_stops : [];
-            $totalStops += count($stops);
-            foreach ($stops as $s) {
-                if (is_array($s) && strtolower((string) ($s['status'] ?? '')) === 'completed') {
-                    $completedStops++;
+            // Prefer JSON collection_stops when populated, otherwise fall back to relational collection_route_stops
+            $stops = is_array($rt->collection_stops) && count($rt->collection_stops) > 0
+                ? $rt->collection_stops
+                : null;
+
+            if ($stops !== null) {
+                $totalStops += count($stops);
+                foreach ($stops as $s) {
+                    if (is_array($s) && strtolower((string) ($s['status'] ?? '')) === 'completed') {
+                        $completedStops++;
+                    }
+                }
+            } elseif ($rt->relationLoaded('stops') && $rt->stops->isNotEmpty()) {
+                $stopCount = $rt->stops->count();
+                $totalStops += $stopCount;
+                if ($st === 'completed') {
+                    $completedStops += $stopCount;
                 }
             }
         }
 
         $totalRoutes = $routes->count();
-        $activeDenom = max(1, $totalRoutes - $cancelled);
-        $completionRate = $totalRoutes > 0 ? round(($completed / $activeDenom) * 100, 1) : 0.0;
-        $stopsCompletionPct = $totalStops > 0 ? round(($completedStops / $totalStops) * 100, 1) : 0.0;
+        $activeDenom = max(0, $totalRoutes - $cancelled);
+        $completionRate = $activeDenom > 0 ? round(($completed / $activeDenom) * 100, 1) : null;
+        $stopsCompletionPct = $totalStops > 0 ? round(($completedStops / $totalStops) * 100, 1) : null;
+
+        sort($routeDates);
+        $dateRange = count($routeDates) > 0
+            ? ['start' => $routeDates[0], 'end' => $routeDates[count($routeDates) - 1]]
+            : null;
 
         $upcomingSchedules = 0;
         try {
@@ -554,6 +650,114 @@ class AnalyticsController extends Controller
             'total_stops' => $totalStops,
             'completed_stops' => $completedStops,
             'stops_completion_pct' => $stopsCompletionPct,
+            'route_truck_conflicts' => $routeTruckConflicts,
+            'date_range' => $dateRange,
+        ];
+    }
+
+    /**
+     * Identify barangays currently experiencing route or disposal capacity overload.
+     */
+    private function barangayOvercapacityAnalytics(): array
+    {
+        $todayStr = Carbon::now('Asia/Manila')->toDateString();
+
+        $activeRoutes = CollectionRoute::with([
+            'truck:id,truck_number,plate_number,truck_type,capacity_tons,capacity,current_load_tons,status',
+            'barangay:id,name,historical_daily_tons',
+        ])
+            ->where(function ($q) use ($todayStr) {
+                $q->whereDate('collection_date', '>=', $todayStr)
+                    ->orWhereIn('status', ['ongoing', 'in_progress', 'delayed']);
+            })
+            ->whereNotIn('status', ['completed', 'cancelled'])
+            ->orderByDesc('id')
+            ->get();
+
+        $historicalLookup = Barangay::where('is_active', true)
+            ->get(['name', 'historical_daily_tons'])
+            ->mapWithKeys(fn ($b) => [mb_strtolower(trim((string) $b->name)) => (float) ($b->historical_daily_tons ?? 0)]);
+
+        $overcapacityMap = [];
+        $totalOverflowTons = 0.0;
+        $maxUtilPct = 0;
+
+        foreach ($activeRoutes as $rt) {
+            $truckCap = $rt->truck
+                ? ($rt->truck->capacity_tons !== null && (float) $rt->truck->capacity_tons > 0
+                    ? (float) $rt->truck->capacity_tons
+                    : Truck::parseCapacityTons($rt->truck->capacity, $rt->truck->truck_type))
+                : 6.5;
+            $truckCap = max(0.5, (float) $truckCap);
+
+            $stops = is_array($rt->collection_stops) ? $rt->collection_stops : [];
+            $stopNames = [];
+            $historicalSum = 0.0;
+            foreach ($stops as $s) {
+                $name = is_array($s) ? trim((string) ($s['name'] ?? $s['location_name'] ?? '')) : trim((string) $s);
+                if ($name !== '') {
+                    $stopNames[] = $name;
+                    $historicalSum += (float) ($historicalLookup->get(mb_strtolower($name), 0.0));
+                }
+            }
+            if (empty($stopNames) && $rt->barangay?->name) {
+                $stopNames[] = trim((string) $rt->barangay->name);
+                $historicalSum += (float) ($rt->barangay->historical_daily_tons ?? 0.0);
+            }
+
+            $expectedTons = (float) ($rt->expected_tonnage ?? 0);
+            if ($expectedTons <= 0 && $historicalSum > 0) {
+                $expectedTons = $historicalSum;
+            }
+            $currentLoad = (float) ($rt->truck?->current_load_tons ?? 0);
+            $effectiveLoad = max($expectedTons, $currentLoad);
+            $utilPct = (int) round(($effectiveLoad / $truckCap) * 100);
+            $isOverloaded = (bool) $rt->capacity_overloaded || ($effectiveLoad > $truckCap);
+
+            if (!$isOverloaded) {
+                continue;
+            }
+
+            $overflow = max(0.0, round($effectiveLoad - $truckCap, 2));
+            $totalOverflowTons += $overflow;
+            if ($utilPct > $maxUtilPct) {
+                $maxUtilPct = $utilPct;
+            }
+
+            $tripCode = 'TRIP-' . str_pad((string) $rt->id, 4, '0', STR_PAD_LEFT);
+            foreach ($stopNames as $bName) {
+                $key = mb_strtolower($bName);
+                if (!isset($overcapacityMap[$key]) || $utilPct > $overcapacityMap[$key]['utilization_pct']) {
+                    $overcapacityMap[$key] = [
+                        'barangay_name' => $bName,
+                        'route_id' => $rt->id,
+                        'trip_code' => $tripCode,
+                        'route_name' => $rt->route_name ?: $tripCode,
+                        'truck_id' => $rt->truck_id,
+                        'truck_plate' => $rt->truck?->plate_number ?: ($rt->truck?->truck_number ?: 'Unassigned'),
+                        'expected_tons' => round($effectiveLoad, 2),
+                        'truck_capacity_tons' => round($truckCap, 2),
+                        'overflow_tons' => $overflow,
+                        'utilization_pct' => max(100, $utilPct),
+                        'capacity_overloaded' => (bool) $rt->capacity_overloaded,
+                    ];
+                }
+            }
+        }
+
+        $items = array_values($overcapacityMap);
+        usort($items, fn ($a, $b) => $b['utilization_pct'] <=> $a['utilization_pct'] ?: $b['overflow_tons'] <=> $a['overflow_tons']);
+
+        return [
+            'count' => count($items),
+            'total_overflow_tons' => round($totalOverflowTons, 2),
+            'max_utilization_pct' => $maxUtilPct,
+            'primary_barangay' => $items[0]['barangay_name'] ?? null,
+            'summary_names' => !empty($items)
+                ? implode(', ', array_map(fn ($i) => $i['barangay_name'], array_slice($items, 0, 3)))
+                    . (count($items) > 3 ? ' +' . (count($items) - 3) . ' more' : '')
+                : 'None',
+            'barangays' => $items,
         ];
     }
 
@@ -566,11 +770,19 @@ class AnalyticsController extends Controller
     private function vendorInspectionAnalytics(): array
     {
         $vendors = Vendor::get(['id', 'status', 'compliance_score', 'compliance_grade', 'market']);
+        $inspections = Inspection::orderByDesc('inspected_at')
+            ->orderByDesc('id')
+            ->get(['id', 'vendor_id', 'total_score', 'status', 'decision', 'inspected_at']);
+
+        // Group inspections by vendor so vendors with un-synced compliance_grade ('N/A'/null) derive their current grade from their latest completed inspection
+        $inspectionsByVendor = $inspections->groupBy('vendor_id');
+
         $totalVendors = $vendors->count();
         $approvedVendors = 0;
         $pendingVendors = 0;
         $suspendedVendors = 0;
         $gradeDist = ['A' => 0, 'B' => 0, 'C' => 0];
+        $ungradedVendors = 0;
 
         foreach ($vendors as $v) {
             $st = strtolower((string) ($v->status ?? 'pending'));
@@ -583,14 +795,28 @@ class AnalyticsController extends Controller
             }
 
             $g = strtoupper(trim((string) ($v->compliance_grade ?? '')));
+            if (!isset($gradeDist[$g]) && !in_array($g, ['D', 'F'], true)) {
+                $vendorInspections = $inspectionsByVendor->get($v->id, collect());
+                $latest = $vendorInspections->first(
+                    fn ($i) => strtolower((string) $i->status) === 'completed' && strtolower((string) $i->decision) === 'accepted'
+                ) ?: $vendorInspections->first(
+                    fn ($i) => strtolower((string) $i->status) === 'completed'
+                ) ?: $vendorInspections->first();
+
+                if ($latest && $latest->total_score !== null) {
+                    $g = VendorComplianceService::calculateGradeLetter((int) $latest->total_score);
+                }
+            }
+
             if (isset($gradeDist[$g])) {
                 $gradeDist[$g]++;
             } elseif (in_array($g, ['D', 'F'], true)) {
                 $gradeDist['C']++;
+            } else {
+                $ungradedVendors++;
             }
         }
 
-        $inspections = Inspection::get(['id', 'total_score', 'status']);
         $totalInspections = $inspections->count();
         $flaggedInspections = $inspections->filter(
             fn ($i) => (int) ($i->total_score ?? 0) <= InspectionController::COMPLIANCE_FLAG_THRESHOLD
@@ -598,7 +824,10 @@ class AnalyticsController extends Controller
         $passedInspections = max(0, $totalInspections - $flaggedInspections);
         $avgScore = $totalInspections > 0
             ? round((float) $inspections->avg('total_score'), 1)
-            : 0.0;
+            : null;
+        $passRatePct = $totalInspections > 0
+            ? round(($passedInspections / $totalInspections) * 100, 1)
+            : null;
 
         $totalViolations = 0;
         $openViolations = 0;
@@ -630,10 +859,11 @@ class AnalyticsController extends Controller
             'total_inspections' => $totalInspections,
             'passed_inspections' => $passedInspections,
             'flagged_inspections' => $flaggedInspections,
-            'pass_rate_pct' => $totalInspections > 0 ? round(($passedInspections / $totalInspections) * 100, 1) : 0.0,
+            'pass_rate_pct' => $passRatePct,
             'avg_compliance_score' => $avgScore,
             'threshold' => InspectionController::COMPLIANCE_FLAG_THRESHOLD,
             'grade_distribution' => $gradeDist,
+            'ungraded_vendors' => $ungradedVendors,
             'total_violations' => $totalViolations,
             'open_violations' => $openViolations,
             'resolved_violations' => $resolvedViolations,
@@ -660,8 +890,12 @@ class AnalyticsController extends Controller
         $driverFieldIssues = 0;
         $brgyCounts = [];
         $turnaroundHoursList = [];
+        $reportDates = [];
 
         foreach ($reports as $r) {
+            if ($r->created_at) {
+                $reportDates[] = Carbon::parse($r->created_at)->timezone('Asia/Manila')->toDateString();
+            }
             $st = strtolower((string) ($r->status ?? 'pending'));
             if (in_array($st, ['resolved', 'completed', 'closed'], true)) {
                 $resolved++;
@@ -695,16 +929,22 @@ class AnalyticsController extends Controller
             ? round(array_sum($turnaroundHoursList) / count($turnaroundHoursList), 1)
             : null;
 
+        sort($reportDates);
+        $dateRange = count($reportDates) > 0
+            ? ['start' => $reportDates[0], 'end' => $reportDates[count($reportDates) - 1]]
+            : null;
+
         return [
             'total_reports' => $total,
             'pending' => $pending,
             'in_progress' => $inProgress,
             'resolved' => $resolved,
             'rejected' => $rejected,
-            'resolution_rate_pct' => $total > 0 ? round(($resolved / $total) * 100, 1) : 0.0,
+            'resolution_rate_pct' => $total > 0 ? round(($resolved / $total) * 100, 1) : null,
             'avg_turnaround_hours' => $avgTurnaroundHours,
             'driver_field_issues' => $driverFieldIssues,
             'top_barangays' => $topBarangays,
+            'date_range' => $dateRange,
         ];
     }
 
@@ -728,10 +968,32 @@ class AnalyticsController extends Controller
         $absent = $allAttendance->where('status', 'absent')->count();
         $onLeave = $allAttendance->where('status', 'on_leave')->count();
         $totalRecords = $allAttendance->count();
+        $loggedStaffCount = $allAttendance->pluck('user_id')->filter()->unique()->count();
 
-        $todayRecords = $allAttendance->filter(
-            fn ($a) => $a->date && Carbon::parse($a->date)->toDateString() === $todayStr
-        );
+        $normalizeDateStr = function ($att): ?string {
+            $raw = method_exists($att, 'getRawOriginal') ? $att->getRawOriginal('date') : null;
+            if (is_string($raw) && preg_match('/^\d{4}-\d{2}-\d{2}/', $raw, $m)) {
+                return $m[0];
+            }
+            if ($att->date) {
+                return Carbon::parse($att->date)->timezone('Asia/Manila')->toDateString();
+            }
+            return null;
+        };
+
+        $attDates = [];
+        $todayRecords = $allAttendance->filter(function ($a) use ($todayStr, $normalizeDateStr, &$attDates) {
+            $dStr = $normalizeDateStr($a);
+            if ($dStr) {
+                $attDates[] = $dStr;
+            }
+            return $dStr === $todayStr;
+        });
+
+        sort($attDates);
+        $dateRange = count($attDates) > 0
+            ? ['start' => $attDates[0], 'end' => $attDates[count($attDates) - 1]]
+            : null;
 
         $grouped = $prefetchedGrouped ?? $allAttendance->groupBy('user_id');
         $roster = $drivers->map(function ($emp) use ($grouped) {
@@ -751,15 +1013,20 @@ class AnalyticsController extends Controller
 
         return [
             'total_personnel' => $drivers->count(),
+            'logged_staff_count' => $loggedStaffCount,
             'total_records' => $totalRecords,
             'present' => $present,
             'late' => $late,
             'absent' => $absent,
             'on_leave' => $onLeave,
-            'attendance_rate_pct' => $totalRecords > 0 ? round((($present + $late) / $totalRecords) * 100, 1) : 0.0,
+            'attendance_rate_pct' => $totalRecords > 0 ? round((($present + $late) / $totalRecords) * 100, 1) : null,
+            'today_date' => $todayStr,
+            'today_records' => $todayRecords->count(),
             'today_present' => $todayRecords->where('status', 'present')->count(),
             'today_late' => $todayRecords->where('status', 'late')->count(),
             'today_absent' => $todayRecords->where('status', 'absent')->count(),
+            'today_on_leave' => $todayRecords->where('status', 'on_leave')->count(),
+            'date_range' => $dateRange,
             'roster' => $roster,
         ];
     }
@@ -780,7 +1047,7 @@ class AnalyticsController extends Controller
         $totalContracts = $contracts->count();
         $activeContracts = $contracts->filter(fn ($c) => strtolower((string) ($c->status ?? 'active')) === 'active')->count();
         $totalValue = (float) $contracts->sum('contract_value');
-        $avgPerf = $totalContracts > 0 ? round((float) $contracts->avg('performance'), 1) : 0.0;
+        $avgPerf = $totalContracts > 0 ? round((float) $contracts->avg('performance'), 1) : null;
 
         if ($prefetchedTrucks !== null) {
             $contractorTrucks = $prefetchedTrucks->filter(fn ($t) => !empty($t->contractor_id))->count();

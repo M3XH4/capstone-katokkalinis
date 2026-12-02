@@ -205,7 +205,8 @@ class TruckDssConnectionTest extends TestCase
     {
         Sanctum::actingAs($this->superAdmin);
 
-        $createRes = $this->postJson('/api/trucks', [
+        // Assigning the same driver already on TRK-02 to a second truck must be rejected (1 Truck = 1 Driver)
+        $this->postJson('/api/trucks', [
             'truck_number' => 'TRK-09',
             'plate_number' => 'KAL-109',
             'driver_id' => $this->driverUser->id,
@@ -214,8 +215,34 @@ class TruckDssConnectionTest extends TestCase
             'capacity' => '12 m³ (Approx. 6.5 MT)',
             'operating_zone' => 'Cogon Market Commercial Zone',
             'status' => 'available',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['driver_id']);
+
+        $driverRole = Role::firstOrCreate(['name' => 'driver'], ['description' => 'Driver']);
+        $secondDriver = User::factory()->create([
+            'name' => 'Pedro Santos',
+            'email' => 'pedro.driver@katokkalinis.com',
+            'employee_code' => 'CLENRO-DRV-902',
+        ]);
+        $secondDriver->roles()->sync([$driverRole->id]);
+        Driver::create([
+            'user_id' => $secondDriver->id,
+            'license_number' => 'DL-902',
+            'status' => 'available',
+        ]);
+
+        $createRes = $this->postJson('/api/trucks', [
+            'truck_number' => 'TRK-09',
+            'plate_number' => 'KAL-109',
+            'driver_id' => $secondDriver->id,
+            'contractor_id' => $this->contractor->id,
+            'truck_type' => 'Compactor Truck (10–12 cu.m / Heavy Duty - 16T)',
+            'capacity' => '12 m³ (Approx. 6.5 MT)',
+            'operating_zone' => 'Cogon Market Commercial Zone',
+            'status' => 'available',
         ])->assertCreated()
             ->assertJsonPath('truck.capacity', '12 m³ (Approx. 6.5 MT)')
+            ->assertJsonPath('truck.capacity_tons', 6.5)
             ->assertJsonPath('truck.operating_zone', 'Cogon Market Commercial Zone');
 
         $newTruckId = $createRes->json('truck.id');
@@ -231,7 +258,7 @@ class TruckDssConnectionTest extends TestCase
         ])->assertOk();
 
         $this->assertDatabaseHas('drivers', [
-            'user_id' => $this->driverUser->id,
+            'user_id' => $secondDriver->id,
             'status' => 'on_route',
         ]);
 

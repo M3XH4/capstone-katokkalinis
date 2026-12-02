@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Barangay;
 use App\Models\CollectionLog;
 use App\Models\CollectionLogAudit;
+use App\Models\CollectionRoute;
 use App\Models\Notification;
 use App\Models\Truck;
 use App\Models\User;
@@ -95,10 +96,13 @@ class CollectionLogController extends Controller
             $truckId = Truck::where('truck_number', trim($validated['truck_number']))->value('id');
         }
         if (!$truckId) {
-            $driverTruck = Truck::where('driver_id', $user->id)->first();
-            if ($driverTruck) {
-                $truckId = $driverTruck->id;
-            }
+            $activeRouteTruckId = CollectionRoute::where('assigned_personnel_id', $user->id)
+                ->whereIn('status', ['ongoing', 'in_progress', 'scheduled', 'delayed'])
+                ->orderByRaw("CASE WHEN status IN ('ongoing','in_progress') THEN 0 ELSE 1 END")
+                ->orderByDesc('id')
+                ->value('truck_id');
+
+            $truckId = $activeRouteTruckId ?: Truck::where('driver_id', $user->id)->value('id');
         }
 
         // 4. Process Photo Upload (Proof of pickup / waste photos)
@@ -148,13 +152,40 @@ class CollectionLogController extends Controller
                 if ($effectiveLocation === '') {
                     $effectiveLocation = trim((string) $validated['barangay_name']);
                 }
-                if ($truckId && $effectiveLocation !== '') {
+                if ($truckId) {
                     $linkedTruck = Truck::find($truckId);
                     if ($linkedTruck) {
-                        $linkedTruck->current_location = $effectiveLocation;
-                        $linkedTruck->current_location_source = 'disposal_log';
-                        $linkedTruck->location_updated_at = $serverTimestamp;
+                        if ($effectiveLocation !== '') {
+                            $linkedTruck->current_location = $effectiveLocation;
+                            $linkedTruck->current_location_source = 'disposal_log';
+                            $linkedTruck->location_updated_at = $serverTimestamp;
+                        }
+                        $loggedTons = CollectionDssSyncService::toMetricTons((float) $validated['amount_collected'], $validated['unit'] ?? 'tons');
+                        $linkedTruck->current_load_tons = round((float) ($linkedTruck->current_load_tons ?? 0) + $loggedTons, 2);
                         $linkedTruck->save();
+
+                        // Automatically push Cycle 2 / Relief Truck alert to DSS queue at 100% capacity with remaining stops
+                        $capTons = (float) ($linkedTruck->capacity_tons ?: Truck::parseCapacityTons($linkedTruck->capacity, $linkedTruck->truck_type));
+                        if ($capTons > 0 && $linkedTruck->current_load_tons >= $capTons) {
+                            $activeRoute = CollectionRoute::where('truck_id', $linkedTruck->id)
+                                ->whereIn('status', ['ongoing', 'in_progress', 'scheduled'])
+                                ->orderByDesc('id')
+                                ->first();
+
+                            if ($activeRoute) {
+                                $stopsArr = is_array($activeRoute->collection_stops) ? $activeRoute->collection_stops : [];
+                                $remainingCount = collect($stopsArr)
+                                    ->filter(fn ($s) => strtolower((string) ($s['status'] ?? 'pending')) !== 'completed')
+                                    ->count();
+                                if ($remainingCount > 0 && !$activeRoute->capacity_overloaded) {
+                                    $activeRoute->capacity_overloaded = true;
+                                    $activeRoute->emergency_type = $activeRoute->emergency_type ?: 'full_capacity';
+                                    $activeRoute->emergency_reported_at = $serverTimestamp;
+                                    $activeRoute->emergency_notes = "100% truck capacity reached ({$linkedTruck->current_load_tons}t / {$capTons}t) with {$remainingCount} stop(s) remaining.";
+                                    $activeRoute->save();
+                                }
+                            }
+                        }
                     }
                 }
 
