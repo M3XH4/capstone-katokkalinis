@@ -166,7 +166,9 @@ export default function Profile() {
               : (res.user.roles?.[0]?.name || moduleRole);
           const finalRole = detectedRole === "vendor" ? "vendor" : "resident";
           setRole(finalRole);
-          await AsyncStorage.setItem("userRole", finalRole);
+          if (detectedRole === "vendor" || detectedRole === "resident") {
+            await AsyncStorage.setItem("userRole", finalRole);
+          }
 
           if (res.user.name) {
             setName(res.user.name);

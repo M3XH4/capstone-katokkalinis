@@ -27,6 +27,11 @@ class UserController extends Controller
             $query->whereDoesntHave('roles', function ($q) {
                 $q->where('name', 'super_admin');
             });
+
+            $callerBarangayId = $request->user()?->barangay_id;
+            if ($callerBarangayId) {
+                $query->where('barangay_id', $callerBarangayId);
+            }
         }
 
         if ($request->filled('role')) {
@@ -101,6 +106,7 @@ class UserController extends Controller
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:6',
             'phone' => 'nullable|string|max:40',
+            'barangay_id' => 'nullable|integer|exists:barangays,id',
             'role_ids' => 'nullable|array',
             'role_ids.*' => 'integer|exists:roles,id',
             'role' => 'nullable|string',
@@ -142,10 +148,16 @@ class UserController extends Controller
             }
         }
 
+        $assignedBarangayId = $request->filled('barangay_id') ? (int) $request->barangay_id : null;
+        if (!$isSuperAdmin && $request->user()?->barangay_id) {
+            $assignedBarangayId = (int) $request->user()->barangay_id;
+        }
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
+            'barangay_id' => $assignedBarangayId,
             'password' => Hash::make($request->password),
             'joined_at' => now(),
         ]);
@@ -228,6 +240,13 @@ class UserController extends Controller
             ], 403);
         }
 
+        if (!$this->isSuperAdmin($request->user()) && $request->user()?->barangay_id && (int) $user->barangay_id !== (int) $request->user()->barangay_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Access Denied: You can only manage users within your assigned barangay.',
+            ], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|required|string|max:255',
 
@@ -241,6 +260,7 @@ class UserController extends Controller
             'phone' => 'sometimes|nullable|string|max:40',
 
             'password' => 'sometimes|nullable|string|min:6',
+            'barangay_id' => 'sometimes|nullable|integer|exists:barangays,id',
         ]);
 
         if ($validator->fails()) {
@@ -278,6 +298,10 @@ class UserController extends Controller
 
         if ($request->filled('password')) {
             $user->password = bcrypt($request->password);
+        }
+
+        if ($request->has('barangay_id') && $this->isSuperAdmin($request->user())) {
+            $user->barangay_id = $request->filled('barangay_id') ? (int) $request->barangay_id : null;
         }
 
         $user->save();

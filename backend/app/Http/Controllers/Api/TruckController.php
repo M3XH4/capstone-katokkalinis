@@ -1044,7 +1044,6 @@ class TruckController extends Controller
                 ->whereDate('collection_date', '<=', now()->toDateString())
                 ->update(['status' => 'completed']);
         }
-
         $truck->update($payload);
 
         $truck->load(['driver:id,name,email,employee_code,phone,assigned_zone', 'contractor:id,contractor_code,company_name']);

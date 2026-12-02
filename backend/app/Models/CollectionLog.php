@@ -104,4 +104,12 @@ class CollectionLog extends Model
     {
         return $this->hasOne(ClenroPileupReport::class, 'collection_log_id');
     }
+
+    /**
+     * Admin verification record (stored separately so finalized logs stay immutable).
+     */
+    public function verification()
+    {
+        return $this->hasOne(CollectionLogVerification::class, 'collection_log_id');
+    }
 }

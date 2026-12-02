@@ -313,10 +313,22 @@ export default function Feedback() {
                 <View style={styles.cardFooterDivider} />
                 <View style={styles.feedbackCardFooter}>
                   <View style={styles.statusIndicator}>
-                    <MaterialCommunityIcons name="check-circle" size={13} color="#2E7D32" />
-                    <Text style={styles.statusIndicatorText}>Submitted to Municipal Dispatch</Text>
+                    <MaterialCommunityIcons
+                      name={f.status === "resolved" || f.admin_response ? "check-decagram" : "check-circle"}
+                      size={13}
+                      color={f.status === "resolved" || f.admin_response ? "#15803D" : "#2E7D32"}
+                    />
+                    <Text style={styles.statusIndicatorText}>
+                      {f.status ? `Status: ${String(f.status).toUpperCase()}` : "Submitted to Municipal Dispatch"}
+                    </Text>
                   </View>
                 </View>
+                {f.admin_response ? (
+                  <View style={{ marginTop: 8, backgroundColor: "#F0FDF4", padding: 10, borderRadius: 8, borderWidth: 1, borderColor: "#BBF7D0" }}>
+                    <Text style={{ fontSize: 11, fontWeight: "800", color: "#166534" }}>CLENRO Official Response:</Text>
+                    <Text style={{ fontSize: 12.5, color: "#14532D", marginTop: 2 }}>{f.admin_response}</Text>
+                  </View>
+                ) : null}
               </View>
             );
           })

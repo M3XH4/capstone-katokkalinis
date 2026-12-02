@@ -95,9 +95,6 @@ export default function Login() {
         await AsyncStorage.setItem("rememberMe", "false");
       }
 
-      // Register device push token with backend
-      registerDevicePushToken(result.user.role, result.user.barangay_id || null).catch(() => { });
-
       try {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch {

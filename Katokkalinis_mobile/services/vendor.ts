@@ -50,3 +50,7 @@ export async function fetchViolations() {
   return apiRequest("/violations", { method: "GET" });
 }
 
+export async function fetchVendorInspections() {
+  return apiRequest("/vendor/inspections", { method: "GET" });
+}
+

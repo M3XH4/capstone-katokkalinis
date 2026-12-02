@@ -93,14 +93,20 @@ class Barangay1to40Seeder extends Seeder
             }
         }
 
-        // Seed 4 garbage trucks for Cagayan de Oro routes
-        $driverUser = DB::table('users')->where('email', 'driver@katokkalinis.com')->first();
-        $driverId = $driverUser ? $driverUser->id : null;
+        // Seed 4 garbage trucks for Cagayan de Oro routes (unique driver per truck)
+        $driverEmails = [
+            1 => 'driver@katokkalinis.com',
+            2 => 'driver1@katokkalinis.com',
+            3 => 'danilo.driver@katokkalinis.com',
+            4 => 'rodrigo.driver@katokkalinis.com',
+        ];
 
         for ($t = 1; $t <= 4; $t++) {
             $plate = sprintf("KAL-%03d", 100 + $t);
             $num = "TRK-0" . $t;
             $type = $t % 2 === 0 ? "Compactor Truck" : "Rear-Loader Compactor";
+            $driverUser = DB::table('users')->where('email', $driverEmails[$t])->first();
+            $driverId = $driverUser ? $driverUser->id : null;
 
             DB::table('trucks')->updateOrInsert(
                 ['plate_number' => $plate],

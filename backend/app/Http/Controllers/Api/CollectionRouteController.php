@@ -40,8 +40,12 @@ class CollectionRouteController extends Controller
             ->all();
 
         $activeRoutes = CollectionRoute::with('truck:id,driver_id,status')
-            ->whereIn('status', ['scheduled', 'pending', 'ongoing', 'in_progress'])
-            ->whereDate('collection_date', '>=', $todayStr)
+            ->where(function ($q) use ($todayStr) {
+                $q->where(function ($sub) use ($todayStr) {
+                    $sub->whereIn('status', ['scheduled', 'pending', 'ongoing', 'in_progress', 'delayed'])
+                        ->whereDate('collection_date', '>=', $todayStr);
+                })->orWhereIn('status', ['ongoing', 'in_progress', 'delayed']);
+            })
             ->orderByDesc('id')
             ->get(['id', 'route_name', 'truck_id', 'assigned_personnel_id', 'status']);
 
@@ -86,7 +90,6 @@ class CollectionRouteController extends Controller
                 }
 
                 $hasActiveRoute = in_array($effectiveStatus, ['to_dispatch', 'on_route', 'delayed'], true);
-
                 return [
                     'id' => $t->id,
                     'truck_number' => $t->truck_number,
@@ -112,26 +115,27 @@ class CollectionRouteController extends Controller
                 ];
             });
 
+        $truckByDriver = Truck::whereNotNull('driver_id')->pluck('id', 'driver_id');
+
         $personnel = User::where('is_archived', false)
             ->whereHas('roles', function ($q) {
                 $q->whereIn('name', ['driver']);
             })
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'employee_code', 'personnel_status', 'assigned_zone'])
-            ->map(function (User $u) use ($absentIds, $activeRouteByDriver) {
+            ->map(function (User $u) use ($absentIds, $activeRouteByDriver, $truckByDriver) {
                 $st = strtolower((string) ($u->personnel_status ?: 'active'));
                 $isAbsent = in_array((int) $u->id, $absentIds, true);
                 $isAvail = !in_array($st, ['on_leave', 'inactive', 'maintenance'], true) && !$isAbsent;
                 $activeRoute = $activeRouteByDriver->get($u->id);
                 $hasActiveRoute = $activeRoute !== null;
-
                 return [
                     'id' => $u->id,
                     'name' => $u->name,
                     'email' => $u->email,
                     'employee_code' => $u->employee_code,
                     'personnel_status' => $isAbsent ? 'absent_today' : $st,
-                    'assigned_truck_id' => $activeRoute?->truck_id,
+                    'assigned_truck_id' => $activeRoute?->truck_id ?? ($truckByDriver[$u->id] ?? null),
                     'is_available' => $isAvail,
                     'has_active_route' => $hasActiveRoute,
                     'active_route_id' => $hasActiveRoute ? $activeRoute?->id : null,
@@ -167,6 +171,23 @@ class CollectionRouteController extends Controller
             'barangay:id,name',
             'stops',
         ]);
+
+        $caller = $request->user();
+        if ($caller && $caller->barangay_id) {
+            $caller->loadMissing('roles:id,name');
+            $isSuperAdmin = $caller->roles->contains('name', 'super_admin');
+            $isBarangayAdmin = $caller->roles->whereIn('name', ['admin', 'barangay_admin'])->isNotEmpty();
+            if ($isBarangayAdmin && !$isSuperAdmin) {
+                $brgyId = (int) $caller->barangay_id;
+                $brgyName = Barangay::where('id', $brgyId)->value('name');
+                $query->where(function ($q) use ($brgyId, $brgyName) {
+                    $q->where('barangay_id', $brgyId);
+                    if ($brgyName) {
+                        $q->orWhereHas('stops', fn ($sq) => $sq->where('location_name', 'like', "%{$brgyName}%"));
+                    }
+                });
+            }
+        }
 
         if ($request->filled('status') && strtolower($request->status) !== 'all') {
             $statusParam = strtolower(trim($request->status));
@@ -1520,6 +1541,32 @@ class CollectionRouteController extends Controller
 
         self::syncSchedulesAndNotifications($route, $eventLabel);
 
+        // Automated Approaching-Vehicle Sector Alert (non-GPS stop-progression trigger)
+        if (in_array($action, ['start_route', 'complete_stop'], true) && $newStatus !== 'completed') {
+            $nextPendingStop = collect($stops)->first(fn ($s) => strtolower((string) ($s['status'] ?? 'pending')) !== 'completed');
+            if ($nextPendingStop && !empty($nextPendingStop['name'])) {
+                $nextStopName = (string) $nextPendingStop['name'];
+                $nextBrgy = self::resolveBarangayFromStopName($nextStopName);
+                if ($nextBrgy) {
+                    $truckLabel = $route->truck?->plate_number
+                        ? "Truck {$route->truck->plate_number}"
+                        : 'The assigned collection truck';
+                    $approachTitle = "Collection Truck Approaching {$nextBrgy->name}";
+                    $approachMsg = "{$truckLabel} is now en route to {$nextStopName} ({$route->route_name}). Please prepare your waste for collection.";
+                    try {
+                        PushNotificationService::broadcast(
+                            'truck',
+                            $approachTitle,
+                            $approachMsg,
+                            ['barangay_id' => $nextBrgy->id, 'role' => 'resident'],
+                            ['route_id' => $route->id, 'next_stop' => $nextStopName, 'event' => 'approaching_sector']
+                        );
+                    } catch (\Throwable) {
+                    }
+                }
+            }
+        }
+
         $route->refresh()->load([
             'truck:id,truck_number,plate_number,truck_type,status,driver_id',
             'truck.driver:id,name',
@@ -1956,6 +2003,7 @@ class CollectionRouteController extends Controller
             'ongoing', 'in_progress' => 'Ongoing',
             'completed' => 'Completed',
             'delayed' => 'Delayed',
+            'rescheduled' => 'Rescheduled',
             'cancelled' => 'Cancelled',
             default => 'Scheduled',
         };

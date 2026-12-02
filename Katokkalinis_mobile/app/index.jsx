@@ -23,6 +23,7 @@ export default function SplashScreen() {
     let isMounted = true;
 
     const checkSessionAndNavigate = async () => {
+      let timerId;
       const startTime = Date.now();
       let targetRoute = "/welcome";
 
@@ -33,21 +34,38 @@ export default function SplashScreen() {
           AsyncStorage.getItem("rememberMe"),
         ]);
 
-        if (token && role && rememberMe !== "false") {
-          switch (role) {
-            case "driver":
-              targetRoute = "/driver/dashboard";
-              break;
-            case "inspector":
-              targetRoute = "/inspector/dashboard";
-              break;
-            case "vendor":
-              targetRoute = "/vendor";
-              break;
-            case "resident":
-            default:
-              targetRoute = "/dashboard";
-              break;
+        if (token && role && rememberMe === "true") {
+          let tokenValid = true;
+          try {
+            const { apiRequest } = await import("../services/api");
+            const meRes = await apiRequest("/me", { method: "GET" });
+            if (meRes && meRes.success === false) {
+              tokenValid = false;
+            }
+          } catch (err) {
+            if (err?.status === 401 || err?.status === 403) {
+              tokenValid = false;
+            }
+          }
+
+          if (!tokenValid) {
+            targetRoute = "/login";
+          } else {
+            switch (role) {
+              case "driver":
+                targetRoute = "/driver/dashboard";
+                break;
+              case "inspector":
+                targetRoute = "/inspector/dashboard";
+                break;
+              case "vendor":
+                targetRoute = "/vendor";
+                break;
+              case "resident":
+              default:
+                targetRoute = "/dashboard";
+                break;
+            }
           }
         }
       } catch (err) {
@@ -58,14 +76,24 @@ export default function SplashScreen() {
       const elapsed = Date.now() - startTime;
       const remaining = Math.max(0, 1800 - elapsed);
 
-      setTimeout(() => {
+      timerId = setTimeout(() => {
         if (isMounted) {
           router.replace(targetRoute);
         }
       }, remaining);
+
+      return timerId;
     };
 
-    checkSessionAndNavigate();
+    let activeTimer;
+    checkSessionAndNavigate().then((id) => {
+      activeTimer = id;
+    });
+
+    return () => {
+      isMounted = false;
+      if (activeTimer) clearTimeout(activeTimer);
+    };
 
     return () => {
       isMounted = false;

@@ -94,7 +94,11 @@ class InspectionController extends Controller
             ], 422);
         }
 
-        $inspectorId = $request->inspector_id ?? ($request->user() ? $request->user()->id : 4);
+        $caller = $request->user();
+        $isSuperAdmin = $caller && $caller->roles()->where('name', 'super_admin')->exists();
+        $inspectorId = ($isSuperAdmin && $request->filled('inspector_id'))
+            ? (int) $request->inspector_id
+            : ($caller ? $caller->id : 4);
         $uploadedPhotoUrl = $this->processPhotoUpload($request);
 
         return DB::transaction(function () use ($request, $inspectorId, $uploadedPhotoUrl) {
@@ -131,8 +135,23 @@ class InspectionController extends Controller
                 $existing = Inspection::where('vendor_id', $vendor->id)->orderByDesc('id')->first();
             }
 
-            // If an inspection already exists for this vendor, treat edits as a pending change request
+            // If an inspection already exists for this vendor, check for rapid same-inspector duplicate tap first
             if ($existing) {
+                if (
+                    (int) $existing->inspector_id === (int) $inspectorId
+                    && (int) $existing->hygiene_system === (int) $request->hygiene_system
+                    && (int) $existing->condition_of_premises === (int) $request->condition_of_premises
+                    && $existing->updated_at && $existing->updated_at->gte(now()->subSeconds(60))
+                ) {
+                    $existing->load(['vendor.barangay', 'inspector:id,name,email']);
+                    return response()->json([
+                        'success' => true,
+                        'is_duplicate_replay' => true,
+                        'message' => 'Inspection already recorded.',
+                        'inspection' => $existing,
+                    ], 200);
+                }
+
                 $pendingTotal = intdiv(
                     $request->hygiene_system + $request->condition_of_premises,
                     2
@@ -627,6 +646,62 @@ class InspectionController extends Controller
         }
 
         return $this->formatVendorEvaluationResponse($vendor);
+    }
+
+    /**
+     * Return full multi-record sanitation inspection history for the authenticated vendor.
+     */
+    public function vendorInspections(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        $vendor = Vendor::where('user_id', $user->id)->first();
+        if (!$vendor) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No vendor profile linked to this account.',
+            ], 404);
+        }
+
+        $inspections = Inspection::with(['inspector:id,name'])
+            ->where('vendor_id', $vendor->id)
+            ->orderByDesc('inspected_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->map(function (Inspection $ins) {
+                $score = (float) ($ins->total_score ?? 0);
+                $hygienePct = $ins->hygiene_system !== null ? (int) round(($ins->hygiene_system / 5) * 100) : null;
+                $premisesPct = $ins->condition_of_premises !== null ? (int) round(($ins->condition_of_premises / 5) * 100) : null;
+                $dt = $ins->inspected_at ?: $ins->created_at;
+                return [
+                    'id' => $ins->id,
+                    'vendor_id' => $ins->vendor_id,
+                    'inspector_name' => $ins->inspector?->name ?? 'CLENRO Inspector',
+                    'total_score' => $score,
+                    'score' => $score,
+                    'grade' => $ins->grade_letter ?: \App\Services\VendorComplianceService::calculateGradeLetter($score),
+                    'hygiene_score' => $hygienePct,
+                    'premises_score' => $premisesPct,
+                    'notes' => $ins->notes,
+                    'status' => $ins->status,
+                    'decision' => $ins->decision,
+                    'inspected_at' => $dt?->toIso8601String(),
+                    'inspected_at_formatted' => $dt?->timezone('Asia/Manila')->format('M d, Y g:i A'),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $inspections,
+        ]);
     }
 
     public function publicVendorEvaluation(Request $request, $vendorId = null)

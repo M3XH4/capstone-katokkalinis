@@ -75,6 +75,11 @@ export default function Vendor() {
         const fallbackRes = await fetchVendorByCodeOrId(idOrCode);
         if (fallbackRes.success && fallbackRes.vendor) {
           setVendor(fallbackRes.vendor);
+          setComplianceInfo({
+            score: 0,
+            grade: "N/A",
+            status_label: "Verification Unavailable",
+          });
         }
       }
     } catch (e) {
@@ -89,12 +94,16 @@ export default function Vendor() {
   }, [loadVendor]);
 
   const handleContinue = () => {
+    if (!vendor?.id) {
+      Alert.alert("Vendor Not Loaded", "Unable to identify this vendor stall. Please scan the QR code again.");
+      return;
+    }
     router.push({
       pathname: "/inspector/grade",
       params: {
-        vendor_id: vendor?.id || 1,
-        vendor_name: vendor?.business_name || "Market Vendor Stall",
-        vendor_code: vendor?.vendor_code || "VND-COG-001",
+        vendor_id: vendor.id,
+        vendor_name: vendor.business_name || "Market Vendor Stall",
+        vendor_code: vendor.vendor_code || "",
       },
     });
   };

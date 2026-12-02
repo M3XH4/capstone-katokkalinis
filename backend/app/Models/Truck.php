@@ -66,7 +66,6 @@ class Truck extends Model
         }
         return self::parseCapacityTons($capacityText, $truckType, $explicitTons);
     }
-
     public static function parseCapacityTons(?string $capacityText, ?string $truckType = null, mixed $explicitTons = null): float
     {
         if ($explicitTons !== null && $explicitTons !== '' && is_numeric($explicitTons) && (float) $explicitTons > 0) {

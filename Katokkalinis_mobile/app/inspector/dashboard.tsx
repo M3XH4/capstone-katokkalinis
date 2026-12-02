@@ -12,7 +12,7 @@ import {
 import InitialsAvatar from "../../components/InitialsAvatar";
 import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
-import { fetchInspectorStats } from "../../services/inspector";
+import { fetchInspectorStats, fetchVendors, VendorItem } from "../../services/inspector";
 import { fetchScopedProfile, getCachedScopedProfile } from "../../services/profileStorage";
 
 export default function InspectorDashboard() {
@@ -22,6 +22,7 @@ export default function InspectorDashboard() {
   const assignedArea = "Cogon & Carmen Public Markets";
   const [pendingCount, setPendingCount] = useState(0);
   const [completedToday, setCompletedToday] = useState(0);
+  const [priorityVendors, setPriorityVendors] = useState<VendorItem[]>([]);
 
   const [banner, setBanner] = useState({
     visible: true,
@@ -42,10 +43,14 @@ export default function InspectorDashboard() {
         setAvatarUri(null);
       }
 
-      const [live, statsRes] = await Promise.all([
+      const [live, statsRes, vendorsRes] = await Promise.all([
         fetchScopedProfile("inspector"),
         fetchInspectorStats(),
+        fetchVendors().catch(() => ({ success: false, vendors: [] })),
       ]);
+      if (vendorsRes.success && Array.isArray(vendorsRes.vendors)) {
+        setPriorityVendors(vendorsRes.vendors.slice(0, 4));
+      }
 
       if (live.success && live.snapshot) {
         if (live.snapshot.name) setUserName(live.snapshot.name);
@@ -189,57 +194,42 @@ export default function InspectorDashboard() {
         </View>
 
         <View style={styles.vendorCardList}>
-          <TouchableOpacity
-            style={styles.vendorItemCard}
-            activeOpacity={0.88}
-            onPress={() =>
-              router.push({
-                pathname: "/inspector/grade",
-                params: {
-                  vendor_id: 1,
-                  vendor_name: "Cogon Fresh Fruit Stall",
-                  vendor_code: "VND-COG-001",
-                },
-              } as any)
-            }
-          >
-            <View style={[styles.vendorIconCircle, { backgroundColor: "#E8F8EE" }]}>
-              <MaterialCommunityIcons name="store" size={22} color="#2E7D32" />
+          {priorityVendors.length === 0 ? (
+            <View style={styles.vendorItemCard}>
+              <Text style={{ color: "#64748B", fontSize: 13 }}>No vendors loaded in roster yet.</Text>
             </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.vendorNameText}>Cogon Fresh Fruit Stall</Text>
-              <Text style={styles.vendorStallText}>Stall #12 • Cogon Public Market</Text>
-            </View>
-            <View style={styles.actionBadge}>
-              <Text style={styles.actionBadgeText}>Grade Now</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.vendorItemCard}
-            activeOpacity={0.88}
-            onPress={() =>
-              router.push({
-                pathname: "/inspector/grade",
-                params: {
-                  vendor_id: 2,
-                  vendor_name: "Aling Nena Sari-Sari Store",
-                  vendor_code: "VND-COG-002",
-                },
-              } as any)
-            }
-          >
-            <View style={[styles.vendorIconCircle, { backgroundColor: "#E3F2FD" }]}>
-              <MaterialCommunityIcons name="store" size={22} color="#1976D2" />
-            </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.vendorNameText}>Aling Nena Sari-Sari Store</Text>
-              <Text style={styles.vendorStallText}>Stall #45 • Cogon Public Market</Text>
-            </View>
-            <View style={styles.actionBadge}>
-              <Text style={styles.actionBadgeText}>Grade Now</Text>
-            </View>
-          </TouchableOpacity>
+          ) : (
+            priorityVendors.map((v) => (
+              <TouchableOpacity
+                key={v.id}
+                style={styles.vendorItemCard}
+                activeOpacity={0.88}
+                onPress={() =>
+                  router.push({
+                    pathname: "/inspector/grade",
+                    params: {
+                      vendor_id: v.id,
+                      vendor_name: v.business_name,
+                      vendor_code: v.vendor_code,
+                    },
+                  } as any)
+                }
+              >
+                <View style={[styles.vendorIconCircle, { backgroundColor: "#E8F8EE" }]}>
+                  <MaterialCommunityIcons name="store" size={22} color="#2E7D32" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.vendorNameText}>{v.business_name}</Text>
+                  <Text style={styles.vendorStallText}>
+                    {v.stall_number || v.vendor_code} • {v.market || "Public Market"}
+                  </Text>
+                </View>
+                <View style={styles.actionBadge}>
+                  <Text style={styles.actionBadgeText}>Grade Now</Text>
+                </View>
+              </TouchableOpacity>
+            ))
+          )}
         </View>
       </ScrollView>
 
