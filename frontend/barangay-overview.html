@@ -680,6 +680,10 @@
                                 <h3>Vendor Compliance Summary</h3>
                                 <p class="module-card-subtitle" style="margin-top: 2px;">Waste segregation audits conducted by inspectors</p>
                             </div>
+                            <a href="vendors.html" class="overview-panel-btn" id="btn-view-vendors">
+                                <span>View Vendors</span>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </a>
                         </div>
 
                         <!-- 3 Clear status breakdown cards -->
@@ -1138,8 +1142,8 @@
                             <div class="scannable-item">
                                 <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
                                     ${imgUrl ? `
-                                        <a href="${imgUrl}" target="_blank" rel="noopener noreferrer" title="Click to view attached photo" style="flex-shrink:0;">
-                                            <img src="${imgUrl}" alt="Photo" class="issue-thumb" onerror="this.style.display='none'">
+                                        <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" title="Click to view attached photo" style="flex-shrink:0;">
+                                            <img src="${escapeHtml(imgUrl)}" alt="Photo" class="issue-thumb" onerror="this.style.display='none'">
                                         </a>
                                     ` : `
                                         <div class="issue-thumb-fallback" title="No photo attached">
